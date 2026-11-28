@@ -61,6 +61,7 @@ static struct {
     float angle[3];       // turns
     float R[9];           // controller -> world, row-major
     uint64_t last_ns;     // the last gyro sample's sensor timestamp
+    uint64_t host_ns;     // when it came (SDL_GetTicksNS): a read later than that carries it forward (hid_sixaxis_state)
     int64_t dt_ns, sampling;
     float still_s;        // how long the controller has been still (lying somewhere)
     float accel_jitter;   // G, the accelerometer's sample-to-sample change, smoothed
@@ -113,6 +114,7 @@ static void integrate(const float *w_in, float dt) {
     memcpy(m.w, w_in, sizeof m.w);
     m.sampling++;
     m.dt_ns = (int64_t)(dt * 1e9f);
+    m.host_ns = SDL_GetTicksNS();
 }
 
 static bool g_sdl_test;  // LARECOMP_GYRO_SDL_TEST drives sensor_sample
@@ -645,6 +647,30 @@ const char *motion_direct(void) {
 // LARECOMP_GYRO_SDL_TEST="frame:x:y:z:frames,...": raw SDL samples instead (rad / s in SDL's frame, 4 per frame at
 // 240 Hz, the accelerometer at rest), with LARECOMP_GYRO_BIAS="x:y:z" (rad / s) added and LARECOMP_GYRO_NOISE=<rad / s>
 // of random shake - the path a real controller takes (bias learning, "at rest").
+// (LARECOMP_GYRO_BURST's thread: the turn the frames ask for, in batches on the clock)
+static struct { int n; double ms; float noise, bias[3]; _Atomic float w[3]; } g_burst;
+static void *burst_thread(void *arg) {
+    (void)arg;
+    uint64_t ts = 1000000000ull, next = SDL_GetTicksNS();
+    for (;;) {
+        uint64_t now = SDL_GetTicksNS();
+        if (now < next) { SDL_DelayNS(next - now); continue; }
+        next += (uint64_t)(g_burst.ms * 1e6);
+        for (int k = 0; k < g_burst.n; k++) {
+            ts += 5000000ull;
+            float g[3], a[3] = {0, SDL_STANDARD_GRAVITY, 0};
+            for (int i = 0; i < 3; i++) {
+                float r = g_burst.noise * ((float)rand() / RAND_MAX * 2 - 1);
+                g[i] = atomic_load(&g_burst.w[i]) + g_burst.bias[i] + r;
+                a[i] += r * 0.5f;
+            }
+            sensor_sample(SDL_SENSOR_ACCEL, a, ts, false);
+            sensor_sample(SDL_SENSOR_GYRO, g, ts, false);
+        }
+    }
+    return NULL;
+}
+
 static void sdl_test_frame(uint64_t frame, const char *spec) {
     static float bias[3], noise = -1;
     static uint64_t ts = 1000000000ull;
@@ -663,7 +689,26 @@ static void sdl_test_frame(uint64_t frame, const char *spec) {
         if (sscanf(tok, "%lu:%f:%f:%f:%lu", &start, &x, &y, &z, &len) >= 4 && frame >= start && frame < start + len)
             w[0] = x, w[1] = y, w[2] = z;
     }
-    for (int k = 0; k < 4; k++) {
+    // LARECOMP_GYRO_BURST=<samples>:<ms>: that many samples 5 ms apart every ms, on a thread of their own as a
+    // controller's come (a Joy-Con: 3:15) - else 4 a frame here
+    static int burst_n = -1;
+    if (burst_n < 0) {
+        double ms = 0;
+        burst_n = getenv("LARECOMP_GYRO_BURST") && sscanf(getenv("LARECOMP_GYRO_BURST"), "%d:%lf", &burst_n, &ms) == 2 ? burst_n : 0;
+        if (burst_n > 0) {
+            g_burst.n = burst_n, g_burst.ms = ms, g_burst.noise = noise;
+            memcpy(g_burst.bias, bias, sizeof bias);
+            pthread_t t;
+            pthread_create(&t, NULL, burst_thread, NULL);
+            pthread_detach(t);
+        }
+    }
+    if (burst_n > 0) {
+        for (int i = 0; i < 3; i++) atomic_store(&g_burst.w[i], w[i]);
+        return;
+    }
+    int count = 4;
+    for (int k = 0; k < count; k++) {
         ts += 1000000000ull / 240;
         float g[3], a[3] = {0, SDL_STANDARD_GRAVITY, 0};  // (held level: the push against gravity is up, SDL +y)
         for (int i = 0; i < 3; i++) {
@@ -829,9 +874,51 @@ HLE_FUNC("_ZN2nn3hid21GetSixAxisSensorStateEPNS0_18SixAxisSensorStateERKNS0_19Si
     memcpy(s->accel, m.accel, sizeof s->accel);
     for (int i = 0; i < 3; i++) s->gyro[i] = m.w[i] / (2 * (float)M_PI);
     memcpy(s->angle, m.angle, sizeof s->angle);
+    float R[9];
+    memcpy(R, m.R, sizeof R);
+    // Carried forward to now (issue #119: "gyro at 120 fps is laggy", Joy-Cons). Controllers send their motion in
+    // batches - a Joy-Con three samples each 15 ms - and the game read the newest each frame: at 120 fps every other
+    // frame found nothing new and the next a 15 ms jump, so aiming moved in steps (at 60, about one batch a frame hid
+    // it). A read after the newest sample carries it on at its turning speed to the moment it's read, at most 30 ms (a
+    // batch lost: no flying off), as a sample of its own - the sampling number moves on (4 per real sample, up to 3
+    // carried between them) with the time since the last read. The next real samples take over from where they are.
+    // LARECOMP_GYRO_EXTRAPOLATE=0: as before.
+    static int extrap = -1;
+    if (extrap < 0) extrap = !getenv("LARECOMP_GYRO_EXTRAPOLATE") || atoi(getenv("LARECOMP_GYRO_EXTRAPOLATE")) != 0;
+    static int64_t base_sampling = -1, read_k;
+    static uint64_t read_ns;
+    uint64_t now = SDL_GetTicksNS();
+    double ex = m.host_ns && now > m.host_ns ? (now - m.host_ns) * 1e-9 : 0;
+    if (ex > 0.030) ex = 0.030;
+    if (base_sampling != m.sampling) base_sampling = m.sampling, read_k = 0;
+    if (extrap && ex > 0.0015 && !m.test) {
+        float th = sqrtf(m.w[0] * m.w[0] + m.w[1] * m.w[1] + m.w[2] * m.w[2]) * (float)ex;
+        if (th > 1e-9f) {  // R * exp([w] ex), as integrate turns it
+            float k[3] = {m.w[0] * (float)ex / th, m.w[1] * (float)ex / th, m.w[2] * (float)ex / th}, sn = sinf(th),
+                  c = 1 - cosf(th);
+            float Q[9] = {1 - c * (k[1] * k[1] + k[2] * k[2]), -sn * k[2] + c * k[0] * k[1], sn * k[1] + c * k[0] * k[2],
+                          sn * k[2] + c * k[0] * k[1], 1 - c * (k[0] * k[0] + k[2] * k[2]), -sn * k[0] + c * k[1] * k[2],
+                          -sn * k[1] + c * k[0] * k[2], sn * k[0] + c * k[1] * k[2], 1 - c * (k[0] * k[0] + k[1] * k[1])};
+            mat_mul3(m.R, Q, R);
+        }
+        for (int i = 0; i < 3; i++) s->angle[i] += m.w[i] * (float)ex / (2 * (float)M_PI);
+        if (read_k < 3 && now - read_ns > 1000000) read_k++;
+    }
+    if (extrap) {
+        s->sampling = m.sampling * 4 + read_k;
+        if (read_ns && now > read_ns && now - read_ns < 100000000) s->delta_time = (int64_t)(now - read_ns);
+    }
+    read_ns = now;
     for (int r = 0; r < 3; r++)  // rows: the controller's axes in the world = R's columns
-        for (int k = 0; k < 3; k++) s->dir[3 * r + k] = m.R[3 * k + r];
+        for (int k = 0; k < 3; k++) s->dir[3 * r + k] = R[3 * k + r];
     s->attributes = 1;
+    static long nlog = -1;  // (debug) LARECOMP_LOG_GYRO_READS=<n>: the first n reads after the motion starts
+    if (nlog < 0) nlog = getenv("LARECOMP_LOG_GYRO_READS") ? atol(getenv("LARECOMP_LOG_GYRO_READS")) : 0;
+    if (nlog > 0 && fabsf(m.w[2]) > 0.01f) {
+        nlog--;
+        LOG("[gyro] read %.3f ms: sampling %lld, carried %.1f ms, yaw %.5f turns, dir %.5f %.5f\n", now / 1e6,
+            (long long)s->sampling, ex * 1e3, s->angle[2], s->dir[0], s->dir[1]);
+    }
     pthread_mutex_unlock(&g_lock);
 }
 
