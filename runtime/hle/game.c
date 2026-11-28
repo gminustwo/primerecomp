@@ -344,6 +344,8 @@ static void rt_steam_think(Cpu *c) {
 
 static GuestFn g_fp_think;
 static void rt_fp_think(Cpu *c);
+static GuestFn g_inventory_draw;
+static void rt_inventory_draw(Cpu *c);
 
 // Shots in water at 90 and 120 fps. CGameProjectileMP1::UpdateProjectileMovement(dt) moves a projectile - Samus' beams
 // and missiles, enemies' shots - by advancing its weapon (CProjectileWeapon::Update, a virtual call: 0x7001018ad8) by
@@ -827,6 +829,12 @@ void game_hooks_init(void) {  // (each boot, after dispatch_init)
     static bool hooked;
     g_frame_begin = dispatch_lookup(a);
     if (g_frame_begin && !hooked) hle_override(a, rt_frame_begin, "CGameIOWinMP1::FrameBegin"), hooked = true;
+    {   // the inventory screen's Samus in a wider window (issue #129)
+        uint64_t d = guest_sym("_ZNK19CInventoryScreenMP14DrawER22CGuiRenderCommandStateR23CGameRenderCommandStatefff");
+        static bool ihooked;
+        g_inventory_draw = dispatch_lookup(d);
+        if (g_inventory_draw && !ihooked) hle_override(d, rt_inventory_draw, "CInventoryScreenMP1::Draw"), ihooked = true;
+    }
     uint64_t t = guest_sym("_ZN21CFirstPersonCameraMP15ThinkEfR13CStateManager");
     static bool thooked;
     g_fp_think = dispatch_lookup(t);
@@ -1693,6 +1701,46 @@ bool widescreen_allowed(void) {
     static int off = -1;
     if (off < 0) off = getenv("LARECOMP_NO_WIDE") != NULL;
     return g_settings.aspect == ASPECT_UNLOCKED && !off;
+}
+
+// The pause menu's Inventory screen turns a model of Samus (CSamusDollMP1) in its middle. She is drawn into the 3D
+// scene's image, which a wider window widens like the world, but through a camera of her own: the doll's projection
+// (+0xd4, an SProjectionState: 0 perspective, the field of view 0.96, the aspect 16:9, the near plane's half width
+// +-0.185 and half height -+0.104, near 0.2, far 4096 - CGuiRenderCommandState::SetPauseScreenModelTransformData's)
+// and its matrix (+0xf8: [0] f / aspect, [5] f - CModelDataMP1::SetupCamera's). With the Pause screen in the 16:9
+// middle (Video tab) she came out as much wider as the window is (issue #129, 1.34 times at 21:9), with the menu boxed
+// around her. Each Draw of the screen (CInventoryScreenMP1::Draw, a virtual call; the doll is its +0x310, there while
+// +0x30c bit 0), her camera is widened by the window's shape, as wide_frame widens the world's: the aspect and the half
+// width times it, the matrix's [0] over it - the same Samus as on a 16:9 screen, in the box's middle. With the Pause
+// screen filling the window she is left as the game has her, stretched with the rest of the screen.
+static bool pause_in_middle(void) {
+    static int env = -2;  // (test) LARECOMP_PAUSE=fill|middle: instead of the setting (as exec.c pause_fill)
+    if (env == -2) env = !getenv("LARECOMP_PAUSE") ? -1 : !strcmp(getenv("LARECOMP_PAUSE"), "middle") ? PAUSE_MIDDLE : PAUSE_FILL;
+    return (env >= 0 ? env : g_settings.pause) == PAUSE_MIDDLE;
+}
+
+static void rt_inventory_draw(Cpu *c) {
+    extern double output_scale_shape(void);
+    uint64_t screen = c->x[0], doll = GUEST_PTR_OK(screen) && (LD8(screen + 0x30c) & 1) ? LD64(screen + 0x310) : 0;
+    if (GUEST_PTR_OK(doll)) {
+        float *ps = (float *)(uintptr_t)(doll + 0xd4), *m = (float *)(uintptr_t)(doll + 0xf8);
+        float *f[4] = {&ps[2], &ps[3], &ps[4], &m[0]};  // (aspect, half widths: times the shape; the matrix's: over it)
+        static uint64_t was;  // (the doll whose camera `orig` is the game's, `set` as left here)
+        static float orig[4], set[4];
+        bool game_set = doll != was;
+        for (int i = 0; i < 4; i++) game_set |= *f[i] != set[i];
+        if (game_set) {  // (a new doll, or the game set its camera again)
+            was = doll;
+            for (int i = 0; i < 4; i++) orig[i] = *f[i];
+            static int logged;
+            if (logged++ < 2)
+                LOG("[wide] inventory Samus: field of view %g, aspect %g, near plane %g..%g x %g..%g\n", ps[1], ps[2], ps[4],
+                    ps[3], ps[5], ps[6]);
+        }
+        float k = (float)(widescreen_allowed() && pause_in_middle() ? output_scale_shape() : 1.0);
+        for (int i = 0; i < 4; i++) *f[i] = set[i] = i < 3 ? orig[i] * k : orig[i] / k;
+    }
+    g_inventory_draw(c);
 }
 
 static void wide_frame(Cpu *c) {

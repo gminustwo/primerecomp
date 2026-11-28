@@ -6,20 +6,21 @@
   "inputs": [
     {
       "id": "base",
-      "label": "Metroid Prime Remastered v1.0.0 (no updates), extracted exefs + romfs",
+      "label": "Metroid Prime Remastered v1.0.0 (no updates): its .nup package, or the extracted exefs + romfs",
       "role": "game",
-      "formats": [{ "type": "folder" }],
+      "formats": [{ "type": "file", "extensions": ["nup"] }, { "type": "folder" }],
       "check": { "nup_build_id": "67c9ca1428222752" }
     }
   ],
   "prepare": {
     "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
-    "args": ["--prepare", "--game={input:base}"],
-    "label": "Preparing Metroid Prime Remastered"
+    "args": ["--prepare", "--game={input:base}", "--done={data}/primerecomp.prepared"],
+    "label": "Preparing Metroid Prime Remastered",
+    "done": ["{data}/primerecomp.prepared"]
   },
   "start": {
     "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
-    "args": ["--play"]
+    "args": ["--play", "--done={data}/primerecomp.prepared"]
   },
   "config": [
     {

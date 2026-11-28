@@ -35,6 +35,7 @@ extern "C" {
 #include "launcher_cli.h"
 #include "gamelib.h"
 #include "romfs_build.h"
+#include "nup.h"
 #include "saveimport.h"
 #include "settings.h"
 #include "update.h"
@@ -176,20 +177,20 @@ static void set_job(const std::string &s, bool failed = false, const std::string
     pthread_mutex_unlock(&g_lock);
 }
 
-// Setup failures: a short headline and what to do next (also LARECOMP_LAUNCHER_SHOT=<f>:fail<1-8>, screenshots);
+// Setup failures: a short headline and what to do next (also LARECOMP_LAUNCHER_SHOT=<f>:fail<1-9>, screenshots);
 // detail: which files, after the hint
 enum { FAIL_NOT_FOUND = 1, FAIL_UNUSABLE, FAIL_COPY, FAIL_VERSION, FAIL_MISSING, FAIL_BUILD, FAIL_NO_EXEFS, FAIL_NO_ROMFS,
-       FAIL_COUNT };
+       FAIL_PACKAGE, FAIL_COUNT };
 static void set_failure(int k, const std::string &detail = "") {
     static const char *const head[] = {"", "No game files found in that folder", "Those files can't be used",
                                        "Setup didn't finish", "Wrong version of the game", "Game files incomplete",
                                        "The game code didn't build", "Found the romfs, but no exefs",
-                                       "Found the exefs, but no romfs"};
+                                       "Found the exefs, but no romfs", "That game package can't be read"};
     static const char *const hint[] = {
         "",
         "Choose the folder that holds the game's extracted exefs and romfs folders.",
         "Game packages (NSP, XCI) can't be used: choose the folder that holds the game's extracted exefs and romfs "
-        "folders.",
+        "folders, or a .nup package of the game.",
         "Make sure there's about 16 GB free and try again.",
         "PrimeRecomp needs version 1.0.0 of the game, without updates.",
         "Some of the game's files are missing. Extract the game's romfs again (in Ryujinx: right-click the game, "
@@ -201,7 +202,9 @@ static void set_failure(int k, const std::string &detail = "") {
         "one, or the folder holding both.",
         "The game's data is in its romfs folder (with Worlds inside), extracted apart from the exefs: in Ryujinx, "
         "right-click the game, Extract Data -> RomFS. Put the exefs and romfs folders side by side and choose either "
-        "one, or the folder holding both."};
+        "one, or the folder holding both.",
+        "It may be incomplete or damaged: copy it again, or choose the folder with the game's extracted exefs and "
+        "romfs instead."};
     static_assert(sizeof head / sizeof *head == FAIL_COUNT && sizeof hint / sizeof *hint == FAIL_COUNT, "a line each");
     if (k >= 1 && k < FAIL_COUNT) set_job(head[k], true, detail.empty() ? hint[k] : std::string(hint[k]) + " (" + detail + ")");
 }
@@ -338,6 +341,42 @@ static bool take_copy(const std::string &from) {
     return build_game_code();
 }
 
+// A .nup game package (runtime/nup.c: the game's files packed, nothing encrypted) chosen instead of the folders: its
+// v1.0.0 title's exefs and romfs unpacked into PrimeRecomp's copy, as a folder's are copied, then the same checks
+static void nup_progress(uint64_t done, uint64_t total) { g_total = total, g_done = done; }
+static bool take_package(const std::string &path) {
+    rt_remove_game_files(g_root.c_str());  // (an earlier or interrupted setup's; removes the folder too)
+    mkdir(g_root.c_str(), 0755);
+    set_job("Unpacking the game package...");
+    fprintf(stderr, "[launcher] game files from the package %s\n", path.c_str());
+    char why[300] = "";
+    int r = nup_extract(path.c_str(), BUILD_ID, sizeof BUILD_ID, (g_root + "/exefs").c_str(), (g_root + "/romfs").c_str(),
+                        nup_progress, why, sizeof why);
+    if (r != NUP_OK) {
+        fprintf(stderr, "[launcher] the package: %s\n", why);
+        set_failure(r == NUP_VERSION ? FAIL_VERSION : r == NUP_WRITE ? FAIL_COPY : FAIL_PACKAGE, why);
+        return false;
+    }
+    std::string m = missing_game_data(g_root + "/romfs");
+    if (!m.empty()) { set_failure(FAIL_MISSING, m); return false; }
+    g_phase_base = g_total.load(), g_done = g_total.load();
+    return build_game_code();
+}
+
+// The one .nup package in a folder, top level ("" = none, or more than one)
+static std::string package_in(const std::string &dir) {
+    DIR *d = opendir(dir.c_str());
+    if (!d) return "";
+    std::string found;
+    int n = 0;
+    while (struct dirent *e = readdir(d)) {
+        std::string name = e->d_name, path = dir + "/" + name;
+        if (name[0] != '.' && !is_dir(path) && nup_is_package(path.c_str())) found = path, n++;
+    }
+    closedir(d);
+    return n == 1 ? found : "";
+}
+
 static void prepare_game(void) {
     std::string src;
     pthread_mutex_lock(&g_lock);
@@ -361,8 +400,20 @@ static void prepare_game(void) {
         if (!take_copy(g_earlier + "/extracted")) goto done;
         goto check;
     }
+    if (!src.empty() && !is_dir(src)) {  // a file chosen: a game package
+        if (!nup_is_package(src.c_str())) { set_failure(FAIL_UNUSABLE); goto done; }
+        if (!take_package(src)) goto done;
+        goto check;
+    }
     set_job("Looking for the game files...");
     find_game(src, 0, exefs, romfs, unusable);
+    if (exefs.empty() && romfs.empty()) {  // no folders there, but a package (.nup)
+        std::string pkg = package_in(src);
+        if (!pkg.empty()) {
+            if (!take_package(pkg)) goto done;
+            goto check;
+        }
+    }
     // one of the two chosen itself (romfs/ or exefs/): the other is usually beside it (not another game's beside it)
     if (exefs.empty() != romfs.empty()) {
         std::string e = exefs, r = romfs;
@@ -1664,9 +1715,12 @@ extern "C" void launcher_run(const char *root) {
                     dl->AddLine(ImVec2(x, cy), ImVec2(x + u * 0.35f, cy + u * 0.35f), g, fs * 0.11f);
                     dl->AddLine(ImVec2(x + u * 0.35f, cy + u * 0.35f), ImVec2(x + u, cy - u * 0.4f), g, fs * 0.11f);
                 };
+                bool src_pkg = !src.empty() && !is_dir(src);  // (a package chosen, not a folder)
                 std::string src_d = "The folder with your own game folders (exefs/romfs) of Metroid Prime Remastered for "
                                     "Nintendo Switch, version 1.0.0. The game isn't included with PrimeRecomp.";
-                if (!src.empty()) src_d += "\n\nChosen: " + src;
+                std::string pkg_d = "Or your own game package (.nup) of Metroid Prime Remastered for Nintendo Switch, "
+                                    "version 1.0.0: the game files are unpacked from it.";
+                if (!src.empty()) (src_pkg ? pkg_d : src_d) += "\n\nChosen: " + src;
                 // the step that's running / its result, under the rows and in the Set up row's explanation
                 const std::string &job_line = job;
                 std::string ex_d = "Copies the game files PrimeRecomp needs and recompiles the game from them. This only "
@@ -1692,10 +1746,16 @@ extern "C" void launcher_run(const char *root) {
                 if (!ready) {
                     opt_section("Your copy of the game");
                     if (busy) opt_disable_next();
-                    if (opt_action("Game files folder", src_v.c_str(), src_d.c_str(), true))
+                    std::string folder_v = src_pkg ? "Choose..." : src_v, pkg_v = src_pkg ? src_v : "Choose...";
+                    if (opt_action("Game files folder", folder_v.c_str(), src_d.c_str(), true))
                         SDL_ShowOpenFolderDialog(picked, NULL, win, NULL, false);
-                    check_left_of_value(src_v);
+                    check_left_of_value(folder_v);
                     first_row();
+                    if (busy) opt_disable_next();
+                    static const SDL_DialogFileFilter nup_filter[] = {{"Switch game package (.nup)", "nup"}};
+                    if (opt_action("Game package (.nup)", pkg_v.c_str(), pkg_d.c_str(), true))
+                        SDL_ShowOpenFileDialog(picked, NULL, win, nup_filter, 1, NULL, false);
+                    check_left_of_value(pkg_v);
                     opt_section("Set up");
                     if (busy || (src.empty() && g_earlier.empty() &&
                                  (!check_copied_files(g_root).empty() || status == FILES_INCOMPLETE)))
