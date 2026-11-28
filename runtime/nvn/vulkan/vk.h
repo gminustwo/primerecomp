@@ -49,6 +49,15 @@ typedef struct {
     bool geometry;  // geometry shaders (geometryShader): programs with one are translated with it (else exec.c gs_emul)
     bool clip_distance;  // gl_ClipDistance (shaderClipDistance): vertex shaders' clip distances kept (maxwell_clip_distances)
     bool radv_rdna3;  // Mesa's RADV on an RDNA 3 GPU (GFX11: NAVI3x, the 7x0M APUs): exec.c leaves out the map's FXAA pass
+    // Vulkan 1.1 / 1.2 drivers (compat.c): the version the device is used at, and which of the 1.2 / 1.3 parts the
+    // backend relies on it has (core or as an extension). Without one, compat.c does the same another way.
+    uint32_t api;        // VK_API_VERSION_1_1 .. 1_3
+    bool dyn_rendering;  // dynamic rendering; else render passes and framebuffers
+    bool sync2;          // synchronization2; else the original barriers and submits
+    bool eds;            // extended dynamic state 1 and 2; else that state is part of each pipeline (exec.c DynKey)
+    bool timeline_sem;   // timeline semaphores; else a fence per submission stands in for the timeline
+    bool mirror_clamp;   // VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE (else mirrored repeat)
+    bool demote;         // shaderDemoteToHelperInvocation: older SPIR-V's discard made a demote (shaders.c with_demote)
     // window
     VkSurfaceKHR surface;
     VkSwapchainKHR swapchain;
@@ -64,6 +73,69 @@ typedef struct {
     VkImageView sc_views[8];
 } VkG;
 extern VkG g_vk;
+
+// ---- Vulkan 1.1 / 1.2 drivers (compat.c)
+// The backend calls the Vulkan 1.3 functions below by their core names. These macros send them to the device's own
+// functions (core, or the KHR / EXT ones) when it has them, else to compat.c's stand-ins: barriers and submits in
+// the original form, a fence per submission for the timeline semaphore, and no-ops for the extended dynamic state
+// (the state is then baked into pipelines). Pipelines get a render pass where there's no dynamic rendering, and a
+// destroyed image view takes its framebuffers along.
+typedef struct {
+    PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
+    PFN_vkQueueSubmit2 QueueSubmit2;
+    PFN_vkCmdWriteTimestamp2 CmdWriteTimestamp2;
+    PFN_vkWaitSemaphores WaitSemaphores;
+    PFN_vkGetSemaphoreCounterValue GetSemaphoreCounterValue;
+    PFN_vkCmdBeginRendering CmdBeginRendering;
+    PFN_vkCmdEndRendering CmdEndRendering;
+    PFN_vkCmdSetCullMode CmdSetCullMode;
+    PFN_vkCmdSetFrontFace CmdSetFrontFace;
+    PFN_vkCmdSetPrimitiveTopology CmdSetPrimitiveTopology;
+    PFN_vkCmdSetDepthTestEnable CmdSetDepthTestEnable;
+    PFN_vkCmdSetDepthWriteEnable CmdSetDepthWriteEnable;
+    PFN_vkCmdSetDepthCompareOp CmdSetDepthCompareOp;
+    PFN_vkCmdSetStencilTestEnable CmdSetStencilTestEnable;
+    PFN_vkCmdSetStencilOp CmdSetStencilOp;
+    PFN_vkCmdSetDepthBiasEnable CmdSetDepthBiasEnable;
+    PFN_vkCmdSetPrimitiveRestartEnable CmdSetPrimitiveRestartEnable;
+    PFN_vkCmdSetRasterizerDiscardEnable CmdSetRasterizerDiscardEnable;
+} VkFns;
+extern VkFns g_vkf;
+void vk_compat_load(void);  // (device.c, once the device is made) fills g_vkf
+const char *vk_compat_summary(void);  // what runs another way on this device, for the log ("" when nothing)
+// Begin rendering. formats: the color attachments' formats (VK_FORMAT_UNDEFINED where there's no view), ds: the depth /
+// stencil attachment's, samples: theirs - what a render pass needs where there's no dynamic rendering.
+void vk_begin_rendering(VkCommandBuffer cb, const VkRenderingInfo *ri, const VkFormat *formats, VkFormat ds, uint32_t samples);
+void vk_end_rendering(VkCommandBuffer cb);
+// The render pass a pipeline made for these attachments is compatible with (render passes only: ImGui's pipelines)
+VkRenderPass vk_compat_render_pass(uint32_t ncolor, const VkFormat *formats, VkFormat ds, uint32_t samples);
+VkResult vk_compat_create_graphics_pipelines(VkDevice dev, VkPipelineCache cache, uint32_t n,
+                                             const VkGraphicsPipelineCreateInfo *ci, const VkAllocationCallbacks *a,
+                                             VkPipeline *out);
+void vk_compat_destroy_image_view(VkDevice dev, VkImageView v, const VkAllocationCallbacks *a);
+#ifndef VK_COMPAT_IMPL
+#define vkCmdPipelineBarrier2(...) g_vkf.CmdPipelineBarrier2(__VA_ARGS__)
+#define vkQueueSubmit2(...) g_vkf.QueueSubmit2(__VA_ARGS__)
+#define vkCmdWriteTimestamp2(...) g_vkf.CmdWriteTimestamp2(__VA_ARGS__)
+#define vkWaitSemaphores(...) g_vkf.WaitSemaphores(__VA_ARGS__)
+#define vkGetSemaphoreCounterValue(...) g_vkf.GetSemaphoreCounterValue(__VA_ARGS__)
+#define vkCmdSetCullMode(...) g_vkf.CmdSetCullMode(__VA_ARGS__)
+#define vkCmdSetFrontFace(...) g_vkf.CmdSetFrontFace(__VA_ARGS__)
+#define vkCmdSetPrimitiveTopology(...) g_vkf.CmdSetPrimitiveTopology(__VA_ARGS__)
+#define vkCmdSetDepthTestEnable(...) g_vkf.CmdSetDepthTestEnable(__VA_ARGS__)
+#define vkCmdSetDepthWriteEnable(...) g_vkf.CmdSetDepthWriteEnable(__VA_ARGS__)
+#define vkCmdSetDepthCompareOp(...) g_vkf.CmdSetDepthCompareOp(__VA_ARGS__)
+#define vkCmdSetStencilTestEnable(...) g_vkf.CmdSetStencilTestEnable(__VA_ARGS__)
+#define vkCmdSetStencilOp(...) g_vkf.CmdSetStencilOp(__VA_ARGS__)
+#define vkCmdSetDepthBiasEnable(...) g_vkf.CmdSetDepthBiasEnable(__VA_ARGS__)
+#define vkCmdSetPrimitiveRestartEnable(...) g_vkf.CmdSetPrimitiveRestartEnable(__VA_ARGS__)
+#define vkCmdSetRasterizerDiscardEnable(...) g_vkf.CmdSetRasterizerDiscardEnable(__VA_ARGS__)
+#define vkCreateGraphicsPipelines(...) vk_compat_create_graphics_pipelines(__VA_ARGS__)
+#define vkDestroyImageView(...) vk_compat_destroy_image_view(__VA_ARGS__)
+// (begin and end rendering by vk_begin_rendering / vk_end_rendering: a render pass needs the formats)
+#define vkCmdBeginRendering(...) vk_begin_rendering_needs_formats
+#define vkCmdEndRendering(...) vk_end_rendering(__VA_ARGS__)
+#endif
 
 // ---- submissions (exec.c)
 // Work is recorded into the current command buffer; uploads go into a separate one that runs first.
