@@ -98,7 +98,9 @@ void *hle_alloc(uint64_t size) {
     pthread_mutex_lock(&m);
     uint64_t a = hle_next;
     hle_next += (size + 63) & ~63ull;
-    if (hle_next > HLE_HEAP + HLE_HEAP_SIZE) FATAL("HLE heap exhausted\n");
+    if (hle_next > HLE_HEAP + HLE_HEAP_SIZE)
+        FATAL("HLE heap exhausted (asked for %llu bytes, %llu in use)\n", (unsigned long long)size,
+              (unsigned long long)(a - HLE_HEAP));
     pthread_mutex_unlock(&m);
     plat_commit(a, size);
     memset((void *)a, 0, size);

@@ -1,6 +1,8 @@
 // NVN command buffers: commands are recorded into the guest-provided command memory as CmdRec
 // records, so the game's own memory management and out-of-memory callbacks work as designed.
 // A command handle is the guest address of a list's first record.
+#include <pthread.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,13 +12,60 @@
 
 static NvnCmdBuf *cb_of(uint64_t guest) { return HOST(NvnCmdBuf, guest); }
 
+// ---- Spill memory. A game sizes its command memory for the console's commands, a few words each; the records here
+// are bigger (88 bytes for some), so a small buffer fills up sooner. A game may record into 1 KB command buffers whose
+// memory callback adds nothing (on a thread's stack each frame; and its materials' setup lists, recorded once and
+// called every frame): the list then goes on in spill memory of the runtime's own (guest memory, so command handles
+// stay guest addresses). A list stays valid until its memory is recorded over, as on the console - so each spill
+// chunk belongs to the game memory it continues (and its place in that recording's chain of spills), and is reused
+// only when the game records into that memory again. (Given back when the command buffer was finalized, the next
+// material's setup took it over while the first one's list was still called: every shadow caster drew with the last
+// material's vertex buffers - garbage, no shadows.)
+#define SPILL_MIN 0x4000u  // (16 KB: the game memory these continue is 1 KB; a longer list chains on)
+typedef struct { uint64_t game_mem; int idx; uint64_t mem, size; } Spill;
+static pthread_mutex_t spill_lock = PTHREAD_MUTEX_INITIALIZER;
+static Spill *g_spills;
+static size_t g_nspills, g_spill_cap;
+static uint64_t spill_take(uint64_t game_mem, int idx, uint64_t want, uint64_t *size) {
+    pthread_mutex_lock(&spill_lock);
+    Spill *s = NULL;
+    for (size_t i = 0; i < g_nspills && !s; i++)
+        if (g_spills[i].game_mem == game_mem && g_spills[i].idx == idx) s = &g_spills[i];
+    if (!s) {
+        if (g_nspills == g_spill_cap) {
+            g_spill_cap = g_spill_cap ? g_spill_cap * 2 : 256;
+            g_spills = realloc(g_spills, g_spill_cap * sizeof *g_spills);
+        }
+        s = &g_spills[g_nspills++];
+        *s = (Spill){game_mem, idx, 0, 0};
+    }
+    if (s->size < want) {  // (new, or too small for this record: a bigger one; the old one is left)
+        s->size = want > SPILL_MIN ? (want + 0xFFFF) & ~0xFFFFull : SPILL_MIN;
+        s->mem = (uint64_t)(uintptr_t)hle_alloc(s->size);
+        static int nnew;
+        if (nnew++ < 8)
+            LOG("[nvn] command memory spill: %llu KB for the game's command memory at %llx (%zu spills)\n",
+                (unsigned long long)(s->size >> 10), (unsigned long long)game_mem, g_nspills);
+    }
+    uint64_t m = s->mem;
+    *size = s->size;
+    pthread_mutex_unlock(&spill_lock);
+    return m;
+}
+RT_ON_RESET(spill_reset) { g_nspills = 0; }  // (the HLE heap is wiped by the reboot)
+
 NVN(nvnCommandBufferInitialize) {
     NvnCmdBuf *cb = calloc(1, sizeof *cb);
     cb->guest = A(0);
+    nvn_live_add(cb);
     SET_HOST(A(0), cb);
     RET(1);
 }
-NVN(nvnCommandBufferFinalize) { free(cb_of(A(0))); SET_HOST(A(0), 0); }
+NVN(nvnCommandBufferFinalize) {
+    NvnCmdBuf *cb = cb_of(A(0));
+    if (nvn_live_take(cb, "command buffer", A(0))) free(cb);  // (its spill chunks stay: its lists may still be called)
+    SET_HOST(A(0), 0);
+}
 NVN(nvnCommandBufferSetDebugLabel) { (void)c; }
 
 static CmdRec *raw_rec(uint64_t at, uint32_t op, uint32_t size) {
@@ -38,6 +87,7 @@ NVN(nvnCommandBufferAddCommandMemory) {
     cb->mem = mem;
     cb->size = size;
     cb->used = 0;
+    cb->game_mem = mem, cb->spill_idx = 0;  // (recording into this memory again: its spill chunks are free again)
 }
 NVN(nvnCommandBufferAddControlMemory) { (void)c; }
 NVN(nvnCommandBufferGetCommandMemorySize) { RET(cb_of(A(0))->size); }
@@ -60,7 +110,17 @@ NVN(nvnCommandBufferSetCommandMemoryCallbackEnabled) { (void)c; }
 static CmdRec *rec(Cpu *c, NvnCmdBuf *cb, uint32_t op, uint32_t extra) {
     uint32_t size = (uint32_t)((sizeof(CmdRec) + extra + 7) & ~7u);
     for (int tries = 0; !cb->mem || cb->used + size + JUMP_RESERVE > cb->size; tries++) {
-        if (!cb->callback || tries == 2) FATAL("nvn: out of command memory (need %u)\n", size);
+        if (!cb->callback || tries == 2) {  // the game has no more: on in spill memory (above)
+            if (cb->spill_idx == 64) FATAL("nvn: out of command memory (need %u, 64 spills)\n", size);
+            // (the game memory it continues: or, before the game gave any, the command buffer object's own address)
+            uint64_t ssize, m = spill_take(cb->game_mem ? cb->game_mem : cb->guest, cb->spill_idx++, size + JUMP_RESERVE, &ssize);
+            if (cb->recording && cb->mem) {  // (the list goes on there: a jump, as for the game's own new memory)
+                CmdRec *j = raw_rec(cb->mem + cb->used, CMD_JUMP, sizeof(CmdRec));
+                j->x[0] = m;
+            }
+            cb->mem = m, cb->size = ssize, cb->used = 0;
+            break;
+        }
         uint64_t saved[8];
         memcpy(saved, c->x, sizeof saved);
         c->x[0] = cb->guest;
@@ -496,7 +556,39 @@ NVN(nvnCommandBufferResetCounter) {
     record(c, CMD_RESET_COUNTER, 0, &s);
 }
 NVN(nvnCommandBufferCallCommands) { record_copy(c, CMD_CALL, 2, (uint32_t)A(1) * 8); }
-NVN(nvnCommandBufferCopyCommands) { record_copy(c, CMD_CALL, 2, (uint32_t)A(1) * 8); }
+// CopyCommands(cmd, count, handles): the lists' commands copied into cmd now - their memory is free again at once.
+// A game may record each shadow caster's setup (program, vertex attributes and buffers, textures) into one 1 KB
+// command buffer on the stack, copies it in, and records the next one into the same memory. Recorded as a call (a
+// reference, as CallCommands), every copy ran the last setup recorded there when the frame executed: all of the
+// shadow pass drew with one mesh's vertex buffer - garbage casters, an empty shadow map, no shadows anywhere.
+static void copy_list(Cpu *c, NvnCmdBuf *cb, uint64_t h) {
+    uint64_t p = h;
+    for (int guard = 0; p && guard < 1000000; guard++) {
+        const CmdRec *s = (const CmdRec *)(uintptr_t)p;
+        if (s->op == CMD_END) return;
+        if (s->op == CMD_JUMP) { p = s->x[0]; continue; }  // (the list goes on in its next chunk of memory)
+        if (s->size < sizeof(CmdRec) || (s->size & 7) || s->size > 0x100000 || s->op >= CMD_COUNT) {
+            static int nlog;
+            if (nlog++ < 8) LOG("[nvn] CopyCommands: list %llx has no valid record at %llx (op %u size %u): copy stopped\n",
+                                (unsigned long long)h, (unsigned long long)p, s->op, s->size);
+            return;
+        }
+        uint32_t size = s->size;
+        CmdRec *d = rec(c, cb, s->op, size - (uint32_t)sizeof(CmdRec));
+        memcpy(d->x, s->x, size - offsetof(CmdRec, x));
+        p += size;
+    }
+}
+NVN(nvnCommandBufferCopyCommands) {
+    NvnCmdBuf *cb = cb_of(A(0));
+    uint64_t n = A(1), hs[64];
+    const uint64_t *h = (const uint64_t *)AP(2);
+    for (uint64_t i = 0; i < n; i += 64) {  // (the handles read first: copying may call the game for more memory)
+        uint64_t k = n - i < 64 ? n - i : 64;
+        memcpy(hs, h + i, k * 8);
+        for (uint64_t j = 0; j < k; j++) copy_list(c, cb, hs[j]);
+    }
+}
 NVN(nvnCommandBufferInsertDebugMarker) { (void)c; }
 NVN(nvnCommandBufferInsertDebugMarkerDynamic) { (void)c; }
 NVN(nvnCommandBufferInsertDebugMarkerStatic) { (void)c; }
