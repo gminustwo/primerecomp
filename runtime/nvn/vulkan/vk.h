@@ -13,7 +13,15 @@
 #ifdef __APPLE__
 #define VK_ENABLE_BETA_EXTENSIONS  // (VK_KHR_portability_subset: MoltenVK, device.c)
 #endif
+// VKGL (the Makefile: Windows; Linux with VKGL=1): Vulkan functions through pointers (vkfn.h) - the system's loader or
+// the Vulkan-on-OpenGL layer (runtime/nvn/gl). Elsewhere the program links the loader as before.
+#if defined(VKGL) && !defined(VK_NO_PROTOTYPES)
+#define VK_NO_PROTOTYPES
+#endif
 #include <vulkan/vulkan.h>
+#ifdef VKGL
+#include "vkfn.h"
+#endif
 #if __has_include(<vma/vk_mem_alloc.h>)
 #include <vma/vk_mem_alloc.h>
 #else
@@ -58,6 +66,7 @@ typedef struct {
     bool timeline_sem;   // timeline semaphores; else a fence per submission stands in for the timeline
     bool mirror_clamp;   // VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE (else mirrored repeat)
     bool demote;         // shaderDemoteToHelperInvocation: older SPIR-V's discard made a demote (shaders.c with_demote)
+    bool gl;             // the device is the Vulkan-on-OpenGL layer (runtime/nvn/gl): Video > Graphics API, or no Vulkan
     // window
     VkSurfaceKHR surface;
     VkSwapchainKHR swapchain;

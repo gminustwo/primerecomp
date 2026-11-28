@@ -30,6 +30,7 @@ static uint32_t spirv_api(void) {
         forced = e && !strcmp(e, "1.1") ? 1 : e && !strcmp(e, "1.2") ? 2 : 0;
     }
     uint32_t a = g_vk.api ? g_vk.api : VK_API_VERSION_1_3;
+    if (g_vk.gl) a = VK_API_VERSION_1_2;  // (OpenGL, through SPIRV-Cross: SPIR-V 1.5, where discard is discard - not demote)
     if (forced && VK_MAKE_API_VERSION(0, 1, forced, 0) < a) a = VK_MAKE_API_VERSION(0, 1, forced, 0);
     return a;
 }
@@ -38,8 +39,28 @@ static uint64_t src_hash(const char *src, int stage) {
     uint64_t h = (0xcbf29ce484222325ull ^ (uint64_t)stage) + 3;  // + version of the post-processing (no_contraction)
     for (const char *p = src; *p; p++) { h ^= (uint8_t)*p; h *= 0x100000001B3ull; }
     // (older SPIR-V for a Vulkan 1.1 / 1.2 device: cached apart, by whether discard is demote. 1.3 devices: as before)
-    if (spirv_api() < VK_API_VERSION_1_3) h = (h ^ spirv_api() ^ (g_vk.demote ? 1u << 31 : 0)) * 0x100000001B3ull;
+    if (spirv_api() < VK_API_VERSION_1_3) h = (h ^ spirv_api() ^ (g_vk.demote ? 1u << 31 : 0) ^ (g_vk.gl ? 1u << 30 : 0)) * 0x100000001B3ull;
     return h;
+}
+
+// (OpenGL) The translator's relative and xor subgroup shuffles as plain ones by lane: SPIRV-Cross writes only those
+// for OpenGL (NV_shader_thread_shuffle). NULL: nothing to change.
+static char *with_gl_shuffles(const char *src) {
+    if (!g_vk.gl || !strstr(src, "subgroupShuffle")) return NULL;
+    static const char defs[] =
+        "#define subgroupShuffleUp(v, d) subgroupShuffle((v), gl_SubgroupInvocationID - (d))\n"
+        "#define subgroupShuffleDown(v, d) subgroupShuffle((v), gl_SubgroupInvocationID + (d))\n"
+        "#define subgroupShuffleXor(v, m) subgroupShuffle((v), gl_SubgroupInvocationID ^ (m))\n";
+    const char *at = src, *e;
+    for (const char *p = src; (e = strstr(p, "#extension")); p = e + 1) at = e;  // (after the last #extension line)
+    const char *nl = strchr(at, '\n');
+    if (!nl) return NULL;
+    size_t head = (size_t)(nl + 1 - src), n = strlen(src);
+    char *out = malloc(n + sizeof defs);
+    memcpy(out, src, head);
+    memcpy(out + head, defs, sizeof defs - 1);
+    memcpy(out + head + sizeof defs - 1, src + head, n - head + 1);
+    return out;
 }
 
 // For SPIR-V older than 1.6, `discard` as `demote` where the device has it (VK_EXT_shader_demote_to_helper_invocation).
@@ -173,6 +194,7 @@ uint32_t *vk_glsl_to_spirv(const char *src, int stage, const char *name, size_t 
                                                                                   : shaderc_optimization_level_zero);
     uint64_t t0 = plat_now_ns();
     char *patched = with_demote(src, stage);
+    if (!patched) patched = with_gl_shuffles(src);
     const char *text = patched ? patched : src;
     shaderc_compilation_result_t r = shaderc_compile_into_spv(comp, text, strlen(text), kind_of(stage), name, "main", o);
     free(patched);

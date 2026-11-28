@@ -11,6 +11,13 @@ extern "C" {
 // in-place reboot while the menu's context lives on): the backend keeps its data in the current context.
 extern "C" bool vk_imgui_backend_init(void) {
     if (ImGui::GetIO().BackendRendererUserData) return true;
+#ifdef VK_NO_PROTOTYPES  // (Vulkan functions through pointers: vkfn.h)
+    static bool loaded;
+    if (!loaded)
+        loaded = ImGui_ImplVulkan_LoadFunctions(g_vk.api, [](const char *name, void *) {
+            return vkGetInstanceProcAddr(g_vk.inst, name);
+        });
+#endif
     ImGui_ImplVulkan_InitInfo ii = {};
     ii.ApiVersion = g_vk.api;
     ii.Instance = g_vk.inst;
