@@ -16,6 +16,13 @@
 #define SET_HOST(guest, p) (*(uint64_t *)(uintptr_t)(guest) = (uint64_t)(uintptr_t)(p))
 #define G(T, base, off) (*(T *)((uint8_t *)(uintptr_t)(base) + (off)))
 
+// The host objects behind the game's objects, registered as they're made (runtime/nvn/objects.c): a Finalize frees one
+// only while it's live. A game may finalize an object twice (or one never initialized): freeing what the first
+// already freed corrupted the heap (the process gone, 0xc0000374). take: true if p was live (and isn't now); else the
+// Finalize is logged and nothing is freed.
+void nvn_live_add(void *p);
+bool nvn_live_take(void *p, const char *what, uint64_t guest);
+
 #define NVN_POOL_VIRTUAL 0x200   // NVN_MEMORY_POOL_FLAGS_VIRTUAL_BIT: no storage, pages mapped in from physical pools
 #define NVN_SPARSE_PAGE 0x10000  // the mapping granularity
 
@@ -107,6 +114,10 @@ typedef struct {
     uint64_t callback, callback_data;
     bool recording;
     uint64_t guest;  // the guest NVNcommandBuffer*
+    // spill memory (runtime/nvn/cmdbuf.c spill_take): where the list goes on when the game's command memory is full
+    // and its callback adds none - chunks of the game memory last added (game_mem), the next one spill_idx
+    uint64_t game_mem;
+    int spill_idx;
 } NvnCmdBuf;
 
 // One recorded command: header, the call's integer and float arguments, then copied data.
