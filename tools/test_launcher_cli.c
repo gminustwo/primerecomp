@@ -45,6 +45,15 @@ int main(int argc, char **argv) {
     struct stat st;
     assert(prime_cli_mark_done(mark, true, "v0") && stat(mark, &st) == 0 && st.st_size > 0);
     assert(prime_cli_mark_done(mark, false, NULL) && stat(mark, &st) != 0);
+    char package[8192];  // (a file for --game: a .nup package; what's in it is runtime/nup.c's to judge)
+    snprintf(package, sizeof package, "%s/game.nup", argv[1]);
+    FILE *pf = fopen(package, "wb");
+    assert(pf && fputs("NUP", pf) >= 0 && !fclose(pf));
+    char pkg_arg[8200];
+    snprintf(pkg_arg, sizeof pkg_arg, "--game=%s", package);
+    char *from_package[] = {"prime", "--prepare", pkg_arg};
+    assert(prime_cli_parse(3, from_package, &o) == 0 && o.prepare && o.game[0]);
+    remove(package);
     char *unknown[] = {"prime", "--unknown"};
     assert(prime_cli_parse(2, unknown, &o) == 2);
     puts("CLI parser tests passed.");

@@ -66,9 +66,9 @@ int prime_cli_parse(int argc, char **argv, PrimeLaunchOptions *o) {
         fprintf(stderr, "--done goes with --prepare or --play.\n");
         return 2;
     }
-    struct stat st;
-    if (o->game[0] && (stat(o->game, &st) || !S_ISDIR(st.st_mode))) {
-        fprintf(stderr, "The selected game folder is unavailable.\n");
+    struct stat st;  // (a folder with the extracted exefs / romfs, or a .nup package: runtime/nup.c)
+    if (o->game[0] && (stat(o->game, &st) || !(S_ISDIR(st.st_mode) || S_ISREG(st.st_mode)))) {
+        fprintf(stderr, "The selected game folder or package is unavailable.\n");
         return 2;
     }
     return 0;
@@ -100,10 +100,10 @@ bool prime_cli_mark_done(const char *path, bool ready, const char *version) {
 
 void prime_cli_help(void) {
     puts("PrimeRecomp\n"
-         "  --prepare --game=<folder>\n"
-         "      Set up Metroid Prime Remastered v1.0.0 from its extracted exefs and romfs folders without a\n"
-         "      window; exit 0 when ready. Prints progress <0..1> <message>. Details: primerecomp-setup.log in\n"
-         "      the data folder.\n"
+         "  --prepare --game=<folder or .nup>\n"
+         "      Set up Metroid Prime Remastered v1.0.0 from its extracted exefs and romfs folders, or its .nup\n"
+         "      package, without a window; exit 0 when ready. Prints progress <0..1> <message>. Details:\n"
+         "      primerecomp-setup.log in the data folder.\n"
          "  --play               Start the prepared game directly.\n"
          "  --preload-shaders    Preload shaders, then play.\n"
          "  --data-root=<path>    Use this data folder for setup, settings and saves.\n"
