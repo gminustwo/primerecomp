@@ -36,6 +36,7 @@ void controls_bindings_draw(float scale);  // controls_ui.mm
 }
 // (runtime/ui/achievements_ui.mm)
 void achievements_tab(float scale);
+void completion_tab(float scale);
 bool achievements_popup_active(bool shown);
 void achievements_popup_draw(ImVec2 disp, ImFont *font, ImFont *big, float scale);
 
@@ -1768,11 +1769,11 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
     // (Cosmetics, id 7: LAS Recomp's tunic / heart colors - nothing to recolor in Metroid Prime, so not shown)
     // (Mods, id 2: emulator mods and texture mods)
     // (Report a bug, id 10: runtime/report.c - a bug report to GitHub Issues with the log)
-    // (Achievements, id 11: runtime/ui/achievements_ui.mm)
+    // (Achievements, id 11, and Completion, id 12: runtime/ui/achievements_ui.mm)
     static const char *names[] = {"Video", "Audio", "Mods", "", "", "Cheats", "Gameplay", "", "Controls", "Quit",
-                                  "Report a bug", "Achievements"};
-    // Gameplay, Video, Audio, Controls, Mods, Cheats, Achievements, Report a bug, Quit
-    static const int order[] = {6, 0, 1, 8, 2, 5, 11, 10, 9};
+                                  "Report a bug", "Achievements", "Completion"};
+    // Gameplay, Video, Audio, Controls, Mods, Cheats, Achievements, Completion, Report a bug, Quit
+    static const int order[] = {6, 0, 1, 8, 2, 5, 11, 12, 10, 9};
     for (int i : order)  // (Quit: in game only - the start screen has its own QUIT)
         if (i != 9 || !prelaunch) tabs[ntabs++] = {names[i], i, true};
     int cur = 0;  // g_tab / g_tab_request hold ids
@@ -1881,6 +1882,7 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
                 case 9: tab_quit(scale, in_game); break;
                 case 10: tab_report(in_game); break;
                 case 11: achievements_tab(ImGui::GetFontSize() / 34); break;
+                case 12: completion_tab(ImGui::GetFontSize() / 34); break;
                 }
                 if (t.id == -1 || t.id == 8) {
                     // pages of ImGui's own controls (Prelaunch, Controls): Down with nowhere further down to go - text
