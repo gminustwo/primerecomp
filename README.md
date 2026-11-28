@@ -87,6 +87,9 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   in `achievements.txt` next to the `save` folder. While they're off, nothing is earned and nothing pops up. They follow RetroAchievements' Metroid Prime set for the GameCube (by TheMysticalOne and
   Ghal416), in our own words; what a save already holds when it's loaded doesn't count, cheats don't stop them.
   Started by kryptalivian
+- Completion (F1 menu, or Settings on the start screen: Completion tab): your latest play's item collection as the
+  game counts it, with missiles, Energy Tanks, Power Bombs, upgrades and Chozo Artifacts found of each, the Log Book's
+  scans, and each area's rooms explored; "Hide the counts" at the top keeps them out of sight
 - Shader pre-load (F1 menu, Video tab; on by default): the game's shaders built on the start screen - everything
   you've seen, and the shaders of the rest of the game that come with PrimeRecomp as a list (hashes and render
   settings only: their code is read from your own game files) - so nothing pops in or hitches the first time it's
@@ -141,7 +144,7 @@ graphics and 16 GB (60 fps with FSR 1), GeForce GTX 1080 Ti, RTX 4060 Ti and RTX
 
 ### Windows
 
-1. Download `PrimeRecomp-v0.1.3-windows.zip` from [Releases](https://github.com/gminustwo/primerecomp/releases) and
+1. Download `PrimeRecomp-v0.1.4-windows.zip` from [Releases](https://github.com/gminustwo/primerecomp/releases) and
    extract it somewhere you can write to (e.g. Documents or a games folder - not Program Files).
 2. Run `primerecomp.exe`. The start screen asks for your game files: choose the folder that holds `exefs` and
    `romfs` (or your `.nup` package, the row below it), then **Set up**. It copies what it needs and recompiles the
@@ -154,7 +157,7 @@ from a short note of where that folder is (`%LOCALAPPDATA%\PrimeRecomp\copies.tx
 
 ### macOS (Apple Silicon)
 
-1. Download `PrimeRecomp-v0.1.3-macOS.dmg` from [Releases](https://github.com/gminustwo/primerecomp/releases), open
+1. Download `PrimeRecomp-v0.1.4-macOS.dmg` from [Releases](https://github.com/gminustwo/primerecomp/releases), open
    it and drag **PrimeRecomp** onto **Applications**.
 2. PrimeRecomp isn't notarized by Apple, so macOS won't open it as downloaded. Open Terminal once and run:
 
@@ -173,7 +176,7 @@ appears, MoltenVK compiles its shader for Metal, which can show as a brief hitch
 
 ### Linux
 
-1. Download `PrimeRecomp-v0.1.3-linux-x86_64.AppImage` from
+1. Download `PrimeRecomp-v0.1.4-linux-x86_64.AppImage` from
    [Releases](https://github.com/gminustwo/primerecomp/releases) and make it executable (`chmod +x`, or in your file
    manager: Properties -> Permissions -> executable).
 2. Run it. The start screen works as on Windows: choose the folder that holds `exefs` and `romfs`, **Set up**,
@@ -248,7 +251,7 @@ Or open an issue on the [Issues](https://github.com/gminustwo/primerecomp/issues
 (or **Feature request** for an idea): the form asks for what helps. Please check the open issues first, and report one
 problem per issue. What to have at hand:
 
-- **The version**: in the lower right corner of the start screen, e.g. "Version 0.1.3". A newer version may already
+- **The version**: in the lower right corner of the start screen, e.g. "Version 0.1.4". A newer version may already
   fix it: the start screen offers it (**UPDATE TO ...**).
 - **What happened and where**: the room (the map names it) or the menu, cutscene or start screen, and the moment,
   whether it happens every time, and how to get there.
