@@ -342,6 +342,41 @@ static void rb_complete(uint64_t done) {
     pthread_mutex_unlock(&rb_lock);
 }
 
+// A buffer range the CPU reads (src at off, size bytes, from the commands recorded so far on cb): a readback buffer
+// of its own, its bytes to guest memory at dst once the submission is done (rb_complete) - as a texture copy's.
+static void rb_to_guest(VkCommandBuffer cb, VkBuffer src, uint64_t off, uint64_t dst, uint64_t size) {
+    if (rb_n == RB_MAX) {  // (the oldest one first)
+        if (rb_q[0].seq > vk_completed_seq() && rb_q[0].seq == vk_pending_seq()) {
+            static int nlog;  // (all of them in the work being recorded: it can't wait for itself)
+            if (nlog++ < 3) LOG("[vk] readbacks full in one submission: a heap write-back left out\n");
+            return;
+        }
+        wait_why = "readbacks full";
+        vk_wait_seq(rb_q[0].seq);
+        rb_complete(rb_q[0].seq);
+    }
+    Readback r = {0};
+    pthread_mutex_lock(&rb_lock);
+    for (int i = 0; i < rb_nspare; i++)
+        if (rb_spare[i].cap >= size) { r = rb_spare[i]; rb_spare[i] = rb_spare[--rb_nspare]; break; }
+    pthread_mutex_unlock(&rb_lock);
+    if (!r.buf) {
+        r.cap = size < 65536 ? 65536 : (size + 65535) & ~65535ull;
+        VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = r.cap, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
+                                      .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+        VmaAllocationInfo info;
+        if (vmaCreateBuffer(g_vk.vma, &bi, &ai, &r.buf, &r.mem, &info) != VK_SUCCESS) return;
+        r.ptr = info.pMappedData;
+    }
+    VkBufferCopy cp = {off, 0, size};
+    vkCmdCopyBuffer(cb, src, r.buf, 1, &cp);
+    r.seq = vk_pending_seq(), r.dst = dst, r.size = size;
+    pthread_mutex_lock(&rb_lock);
+    rb_q[rb_n++] = r;
+    pthread_mutex_unlock(&rb_lock);
+}
+
 static void cq_resolve_done(uint64_t done) {  // every slot whose submission is done
     pthread_mutex_lock(&cq_lock);
     for (int i = 0; i < SUBS; i++) if (cq[i].n && cq[i].seq <= done) cq_resolve(i);
@@ -455,6 +490,7 @@ void vk_full_barrier(VkCommandBuffer cb) {
 
 static void ring_retire(void);
 void vc_flush(void);
+void gmem_mirror_sync(void);
 
 // ---- LARECOMP_GPUPROF_AT=<frame>: GPU time per pass / dispatch / copy of that frame, logged as "[gpuprof]".
 // A timestamp (ALL_COMMANDS: after everything before it) at each mark; a row = the work since the previous mark.
@@ -522,6 +558,7 @@ void vk_submit_extra(VkSemaphore wait, VkSemaphore signal, VkCommandBuffer extra
     if (!s->main_begun && !s->upload_begun && !wait && !signal) return;
     VkCommandBufferSubmitInfo cbs[2];
     int n = 0;
+    gmem_mirror_sync();  // (before the upload buffer closes: its copies run ahead of the work)
     vc_flush();
     if (s->upload_begun) {
         vk_full_barrier(s->upload);  // uploads complete before anything in the main buffer reads them
@@ -1068,6 +1105,14 @@ const char *renderer_stats(void) {
              (unsigned long long)stat_dispatches, (unsigned long long)stat_flushes, (double)stat_wait_ns / 1e6,
              atomic_exchange(&stat_compiles, 0), (unsigned long long)stat_feedback_copies, (double)stat_upload_bytes / 1048576.0,
              vk_live_textures(), vk_live_images());
+    {   // (a mirrored heap: what was copied in - gmem_mirror_sync)
+        extern uint64_t prof_mirror_bytes, prof_mirror_ns, prof_mirror_query_ns;
+        size_t l = strlen(stats_text);
+        if (prof_mirror_ns && l < sizeof stats_text)
+            snprintf(stats_text + l, sizeof stats_text - l, ", heap mirror %.1fMB in %.1fms (%.1fms write tracking)",
+                     (double)prof_mirror_bytes / 1048576.0, (double)prof_mirror_ns / 1e6, (double)prof_mirror_query_ns / 1e6);
+        prof_mirror_bytes = prof_mirror_ns = prof_mirror_query_ns = 0;
+    }
     {   // (and the game's simulation steps per second: 60 at any frame rate - 90 / 120 at 90 / 120 - and its speed,
         // game time per real time: 1 while it keeps up)
         extern uint64_t game_ticks_total(void), game_sim_ns(void);
@@ -1358,7 +1403,7 @@ static void begin_pass(void) {
     VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, {minw, minh}}, .layerCount = pass_layers,
                           .colorAttachmentCount = pass_ncolor, .pColorAttachments = ca,
                           .pDepthAttachment = has_d ? &da : NULL, .pStencilAttachment = has_s ? &sa : NULL};
-    vkCmdBeginRendering(cb, &ri);
+    vk_begin_rendering(cb, &ri, pass_color, pass_depth ? pass_depth : pass_stencil, pass_samples);
     ss_forget();  // (whatever ran between the passes may have set its own state)
     in_pass = true;
     oq_begin_segment();
@@ -1689,6 +1734,13 @@ static VkPipeline clear_pipeline(int index, int kind, uint32_t mask, bool depth,
                                               .attachmentCount = pass_ncolor, .pAttachments = cba};
     VkPipelineDynamicStateCreateInfo dy = {.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
                                            .dynamicStateCount = NDYN, .pDynamicStates = DYN};
+    if (!g_vk.eds) {  // (no extended dynamic state: what clear() otherwise sets dynamically)
+        ds.depthTestEnable = ds.depthWriteEnable = depth;
+        ds.depthCompareOp = VK_COMPARE_OP_ALWAYS;
+        ds.stencilTestEnable = stencil;
+        ds.front = ds.back = (VkStencilOpState){VK_STENCIL_OP_KEEP, VK_STENCIL_OP_REPLACE, VK_STENCIL_OP_REPLACE,
+                                                VK_COMPARE_OP_ALWAYS, 0xFF, 0xFF, 0};
+    }
     VkPipelineRenderingCreateInfo rinfo = {.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .colorAttachmentCount = pass_ncolor,
                                            .pColorAttachmentFormats = pass_color, .depthAttachmentFormat = pass_depth,
                                            .stencilAttachmentFormat = pass_stencil};
@@ -2548,8 +2600,16 @@ typedef struct {
     uint32_t write_mask[8];
 } PipeKey;
 
+// Devices without extended dynamic state (compat.c): the state draws otherwise set dynamically, made part of each
+// pipeline (zero, and not hashed, where the device has it - pipelines and the shader record are as before there)
+typedef struct {
+    uint8_t dt, dw, dop, sten, cull, ff, topo, pre, rd, dbe, pad[2];
+    uint8_t sop[2][4];  // per face: fail, pass, depth fail, compare
+} DynKey;
+
 typedef struct Pipe {
     PipeKey k;
+    DynKey dk;
     uint64_t hash;
     VkPipeline pipe;
     _Atomic int state;  // 0 building, 1 ready, 2 failed
@@ -2633,6 +2693,19 @@ static void build_pipeline(void *arg) {
                                               .attachmentCount = k->ncolor, .pAttachments = cba};
     VkPipelineDynamicStateCreateInfo dy = {.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
                                            .dynamicStateCount = NDYN, .pDynamicStates = DYN};
+    if (!g_vk.eds) {  // (the draw's state, baked in: DynKey. compat.c leaves those states out of dy)
+        const DynKey *d = &pp->dk;
+        ia.topology = (VkPrimitiveTopology)d->topo;
+        ia.primitiveRestartEnable = d->pre;
+        rs.cullMode = d->cull, rs.frontFace = (VkFrontFace)d->ff;
+        rs.rasterizerDiscardEnable = d->rd, rs.depthBiasEnable = d->dbe;
+        ds.depthTestEnable = d->dt, ds.depthWriteEnable = d->dw, ds.depthCompareOp = (VkCompareOp)d->dop;
+        ds.stencilTestEnable = d->sten;
+        VkStencilOpState *face[2] = {&ds.front, &ds.back};
+        for (int f = 0; f < 2; f++)
+            *face[f] = (VkStencilOpState){(VkStencilOp)d->sop[f][0], (VkStencilOp)d->sop[f][1], (VkStencilOp)d->sop[f][2],
+                                          (VkCompareOp)d->sop[f][3], 0xFF, 0xFF, 0};
+    }
     VkPipelineRenderingCreateInfo ri = {.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .colorAttachmentCount = k->ncolor,
                                         .pColorAttachmentFormats = k->color, .depthAttachmentFormat = k->depth,
                                         .stencilAttachmentFormat = k->stencil};
@@ -2640,6 +2713,10 @@ static void build_pipeline(void *arg) {
                                        .pStages = stages, .pVertexInputState = &vi, .pInputAssemblyState = &ia, .pViewportState = &vs,
                                        .pRasterizationState = &rs, .pMultisampleState = &ms, .pDepthStencilState = &ds,
                                        .pColorBlendState = &cb, .pDynamicState = &dy, .layout = k->prog->layout};
+    if (!g_vk.eds && pp->dk.rd) {  // (rasterizer discard baked in - transform feedback: no fragment stage allowed)
+        stages[1] = stages[2];
+        pi.stageCount--;
+    }
     uint64_t t0 = plat_now_ns();
     VkResult r = vkCreateGraphicsPipelines(g_vk.dev, g_vk.pcache, 1, &pi, NULL, &pp->pipe);
     uint64_t took = plat_now_ns() - t0;
@@ -2792,7 +2869,8 @@ static void preload_compiled(Prog *p, bool ok) {
     PreProg *pp = p->pre;
     for (int i = 0; i < pp->npipes; i++) {
         Pipe *q = pp->pipes[i];
-        if (ok && pipe_fits(&q->k, p)) run_job_low(build_pipeline, q);
+        // (no extended dynamic state: a recorded key lacks the state its draws' pipelines bake in - compat.c)
+        if (ok && g_vk.eds && pipe_fits(&q->k, p)) run_job_low(build_pipeline, q);
         else atomic_store(&q->state, 2);
     }
 }
@@ -3661,6 +3739,8 @@ static VkBuffer gmem_buf;
 static VkDeviceMemory gmem_mem;                              // (host-pointer import)
 static VkDeviceMemory gmem_piece[HEAP_MAX / GMEM_PIECE + 1];  // (dma-buf import) bound into gmem_buf
 static int gmem_npiece;
+static VmaAllocation gmem_alloc;  // (mirror: gmem_mirror) its device-local memory
+static bool gmem_mirror;     // gmem_buf is a device-local copy of the window, not the heap itself (gmem_mirror_make)
 static bool gmem_untracked;  // (Linux) a host-pointer import: no write tracking, no vertex cache
 static uint64_t gmem_base, gmem_size;  // the window: heap offsets [gmem_base, gmem_base + gmem_size)
 // The heap span of the game's memory pools (nvnMemoryPoolInitialize on the game's threads; heap offsets)
@@ -3675,11 +3755,13 @@ void backend_pool_created(uint64_t addr, uint64_t size, uint32_t flags) {
 
 // Windows replaced by a larger one: freed once the submissions that may still use them are done.
 #define GMEM_DEAD 8
-static struct { VkBuffer buf; VkDeviceMemory mem, pieces[HEAP_MAX / GMEM_PIECE + 1]; int npieces; uint64_t seq; } gmem_dead[GMEM_DEAD];
+static struct { VkBuffer buf; VkDeviceMemory mem, pieces[HEAP_MAX / GMEM_PIECE + 1]; int npieces; uint64_t seq;
+                VmaAllocation alloc; } gmem_dead[GMEM_DEAD];
 static int gmem_ndead;
 
-static void gmem_free(VkBuffer buf, VkDeviceMemory mem, const VkDeviceMemory *pieces, int npieces) {
-    if (buf) vkDestroyBuffer(g_vk.dev, buf, NULL);
+static void gmem_free(VkBuffer buf, VkDeviceMemory mem, const VkDeviceMemory *pieces, int npieces, VmaAllocation alloc) {
+    if (alloc) vmaDestroyBuffer(g_vk.vma, buf, alloc);
+    else if (buf) vkDestroyBuffer(g_vk.dev, buf, NULL);
     if (mem) vkFreeMemory(g_vk.dev, mem, NULL);
     for (int i = 0; i < npieces; i++) vkFreeMemory(g_vk.dev, pieces[i], NULL);
 }
@@ -3689,15 +3771,16 @@ static void gmem_free_dead(bool all) {
     int k = 0;
     for (int i = 0; i < gmem_ndead; i++) {
         if (gmem_dead[i].seq > done) { gmem_dead[k++] = gmem_dead[i]; continue; }
-        gmem_free(gmem_dead[i].buf, gmem_dead[i].mem, gmem_dead[i].pieces, gmem_dead[i].npieces);
+        gmem_free(gmem_dead[i].buf, gmem_dead[i].mem, gmem_dead[i].pieces, gmem_dead[i].npieces, gmem_dead[i].alloc);
     }
     gmem_ndead = k;
 }
 
 static void gmem_release(void) {  // (nothing submitted may still use it)
-    gmem_free(gmem_buf, gmem_mem, gmem_piece, gmem_npiece);
+    gmem_free(gmem_buf, gmem_mem, gmem_piece, gmem_npiece, gmem_alloc);
     gmem_buf = VK_NULL_HANDLE;
     gmem_mem = VK_NULL_HANDLE;
+    gmem_alloc = VK_NULL_HANDLE;
     gmem_npiece = 0;
 }
 
@@ -3708,9 +3791,11 @@ static void gmem_retire(void) {
     gmem_dead[gmem_ndead].mem = gmem_mem;
     memcpy(gmem_dead[gmem_ndead].pieces, gmem_piece, sizeof gmem_piece[0] * (size_t)gmem_npiece);
     gmem_dead[gmem_ndead].npieces = gmem_npiece;
+    gmem_dead[gmem_ndead].alloc = gmem_alloc;
     gmem_dead[gmem_ndead++].seq = vk_pending_seq();
     gmem_buf = VK_NULL_HANDLE;
     gmem_mem = VK_NULL_HANDLE;
+    gmem_alloc = VK_NULL_HANDLE;
     gmem_npiece = 0;
 }
 
@@ -3782,47 +3867,71 @@ static bool gmem_import_dmabuf(uint64_t base, uint64_t size, VkBuffer *pbuf, VkD
 
 static uint64_t gmem_idle_ns;  // (gmem_grow) the wait for the GPU before this import, for its log line
 
-// The window [base, base + size) (heap offsets, GMEM_PIECE-aligned base) imported, replacing the current one.
+// The heap at host as a buffer through VK_EXT_external_memory_host.
+static bool gmem_import_host(void *host, uint64_t size, VkBuffer *pbuf, VkDeviceMemory *pmem) {
+    PFN_vkGetMemoryHostPointerPropertiesEXT props =
+        (PFN_vkGetMemoryHostPointerPropertiesEXT)vkGetDeviceProcAddr(g_vk.dev, "vkGetMemoryHostPointerPropertiesEXT");
+    VkMemoryHostPointerPropertiesEXT mp = {.sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT};
+    if (!g_vk.host_import || !props ||
+        props(g_vk.dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, host, &mp) != VK_SUCCESS ||
+        !mp.memoryTypeBits)
+        return false;
+    VkImportMemoryHostPointerInfoEXT imp = {.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT,
+                                            .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
+                                            .pHostPointer = host};
+    VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &imp, .allocationSize = size,
+                               .memoryTypeIndex = (uint32_t)__builtin_ctz(mp.memoryTypeBits)};
+    if (vkAllocateMemory(g_vk.dev, &ai, NULL, pmem) != VK_SUCCESS) return false;
+    VkExternalMemoryBufferCreateInfo eb = {.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO,
+                                           .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT};
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = &eb, .size = size, .usage = GMEM_USAGE};
+    if (vkCreateBuffer(g_vk.dev, &bi, NULL, pbuf) != VK_SUCCESS) { vkFreeMemory(g_vk.dev, *pmem, NULL); *pmem = VK_NULL_HANDLE; return false; }
+    vkBindBufferMemory(g_vk.dev, *pbuf, *pmem, 0);
+#ifdef __linux__
+    plat_guest_untrack();  // (write tracking would stall on the userptr import: platform/linux.c)
+    gmem_untracked = true;
+#endif
+    return true;
+}
+
+// LARECOMP_VK_GMEM_MIRROR=1: the heap mirrored even where it can be imported (a test of gmem_mirror_make); =0: never
+// mirrored (shader reads of the heap return zero where it can't be imported, as before the mirror)
+static int gmem_mirror_mode(void) {  // 1 always, 0 where it can't be imported, -1 never
+    static int m = -2;
+    if (m == -2) { const char *e = getenv("LARECOMP_VK_GMEM_MIRROR"); m = !e ? 0 : atoi(e) ? 1 : -1; }
+    return m;
+}
+static bool gmem_mirror_make(uint64_t base, uint64_t size, VkBuffer *pbuf, VmaAllocation *palloc);
+static void gmem_mirror_writeback(VkCommandBuffer cb, VkBuffer src, uint64_t src_off, uint64_t off, uint64_t size);
+static bool pt_init(void);
+
+// The window [base, base + size) (heap offsets, GMEM_PIECE-aligned base) imported - or mirrored where it can't be
+// (gmem_mirror_make) - replacing the current one.
 static bool gmem_import(uint64_t base, uint64_t size) {
     if (gmem_buf && gmem_ndead == GMEM_DEAD) gmem_free_dead(false);
     if (gmem_buf && gmem_ndead == GMEM_DEAD) return false;  // (old windows still in use: the current one meanwhile)
-    VkBuffer buf;
+    VkBuffer buf = VK_NULL_HANDLE;
     VkDeviceMemory mem = VK_NULL_HANDLE, pieces[HEAP_MAX / GMEM_PIECE + 1];
-    int npieces = 0;
+    VmaAllocation alloc = VK_NULL_HANDLE;
+    int npieces = 0, mm = gmem_mirror_mode();
+    bool mirror = false;
     void *host = (void *)(uintptr_t)(HEAP_BASE + base);
     uint64_t t0 = SDL_GetTicksNS();
-    if (!gmem_import_dmabuf(base, size, &buf, pieces, &npieces)) {
-        PFN_vkGetMemoryHostPointerPropertiesEXT props =
-            (PFN_vkGetMemoryHostPointerPropertiesEXT)vkGetDeviceProcAddr(g_vk.dev, "vkGetMemoryHostPointerPropertiesEXT");
-        VkMemoryHostPointerPropertiesEXT mp = {.sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT};
-        if (!g_vk.host_import || !props ||
-            props(g_vk.dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, host, &mp) != VK_SUCCESS ||
-            !mp.memoryTypeBits)
-            return false;
-        VkImportMemoryHostPointerInfoEXT imp = {.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT,
-                                                .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
-                                                .pHostPointer = host};
-        VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &imp, .allocationSize = size,
-                                   .memoryTypeIndex = (uint32_t)__builtin_ctz(mp.memoryTypeBits)};
-        if (vkAllocateMemory(g_vk.dev, &ai, NULL, &mem) != VK_SUCCESS) return false;
-        VkExternalMemoryBufferCreateInfo eb = {.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO,
-                                               .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT};
-        VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = &eb, .size = size, .usage = GMEM_USAGE};
-        if (vkCreateBuffer(g_vk.dev, &bi, NULL, &buf) != VK_SUCCESS) { vkFreeMemory(g_vk.dev, mem, NULL); return false; }
-        vkBindBufferMemory(g_vk.dev, buf, mem, 0);
-#ifdef __linux__
-        plat_guest_untrack();  // (write tracking would stall on the userptr import: platform/linux.c)
-        gmem_untracked = true;
-#endif
+    if (mm == 1 || (!gmem_import_dmabuf(base, size, &buf, pieces, &npieces) && !gmem_import_host(host, size, &buf, &mem))) {
+        if (mm < 0 || !gmem_mirror_make(base, size, &buf, &alloc)) return false;
+        mirror = true;
     }
     if (gmem_buf) gmem_retire();  // (the window grew: draws recorded since the last submission may use the old one)
     gmem_buf = buf;
     gmem_mem = mem;
+    gmem_alloc = alloc;
+    gmem_mirror = mirror;
     memcpy(gmem_piece, pieces, sizeof pieces[0] * (size_t)npieces);
     gmem_npiece = npieces;
     gmem_base = base;
     gmem_size = size;
-    LOG("[vk] guest heap imported for shader global memory: %llu MB", (unsigned long long)(size >> 20));
+    LOG("[vk] guest heap %s for shader global memory: %llu MB", mirror ? "mirrored (CPU writes copied in at each submission)"
+        : "imported", (unsigned long long)(size >> 20));
     if (base || size < kernel_heap_size()) LOG(" at heap +%llu MB (the game's memory pools)", (unsigned long long)(base >> 20));
     LOG(", %.1f ms", (SDL_GetTicksNS() - t0) / 1e6);
     if (npieces) LOG(", %d dma-bufs", npieces);
@@ -3868,9 +3977,12 @@ static bool gmem_want(uint64_t *lo, uint64_t *hi) {
 
 static uint64_t gmem_tried_lo, gmem_tried_hi;  // the window last attempted (gmem_info: not again and again)
 
+static bool gmem_touched;  // (a mirror) work recorded since the last gmem_mirror_sync reads or writes it
 static VkDescriptorBufferInfo gmem_info(void) {
     static int off = -1;
-    if (off < 0) off = getenv("LARECOMP_VK_NO_GMEM") != NULL || (!g_vk.host_import && !g_vk.dmabuf_import);
+    if (off < 0) off = getenv("LARECOMP_VK_NO_GMEM") != NULL ||
+                       (!g_vk.host_import && !g_vk.dmabuf_import && (gmem_mirror_mode() < 0 || !pt_init()));
+    gmem_touched = true;
     if (gmem_ndead) gmem_free_dead(false);
     uint64_t lo, hi;
     // (macOS: only the first window is made here, with draws recorded - gmem_grow grows it, between command lists)
@@ -4027,6 +4139,8 @@ static void gfast_finish(VkCommandBuffer cb) {
     vk_full_barrier(cb);
     vkCmdCopyBuffer(cb, gfast_buf, gfast_src, (uint32_t)gfast_n, back);
     vk_full_barrier(cb);
+    for (int i = 0; i < gfast_n; i++)  // (a mirror: the results to the heap too, for the CPU)
+        gmem_mirror_writeback(cb, gfast_buf, gfast_cp[i].dstOffset, gmem_base + gfast_cp[i].srcOffset, gfast_cp[i].size);
     gfast_n = 0;
 }
 
@@ -4115,6 +4229,112 @@ int vk_pages_changed(uint64_t addr, uint64_t size, uint32_t since, uint32_t *now
         if (vc_page_gen[p] > since) changed = 1;
     }
     return changed;
+}
+
+// ---- the heap mirrored: where it can't be imported (the OpenGL renderer; a Vulkan driver without
+// VK_EXT_external_memory_host or dma-bufs), gmem_buf is device-local memory over the window instead of the heap itself.
+// Shaders' global memory, vertex / index data read in place and transform feedback all use it as they would the heap.
+// Kept current at each submission (gmem_mirror_sync): the pages the CPU wrote since - the OS's write tracking, whose
+// generations the vertex cache and the texture checks share (vc_page_gen) - are copied in ahead of the work. GPU writes
+// the CPU reads go back to the heap once their submission is done (gmem_mirror_writeback: transform feedback counts,
+// compute results); the triangles transform feedback writes stay in the mirror (only the GPU reads them). Without write
+// tracking (macOS, Linux without dma-bufs) there's no mirror: shader reads of the heap return zero, as before.
+static uint32_t *mirror_gen;  // per heap page: the vc_page_gen it was copied at (0: not since the window was made)
+
+static bool gmem_mirror_make(uint64_t base, uint64_t size, VkBuffer *pbuf, VmaAllocation *palloc) {
+    if (!pt_init()) return false;
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = GMEM_USAGE};
+    VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    if (vmaCreateBuffer(g_vk.vma, &bi, &ai, pbuf, palloc, NULL) != VK_SUCCESS) {
+        LOG("[vk] no memory for a %llu MB mirror of the guest heap\n", (unsigned long long)(size >> 20));
+        return false;
+    }
+    if (!mirror_gen) mirror_gen = calloc(HEAP_MAX / VC_PAGE, sizeof *mirror_gen);
+    // zero (as untouched heap pages are), then the old window's contents - what the GPU wrote there too - and every
+    // other page the CPU has written comes from the heap at the submission
+    VkCommandBuffer cb = vk_upload_cmd();
+    vkCmdFillBuffer(cb, *pbuf, 0, VK_WHOLE_SIZE, 0);
+    uint64_t olo = gmem_buf && gmem_mirror ? gmem_base : 0, ohi = gmem_buf && gmem_mirror ? gmem_base + gmem_size : 0;
+    if (olo < base) olo = base;
+    if (ohi > base + size) ohi = base + size;
+    if (ohi > olo) {
+        vk_full_barrier(cb);
+        VkBufferCopy cp = {olo - gmem_base, olo - base, ohi - olo};
+        vkCmdCopyBuffer(cb, gmem_buf, *pbuf, 1, &cp);
+    }
+    vk_full_barrier(cb);
+    for (uint64_t p = base / VC_PAGE; p < (base + size) / VC_PAGE; p++)
+        if (p * VC_PAGE < olo || p * VC_PAGE >= ohi) mirror_gen[p] = 0;
+    return true;
+}
+
+// At submission (vk_submit_extra, before the upload buffer closes): the window's pages the CPU wrote since they were
+// last copied, into the mirror ahead of the submission's work. Only the game's memory pools - all the GPU may read, in
+// NVN - are kept: one write tracking query over their span, then the runs of pages newer than their copy, through
+// staging spans of at most 16 MB.
+uint64_t prof_mirror_bytes, prof_mirror_ns, prof_mirror_query_ns;  // (stats: bytes copied in, time spent, of it querying)
+void gmem_mirror_sync(void) {
+    // (a submission that doesn't use it - the window image's - leaves it for the next one: the CPU's writes wait there)
+    if (!gmem_mirror || !gmem_buf || !gmem_touched) return;
+    gmem_touched = false;
+    uint64_t t0 = SDL_GetTicksNS();
+    uint64_t plo = atomic_load(&pool_lo), phi = atomic_load(&pool_hi);
+    if (plo < gmem_base) plo = gmem_base;
+    if (phi > gmem_base + gmem_size) phi = gmem_base + gmem_size;
+    if (phi <= plo) return;  // (no pools yet)
+    uint64_t lo = plo / VC_PAGE, hi = (phi + VC_PAGE - 1) / VC_PAGE;
+    static uint64_t *pages;
+    static int cap;
+    if (cap < (int)(hi - lo)) { cap = (int)(hi - lo); pages = realloc(pages, (size_t)cap * sizeof *pages); }
+    uint32_t g = ++vc_gen;
+    uint64_t pg = VC_PAGE;
+    int n = plat_written_pages(HEAP_BASE + lo * VC_PAGE, (hi - lo) * VC_PAGE, pages, cap, &pg);
+    prof_mirror_query_ns += SDL_GetTicksNS() - t0;
+    if (n < 0 || n >= cap) for (uint64_t p = lo; p < hi; p++) vc_page_gen[p] = g;  // (unknown: all of it)
+    else for (int k = 0; k < n; k++) vc_page_gen[(pages[k] - HEAP_BASE) / VC_PAGE] = g;
+#define MIRROR_SPAN (16ull << 20)
+    static struct { uint64_t p, n; } *run;  // the runs of pages to copy (at most MIRROR_SPAN each)
+    static int run_cap;
+    int nrun = 0;
+    uint64_t total = 0;
+    for (uint64_t p = lo; p < hi;) {
+        if (vc_page_gen[p] <= mirror_gen[p]) { p++; continue; }
+        uint64_t q = p;
+        while (q < hi && vc_page_gen[q] > mirror_gen[q] && (q - p + 1) * VC_PAGE <= MIRROR_SPAN) mirror_gen[q++] = g;
+        if (nrun == run_cap) { run_cap = run_cap ? run_cap * 2 : 1024; run = realloc(run, (size_t)run_cap * sizeof *run); }
+        run[nrun].p = p, run[nrun++].n = q - p;
+        total += (q - p) * VC_PAGE;
+        p = q;
+    }
+    VkCommandBuffer cb = nrun ? vk_upload_cmd() : VK_NULL_HANDLE;
+    VkBufferCopy cp[256];
+    int nc = 0;
+    VkSpan span = {0};
+    uint64_t used = 0, cap_left = 0;
+    for (int i = 0; i < nrun; i++) {
+        uint64_t len = run[i].n * VC_PAGE;
+        if (nc == 256) { vkCmdCopyBuffer(cb, span.buf, gmem_buf, (uint32_t)nc, cp); nc = 0; }  // (the span goes on)
+        if (len > cap_left) {  // (this span full: its copies, then the next one)
+            if (nc) vkCmdCopyBuffer(cb, span.buf, gmem_buf, (uint32_t)nc, cp);
+            uint64_t want = total < MIRROR_SPAN ? total : MIRROR_SPAN;
+            span = vk_transient(want, 256);
+            used = 0, nc = 0, cap_left = want;
+        }
+        memcpy((uint8_t *)span.ptr + used, (const void *)(uintptr_t)(HEAP_BASE + run[i].p * VC_PAGE), len);
+        cp[nc++] = (VkBufferCopy){span.off + used, run[i].p * VC_PAGE - gmem_base, len};
+        used += len, cap_left -= len, total -= len;
+        prof_mirror_bytes += len;
+    }
+#undef MIRROR_SPAN
+    if (nc) vkCmdCopyBuffer(cb, span.buf, gmem_buf, (uint32_t)nc, cp);
+    prof_mirror_ns += SDL_GetTicksNS() - t0;
+}
+
+// A GPU write into the mirror [off, off + size) (heap offsets) the CPU will read: copied back to the heap once the
+// submission is done (rb_q), from src at src_off - where the write came from - after the commands recorded so far.
+static void rb_to_guest(VkCommandBuffer cb, VkBuffer src, uint64_t src_off, uint64_t dst, uint64_t size);
+static void gmem_mirror_writeback(VkCommandBuffer cb, VkBuffer src, uint64_t src_off, uint64_t off, uint64_t size) {
+    if (gmem_mirror) rb_to_guest(cb, src, src_off, HEAP_BASE + off, size);
 }
 
 // Heap pages [lo, hi) (offsets) written by the GPU: never cached from now on.
@@ -4229,8 +4449,10 @@ static bool xfb_report(uint32_t type, uint64_t *out) {
     VkCommandBuffer cb = vk_cmd();
     vk_full_barrier(cb);
     VkBufferCopy cp = {type == 13 ? 0 : 4, a - HEAP_BASE - gmem_base, 4};
+    gmem_touched = true;
     vkCmdCopyBuffer(cb, xfb_cnt, gmem_buf, 1, &cp);
     vk_full_barrier(cb);
+    gmem_mirror_writeback(cb, xfb_cnt, cp.srcOffset, a - HEAP_BASE, 4);  // (the CPU reads the count)
     return true;
 }
 
@@ -4243,7 +4465,7 @@ static bool vcache_lookup(uint64_t addr, uint64_t size, VkBuffer *buf, VkDeviceS
             vc_on = 0;
         }
     }
-    if (!vc_on || gmem_untracked || !gmem_buf || size > VC_MAX_RANGE) return false;
+    if (!vc_on || gmem_untracked || gmem_mirror || !gmem_buf || size > VC_MAX_RANGE) return false;  // (a mirror: read in place)
     uint64_t lo = (addr - HEAP_BASE) & ~(VC_PAGE - 1), hi = (addr - HEAP_BASE + size + VC_PAGE - 1) & ~(VC_PAGE - 1);
     if (lo < gmem_base || hi > gmem_base + gmem_size) return false;  // (windows only grow: still inside at vc_flush)
     uint64_t pend = vk_pending_seq();
@@ -4357,6 +4579,7 @@ static bool guest_direct(uint64_t addr, uint64_t size, VkBuffer *buf, VkDeviceSi
     }
     if (!gmem_buf || !in) return false;
     if (vcache_lookup(addr, size, buf, off)) return true;
+    gmem_touched = true;
     *buf = gmem_buf;
     *off = addr - HEAP_BASE - gmem_base;
     return true;
@@ -5450,6 +5673,64 @@ static void draw_(CmdRec *r, bool indexed) {
     bool native = topology(mode, &topo, &cls);
     if (!native && mode != 6 && mode != 7 && mode != 9) SKIP(SKIP_TOPO);
 
+    // ---- fixed-function state: set dynamically after the pipeline is bound, or part of the pipeline where the device
+    // has no extended dynamic state (compat.c, DynKey)
+    static int nodt = -1;
+    if (nodt < 0) nodt = getenv("LARECOMP_NO_DEPTH_TEST") != NULL;
+    bool dt = st.ds[0] && !nodt && pass_depth;
+    VkBool32 dw = dt && st.ds[1];
+    VkCompareOp dop = dt ? compare_fn(st.ds[2]) : VK_COMPARE_OP_ALWAYS;
+    // EQUAL against a depth pre-pass written by a different vertex shader (foliage, trees) needs both shaders to land
+    // on identical depths. They do since the translator stopped using unpackHalf2x16 (NVIDIA ran the half math after
+    // it in fp16, differently per shader: black slashes in foliage). LARECOMP_VK_EQUAL_TOL=1 brings back the old
+    // workaround: LESS_OR_EQUAL with a few ulps of bias towards the camera, which also let walls paint over the
+    // plants stuck flat on them (beach) - so it is off.
+    static int tol = -1;
+    if (tol < 0) tol = getenv("LARECOMP_VK_EQUAL_TOL") != NULL;
+    bool equal_tol = dop == VK_COMPARE_OP_EQUAL && tol;
+    if (equal_tol) dop = VK_COMPARE_OP_LESS_OR_EQUAL;
+    bool sten = st.ds[3] && pass_stencil;
+    uint32_t sface[2][7];  // per face: fail, pass, depth fail, compare, compare mask, write mask, reference
+    {
+        uint32_t ops = st.ds[5] | st.ds[6] << 8 | st.ds[7] << 16;
+        for (int f = 0; f < 2; f++) {
+            uint32_t o = f ? ops >> 12 : ops;
+            uint32_t v[7] = {VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS, 0xFF, 0xFF, 0};
+            if (sten) {
+                uint32_t s[7] = {stencil_op(o & 0xF), stencil_op((o >> 8) & 0xF), stencil_op((o >> 4) & 0xF),
+                                 compare_fn(f ? st.ds[4] >> 4 : st.ds[4] & 0xF), st.stencil_vmask[f] & 0xFF,
+                                 st.stencil_mask[f] & 0xFF, st.stencil_ref[f]};
+                memcpy(v, s, sizeof v);
+            }
+            memcpy(sface[f], v, sizeof v);
+        }
+    }
+    uint8_t cull = st.poly[0];
+    if (vkey.x_mode & 1) cull = 0;  // (mirror mode's composite: one full-screen quad, either winding)
+    VkCullModeFlags cm = cull == 1 ? VK_CULL_MODE_FRONT_BIT : cull == 2 ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE;
+    bool ccw = st.poly[1] == 1;
+    static int flipw = -1;  // LARECOMP_VK_FLIP_WINDING: invert the front-face mapping (A/B against Metal)
+    if (flipw < 0) flipw = getenv("LARECOMP_VK_FLIP_WINDING") != NULL;
+    bool front_ccw = (ccw != vkey.flip_y) != (flipw != 0);
+    VkFrontFace ff = front_ccw ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+    VkPrimitiveTopology tp = native ? topo : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    VkBool32 pre = st.prim_restart && native && (mode == 3 || mode == 5);
+    VkBool32 rd = st.raster_discard;
+    float dbias[3] = {0, 0, 0};
+    static int nobias = -1;
+    if (nobias < 0) nobias = getenv("LARECOMP_NO_DEPTH_BIAS") != NULL;
+    bool dbe = (st.poly[3] & 4) && !nobias;
+    if (dbe) memcpy(dbias, st.poly_offset, sizeof dbias);
+    if (equal_tol) { dbias[1] -= 8; dbe = true; }  // (see the EQUAL comment above: a few depth ulps nearer)
+    DynKey dk;
+    memset(&dk, 0, sizeof dk);
+    if (!g_vk.eds) {
+        dk.dt = dt, dk.dw = (uint8_t)dw, dk.dop = (uint8_t)dop, dk.sten = sten, dk.cull = (uint8_t)cm, dk.ff = (uint8_t)ff;
+        dk.topo = (uint8_t)tp, dk.pre = (uint8_t)pre, dk.rd = (uint8_t)rd, dk.dbe = dbe;
+        for (int f = 0; f < 2; f++)
+            for (int j = 0; j < 4; j++) dk.sop[f][j] = (uint8_t)sface[f][j];
+    }
+
     uint64_t prof_tk_ = prof ? SDL_GetTicksNS() : 0;
     if (prof) prof_pre += prof_tk_ - prof_tp_;
     // ---- pipeline
@@ -5503,6 +5784,7 @@ static void draw_(CmdRec *r, bool indexed) {
     k.topo_class = cls;
     k.poly_fill = st.poly[2] != 1;
     uint64_t ph = hash_words(0xcbf29ce484222325ull, &k, sizeof k);
+    if (!g_vk.eds) ph = hash_words(ph, &dk, sizeof dk);
     if (!ph) ph = 1;
     uint32_t pslot = (uint32_t)(ph ^ (ph >> 29)) & (PIPE_TAB - 1);
     while (pipe_tab[pslot].key && pipe_tab[pslot].key != ph) pslot = (pslot + 1) & (PIPE_TAB - 1);
@@ -5510,6 +5792,7 @@ static void draw_(CmdRec *r, bool indexed) {
     if (!pp) {
         pp = calloc(1, sizeof *pp);
         pp->k = k;
+        pp->dk = dk;
         pipe_tab[pslot].key = ph;
         pipe_tab[pslot].pipe = pp;
         pipe_n++;
@@ -5526,79 +5809,43 @@ static void draw_(CmdRec *r, bool indexed) {
     uint64_t prof_td_ = prof ? SDL_GetTicksNS() : 0;
     if (prof) prof_key += prof_td_ - prof_tk_;
 
-    // ---- depth / stencil (dynamic)
-    static int nodt = -1;
-    if (nodt < 0) nodt = getenv("LARECOMP_NO_DEPTH_TEST") != NULL;
-    bool dt = st.ds[0] && !nodt && pass_depth;
+    // ---- depth / stencil (dynamic; computed above)
     if (ss_need(SS_DT, ss.dt == (VkBool32)dt)) { ss.dt = dt; vkCmdSetDepthTestEnable(cb, dt); }
-    VkBool32 dw = dt && st.ds[1];
     if (ss_need(SS_DW, ss.dw == dw)) { ss.dw = dw; vkCmdSetDepthWriteEnable(cb, dw); }
-    VkCompareOp dop = dt ? compare_fn(st.ds[2]) : VK_COMPARE_OP_ALWAYS;
     if (dw && st.rt.depth) dlss_note_draw(st.rt.depth, st.ds[2]);
-    // EQUAL against a depth pre-pass written by a different vertex shader (foliage, trees) needs both shaders to land
-    // on identical depths. They do since the translator stopped using unpackHalf2x16 (NVIDIA ran the half math after
-    // it in fp16, differently per shader: black slashes in foliage). LARECOMP_VK_EQUAL_TOL=1 brings back the old
-    // workaround: LESS_OR_EQUAL with a few ulps of bias towards the camera, which also let walls paint over the
-    // plants stuck flat on them (beach) - so it is off.
-    static int tol = -1;
-    if (tol < 0) tol = getenv("LARECOMP_VK_EQUAL_TOL") != NULL;
-    bool equal_tol = dop == VK_COMPARE_OP_EQUAL && tol;
-    if (equal_tol) dop = VK_COMPARE_OP_LESS_OR_EQUAL;
     if (ss_need(SS_DOP, ss.dop == dop)) { ss.dop = dop; vkCmdSetDepthCompareOp(cb, dop); }
-    bool sten = st.ds[3] && pass_stencil;
     if (ss_need(SS_STEN, ss.sten == (VkBool32)sten)) { ss.sten = sten; vkCmdSetStencilTestEnable(cb, sten); }
-    {   // (with the test off the stencil state is unused, but Vulkan wants it set once in the command buffer: drivers
-        // other than NVIDIA's may read whatever is there - VUID-vkCmdDraw-None-07848)
-        uint32_t ops = st.ds[5] | st.ds[6] << 8 | st.ds[7] << 16;
+    // (without extended dynamic state a pipeline with rasterizer discard baked in has no depth / stencil or blend state:
+    // none of it may be set while it's bound - VUID-vkCmdDraw-None-08608. The next draw sets it again.)
+    bool no_frag_state = !g_vk.eds && rd;
+    if (no_frag_state) ss.known &= ~(uint32_t)(SS_SFACE0 | SS_SFACE1 | SS_BC);
+    if (!no_frag_state) {  // (with the test off the stencil state is unused, but Vulkan wants it set once in the command
+        // buffer: drivers other than NVIDIA's may read whatever is there - VUID-vkCmdDraw-None-07848)
         for (int f = 0; f < 2; f++) {
-            uint32_t o = f ? ops >> 12 : ops;
             VkStencilFaceFlags face = f ? VK_STENCIL_FACE_BACK_BIT : VK_STENCIL_FACE_FRONT_BIT;
-            uint32_t v[7] = {VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS, 0xFF, 0xFF, 0};
-            if (sten) {
-                uint32_t s[7] = {stencil_op(o & 0xF), stencil_op((o >> 8) & 0xF), stencil_op((o >> 4) & 0xF),
-                                 compare_fn(f ? st.ds[4] >> 4 : st.ds[4] & 0xF), st.stencil_vmask[f] & 0xFF,
-                                 st.stencil_mask[f] & 0xFF, st.stencil_ref[f]};
-                memcpy(v, s, sizeof v);
-            } else if (ss.known & (f ? SS_SFACE1 : SS_SFACE0)) {
-                continue;
-            }
-            if (!ss_need(f ? SS_SFACE1 : SS_SFACE0, !memcmp(v, ss.sface[f], sizeof v))) continue;
-            memcpy(ss.sface[f], v, sizeof v);
+            const uint32_t *v = sface[f];
+            if (!sten && (ss.known & (f ? SS_SFACE1 : SS_SFACE0))) continue;
+            if (!ss_need(f ? SS_SFACE1 : SS_SFACE0, !memcmp(v, ss.sface[f], sizeof ss.sface[f]))) continue;
+            memcpy(ss.sface[f], v, sizeof ss.sface[f]);
             vkCmdSetStencilOp(cb, face, (VkStencilOp)v[0], (VkStencilOp)v[1], (VkStencilOp)v[2], (VkCompareOp)v[3]);
             vkCmdSetStencilCompareMask(cb, face, v[4]);
             vkCmdSetStencilWriteMask(cb, face, v[5]);
             vkCmdSetStencilReference(cb, face, v[6]);
         }
     }
-    if (ss_need(SS_BC, !memcmp(ss.bc, st.blend_color, sizeof ss.bc))) { memcpy(ss.bc, st.blend_color, sizeof ss.bc); vkCmdSetBlendConstants(cb, st.blend_color); }
-
-    // ---- rasterizer
-    uint8_t cull = st.poly[0];
-    if (vkey.x_mode & 1) cull = 0;  // (mirror mode's composite: one full-screen quad, either winding)
-    VkCullModeFlags cm = cull == 1 ? VK_CULL_MODE_FRONT_BIT : cull == 2 ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE;
-    if (ss_need(SS_CULL, ss.cull == cm)) { ss.cull = cm; vkCmdSetCullMode(cb, cm); }
-    bool ccw = st.poly[1] == 1;
-    static int flipw = -1;  // LARECOMP_VK_FLIP_WINDING: invert the front-face mapping (A/B against Metal)
-    if (flipw < 0) flipw = getenv("LARECOMP_VK_FLIP_WINDING") != NULL;
-    bool front_ccw = (ccw != vkey.flip_y) != (flipw != 0);
-    VkFrontFace ff = front_ccw ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
-    if (ss_need(SS_FF, ss.ff == ff)) { ss.ff = ff; vkCmdSetFrontFace(cb, ff); }
-    VkPrimitiveTopology tp = native ? topo : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-    if (ss_need(SS_TOPO, ss.topo == tp)) { ss.topo = tp; vkCmdSetPrimitiveTopology(cb, tp); }
-    VkBool32 pre = st.prim_restart && native && (mode == 3 || mode == 5);
-    if (ss_need(SS_PRE, ss.pre == pre)) { ss.pre = pre; vkCmdSetPrimitiveRestartEnable(cb, pre); }
-    VkBool32 rd = st.raster_discard;
-    if (ss_need(SS_RD, ss.rd == rd)) { ss.rd = rd; vkCmdSetRasterizerDiscardEnable(cb, rd); }
-    {
-        float f[3] = {0, 0, 0};
-        static int off = -1;
-        if (off < 0) off = getenv("LARECOMP_NO_DEPTH_BIAS") != NULL;
-        bool on = (st.poly[3] & 4) && !off;
-        if (on) memcpy(f, st.poly_offset, sizeof f);
-        if (equal_tol) { f[1] -= 8; on = true; }  // (see the EQUAL comment above: a few depth ulps nearer)
-        if (ss_need(SS_DBE, ss.dbe == (VkBool32)on)) { ss.dbe = on; vkCmdSetDepthBiasEnable(cb, on); }
-        if (ss_need(SS_DB, !memcmp(ss.db, f, sizeof f))) { memcpy(ss.db, f, sizeof f); vkCmdSetDepthBias(cb, f[1], f[2], f[0]); }
+    if (!no_frag_state && ss_need(SS_BC, !memcmp(ss.bc, st.blend_color, sizeof ss.bc))) {
+        memcpy(ss.bc, st.blend_color, sizeof ss.bc);
+        vkCmdSetBlendConstants(cb, st.blend_color);
     }
+
+    // ---- rasterizer (computed above)
+    if (ss_need(SS_CULL, ss.cull == cm)) { ss.cull = cm; vkCmdSetCullMode(cb, cm); }
+    if (ss_need(SS_FF, ss.ff == ff)) { ss.ff = ff; vkCmdSetFrontFace(cb, ff); }
+    if (ss_need(SS_TOPO, ss.topo == tp)) { ss.topo = tp; vkCmdSetPrimitiveTopology(cb, tp); }
+    if (ss_need(SS_PRE, ss.pre == pre)) { ss.pre = pre; vkCmdSetPrimitiveRestartEnable(cb, pre); }
+    if (ss_need(SS_RD, ss.rd == rd)) { ss.rd = rd; vkCmdSetRasterizerDiscardEnable(cb, rd); }
+    if (ss_need(SS_DBE, ss.dbe == (VkBool32)dbe)) { ss.dbe = dbe; vkCmdSetDepthBiasEnable(cb, dbe); }
+    if (ss_need(SS_DB, !memcmp(ss.db, dbias, sizeof dbias))) { memcpy(ss.db, dbias, sizeof dbias); vkCmdSetDepthBias(cb, dbias[1], dbias[2], dbias[0]); }
 
     // ---- textures first (their scales feed the widescreen decision and the rscale table), then the viewport
     float *vp = st.viewport[0];
@@ -6459,7 +6706,7 @@ static void post_pass_pc(VkCommandBuffer cb, const char *fs, const VkImageView *
                                     .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
     VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, {dst->width, dst->height}},
                           .layerCount = 1, .colorAttachmentCount = 1, .pColorAttachments = &ca};
-    vkCmdBeginRendering(cb, &ri);
+    vk_begin_rendering(cb, &ri, &dst->format, VK_FORMAT_UNDEFINED, 1);
     VkDescriptorSet ds = vk_alloc_set(post_set_layout);
     VkDescriptorImageInfo ii[3];
     VkWriteDescriptorSet w[3];
@@ -6863,7 +7110,7 @@ static void save_texture(TexBackend *b, const char *path, bool raw, bool alpha) 
                                     .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
     VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, {w, h}}, .layerCount = 1,
                           .colorAttachmentCount = 1, .pColorAttachments = &ca};
-    vkCmdBeginRendering(cb, &ri);
+    vk_begin_rendering(cb, &ri, &sf, VK_FORMAT_UNDEFINED, 1);
     VkPipeline p = raw || alpha ? present_pipeline_fs(sf, "copy.frag") : present_pipeline(sf);
     VkDescriptorSet ds = vk_alloc_set(present_set_layout);
     VkDescriptorImageInfo ii = {vk_default_sampler(true), raw_view(b), VK_IMAGE_LAYOUT_GENERAL};

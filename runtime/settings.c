@@ -286,6 +286,8 @@ void settings_load(void) {
             if (!strcmp(val, "dlss")) g_settings.dlss = true;
         }
         else if (!strcmp(key, "dlss")) g_settings.dlss = atoi(val) != 0;
+        else if (!strcmp(key, "renderer"))
+            g_settings.renderer = !strcmp(val, "vulkan") ? RENDERER_VULKAN : !strcmp(val, "opengl") ? RENDERER_OPENGL : RENDERER_AUTO;
         else if (!strcmp(key, "aniso")) { int a = atoi(val); g_settings.aniso = a >= 16 ? 16 : a >= 8 ? 8 : a >= 4 ? 4 : a >= 2 ? 2 : 0; }
         else if (!strcmp(key, "antialias")) g_settings.antialias = !strcmp(val, "off") ? AA_OFF : AA_SMAA;  // ("fxaa": SMAA now)
         // (before the bind_pad_* lines, which settings_save writes last: they're the differences from its defaults)
@@ -420,6 +422,7 @@ static void write_settings(void *o) {
     put(o, "upscaler = %s\n", g_settings.upscaler == UPSCALE_BILINEAR ? "bilinear" : g_settings.upscaler == UPSCALE_FSR3 ? "fsr3"
                              : g_settings.upscaler == UPSCALE_FSR4 ? "fsr4" : "fsr1");
     put(o, "dlss = %d\n", g_settings.dlss);
+    put(o, "renderer = %s\n", g_settings.renderer == RENDERER_VULKAN ? "vulkan" : g_settings.renderer == RENDERER_OPENGL ? "opengl" : "auto");
     put(o, "antialias = %s\n", g_settings.antialias == AA_SMAA ? "smaa" : "off");
     put(o, "aniso = %d\n", g_settings.aniso);
     if (g_settings.res_mode == RES_DYNAMIC) put(o, "resolution = dynamic\n");
