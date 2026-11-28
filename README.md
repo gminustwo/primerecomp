@@ -116,8 +116,8 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   on the Steam Deck, ...)
 - **macOS:** a Mac with Apple Silicon (M1 or newer) and macOS 15 or newer
 - Your own Metroid Prime Remastered v1.0.0 game files, **extracted**: a folder holding `exefs` and `romfs` (extract
-  both from your own dump with your usual Switch tools). PrimeRecomp never asks for
-  keys.
+  both from your own dump with your usual Switch tools), or the same files packed as a `.nup` package. PrimeRecomp
+  never asks for keys.
 
 ### Hardware
 
@@ -144,8 +144,8 @@ graphics and 16 GB (60 fps with FSR 1), GeForce GTX 1080 Ti, RTX 4060 Ti and RTX
 1. Download `PrimeRecomp-v0.1.3-windows.zip` from [Releases](https://github.com/gminustwo/primerecomp/releases) and
    extract it somewhere you can write to (e.g. Documents or a games folder - not Program Files).
 2. Run `primerecomp.exe`. The start screen asks for your game files: choose the folder that holds `exefs` and
-   `romfs`, then **Set up**. It copies what it needs and recompiles the game on your PC. This happens once and takes
-   several minutes.
+   `romfs` (or your `.nup` package, the row below it), then **Set up**. It copies what it needs and recompiles the
+   game on your PC. This happens once and takes several minutes.
 3. Press **Play**.
 
 Everything PrimeRecomp writes - game files, saves, settings (`primerecomp.ini`), logs - stays in its own folder, apart
@@ -185,8 +185,8 @@ your distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
 ### Steam Deck
 
 1. In Desktop Mode, put the AppImage in your home folder (e.g. `~/Games/PrimeRecomp/`), right-click it ->
-   Properties -> Permissions -> "Is executable", and copy your game files (the folder with `exefs` and `romfs`) onto
-   the Deck or its SD card.
+   Properties -> Permissions -> "Is executable", and copy your game files (the folder with `exefs` and `romfs`, or
+   your `.nup` package) onto the Deck or its SD card.
 2. Run the AppImage, choose the game folder and **Set up** (once; it takes a while on the Deck).
    Do this in Desktop Mode: the file picker is a desktop file dialog.
 3. Add it to Steam: Games -> Add a Non-Steam Game to My Library -> Browse (set the file type to "All Files") -> the
@@ -292,7 +292,7 @@ PrimeRecomp's code - LAS Recomp's code and the changes made for Metroid Prime Re
 components keep their own licenses: Dear ImGui (MIT), Vulkan Memory Allocator (MIT), SMAA (MIT), AMD FSR 1 (MIT),
 AMD's FSR API headers (MIT), SPIRV-Cross (Apache 2.0; the Windows release's OpenGL renderer), AMD's FSR 3 / 4 runtime in the Windows release (AMD's license, binary form only:
 `AMD-FSR-LICENSE.md` next to the executable),
-bcdec (MIT), miniz (MIT), code ported from Ryujinx (MIT), the Baloo 2 font (SIL OFL 1.1), SDL 3 (zlib), FFmpeg (LGPL 2.1+, linked
+bcdec (MIT), miniz (MIT), zstd's decompressor (BSD), code ported from Ryujinx (MIT), the Baloo 2 font (SIL OFL 1.1), SDL 3 (zlib), FFmpeg (LGPL 2.1+, linked
 dynamically), shaderc (Apache 2.0), the Zig compiler (MIT; its LLVM / Clang / LLD: Apache 2.0 with LLVM exceptions;
 its C library headers keep their own licenses) and the game code generator helper's bundled libraries listed above
 (Unicorn is under the GPL: the helper is a separate program the setup runs, and its sources are this repository plus
@@ -321,6 +321,7 @@ The Windows release includes these components; their source code for the exact v
 | Baloo 2 font (SemiBold) | 1.640 | SIL OFL 1.1 | https://github.com/EkType/Baloo2 |
 | SMAA (shader and lookup textures, built in) | 2013 (repository master) | MIT | https://github.com/iryoku/smaa |
 | miniz (its inflater, built in) | 3.1.2 | MIT | https://github.com/richgel999/miniz |
+| zstd (its decompressor, built in: `.nup` packages) | 1.5.7 | BSD 3-clause | https://github.com/facebook/zstd/releases/tag/v1.5.7 |
 | AMD FSR SDK runtime: `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll` (AMD's signed binaries; FSR 3 / 4) | 2.4.0 | AMD's license (binary redistribution; `AMD-FSR-LICENSE.md`) | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/releases/tag/v2.4.0 (`tools/fetch_ffx.sh`) |
 
 The build scripts that fetch and build these (with checksums) are in this repository: `tools/build_deps_windows.sh`

@@ -152,6 +152,29 @@ static void sensor_sample(int sensor, const float *d, uint64_t ts, bool direct) 
         bool steady = !m.have_accel || (fabsf(an - 1) < 0.1f && m.accel_jitter < 0.02f);
         if (m.g_jitter < 0.006f && mean < 0.1f && steady) m.still_s += dt;
         else m.still_s = 0;
+        {   // The log (issue #111: a Steam Deck's Pointer calibration "failed", and the log couldn't say whether motion
+            // came or the controller ever counted as put down): the first sample, each change of "at rest" with the
+            // figures it's judged by, and those figures once if 10 s of motion never came to rest.
+            static double seen_s;
+            static bool was_rest, ever_rest, told_never;
+            static int n_rest;
+            if (seen_s == 0) LOG("[gyro] motion arriving (%s)\n", direct ? "read directly" : "from the controller in use");
+            seen_s += dt > 0 ? dt : 1e-9;
+            bool rest = m.still_s > 1.5f;
+            if (rest != was_rest && n_rest < 40) {
+                n_rest++;
+                LOG("[gyro] %s: accelerometer %.3f G (within 0.1 of 1), its change %.4f G (under 0.02), gyro spread %.4f "
+                    "rad/s (under 0.006), its mean %.4f rad/s (under 0.1)%s\n", rest ? "at rest" : "moving", an,
+                    m.accel_jitter, m.g_jitter, mean, n_rest == 40 ? "; no more of these" : "");
+            }
+            was_rest = rest, ever_rest |= rest;
+            if (!ever_rest && !told_never && seen_s > 10) {
+                told_never = true;
+                LOG("[gyro] not at rest in 10 s of motion: accelerometer %.3f G (within 0.1 of 1), its change %.4f G "
+                    "(under 0.02), gyro spread %.4f rad/s (under 0.006), its mean %.4f rad/s (under 0.1)\n", an,
+                    m.accel_jitter, m.g_jitter, mean);
+            }
+        }
         if (m.still_s > 1.0f)
             for (int i = 0; i < 3; i++) m.bias[i] += (m.g_mean[i] - m.bias[i]) * fminf(1, dt * 0.5f);
         float w[3] = {raw[0] - m.bias[0], raw[1] - m.bias[1], raw[2] - m.bias[2]};

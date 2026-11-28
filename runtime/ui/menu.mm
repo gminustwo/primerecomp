@@ -942,14 +942,17 @@ static void upgrades_section(void) {
     opt_section("Movement");
     item_toggle("Space Jump Boots", IT_SPACE_JUMP, "A second jump in the air.");
     item_toggle("Grapple Beam", IT_GRAPPLE, "Swing from grapple points.");
+    // (Only in the inventory: the Artifact Temple's totems follow the world's scripts, which each artifact's own
+    // room runs as it's picked up - not the item. Issue #110.)
     opt_section("Chozo Artifacts");
     static const char *const artifacts[12] = {"Truth", "Strength", "Elder", "Wild", "Lifegiver", "Warrior", "Chozo",
                                               "Nature", "Sun", "World", "Spirit", "Newborn"};
     for (int i = 0; i < 12; i++) {
         char label[48];
         snprintf(label, sizeof label, "Artifact of %s", artifacts[i]);
-        item_toggle(label, IT_ARTIFACT + i, "One of the twelve Chozo artifacts the Artifact Temple asks for to open "
-                                            "the way to the Impact Crater.");
+        item_toggle(label, IT_ARTIFACT + i, "One of the twelve Chozo artifacts, in the inventory. The Artifact Temple "
+                                            "counts only the artifacts found in the world: these don't open the way to "
+                                            "the Impact Crater.");
     }
 }
 

@@ -45,8 +45,8 @@ are excluded.
 ## Command line
 
 ```text
-primerecomp --prepare --game=<folder>
-primerecomp --play
+primerecomp --prepare --game=<folder or .nup> [--done=<file>]
+primerecomp --play [--done=<file>]
 primerecomp --preload-shaders
 ```
 
@@ -56,12 +56,21 @@ absolute before changing to the data folder. `--data-root=PATH` selects an expli
 both setup and play; existing `LARECOMP_DATA_ROOT` development/test overrides still work when no
 CLI override is provided.
 
-`--prepare` opens no window and returns 0 only when the prepared game is ready. It prints flushed
+`--game` takes the folder with the extracted `exefs` and `romfs`, or a `.nup` package of them (the same files
+packed, nothing encrypted; runtime/nup.c unpacks the title whose `exefs/main` is v1.0.0's). `--prepare` opens no
+window and returns 0 only when the prepared game is ready. It prints flushed
 `progress <0..1> <message>` lines on stdout and writes detailed English diagnostics to
 `primerecomp-setup.log` in the data folder. Invalid arguments return 2; setup failures return 1.
 A closed progress pipe cancels the operation and ends compiler subprocesses. No game content or
 compilation output is downloaded by this command beyond the project's existing toolchain. The
 selected folder's path and file metadata are recorded locally to identify repeat setup.
+
+`--done=<file>` is for the profile's `prepare.done` (issue #113): `--prepare` writes the file once
+the game is ready, and `--play` removes it when the game isn't set up any more, so the launcher sets
+it up again instead of starting it. The profile names `{data}/primerecomp.prepared`, in the
+launcher's own folder for the game, because PrimeRecomp's files are next to the exe on Windows and
+in `~/.local/share/primerecomp` on Linux, and `prepare.done` is one list for both. With it, players
+can delete their extracted copy once it's set up (the launcher's Free Up Space).
 
 ## Packaging and validation
 
