@@ -37,7 +37,8 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   ease in: a tap turns a little, a held key turns at full speed
 - Any resolution up to 8K, AMD FSR 1 upscaling, SMAA anti-aliasing, anisotropic texture filtering; on Windows also
   AMD FSR 3 (any graphics card) and AMD FSR 4 (AMD Radeon RX 6000 and newer), which build each frame from several
-  rendered ones (F1 menu, Video tab: Upscaler)
+  rendered ones (F1 menu, Video tab: Upscaler); at Match display they anti-alias only, smoother than SMAA, also in
+  motion
 - HDR on HDR displays (scRGB or HDR10): the sun on the snow, lights, beam shots and explosions go past the
   brightness of white, up to your display's peak, while the rest of the picture looks as it always has (F1 menu,
   Video tab: HDR, peak brightness, paper white, HUD brightness); Wide color takes the world's colors out past what an

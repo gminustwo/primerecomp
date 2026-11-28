@@ -665,10 +665,12 @@ static void tab_display(void) {
     // AMD FSR 1 next to bilinear, and FSR 3 / FSR 4 where AMD's runtime runs them on this GPU (runtime/nvn/fsr.h): those
     // take over from the anti-aliasing below too, and work at Match display (anti-aliasing only, like DLAA)
     bool fsr_t = false;  // (FSR 3 / 4 takes the frames)
+    bool fsr_any = false;  // (FSR 3 or 4 runs on this GPU: the SMAA row points to it, issue #122)
     {
         const char *ups[4];
         int upv[4], nu = 0;
         bool f3 = fsr_available(3), f4 = fsr_available(4);
+        fsr_any = f3 || f4;
         ups[nu] = "Bilinear", upv[nu++] = UPSCALE_BILINEAR;
         ups[nu] = "AMD FSR 1", upv[nu++] = UPSCALE_FSR1;
         if (f3) ups[nu] = "AMD FSR 3", upv[nu++] = UPSCALE_FSR3;
@@ -714,10 +716,12 @@ static void tab_display(void) {
     if (dl_on || fsr_t) opt_disable_next();
     {   // (SMAA or nothing: a check box)
         bool aa = g_settings.antialias == AA_SMAA;
-        char ad[400];
+        char ad[640];
         snprintf(ad, sizeof ad, "Smooths jagged edges of the game image before it is scaled to the window. SMAA finds the edges "
                  "and blends only along them, so textures stay sharp. Most useful at a lower internal resolution.%s",
-                 dl_on ? "\n\nNot used while NVIDIA DLSS is on." : fsr_t ? "\n\nNot used while AMD FSR 3 / 4 is on: it anti-aliases." : "");
+                 dl_on ? "\n\nNot used while NVIDIA DLSS is on." : fsr_t ? "\n\nNot used while AMD FSR 3 / 4 is on: it anti-aliases." :
+                 fsr_any ? "\n\nSmoother still, also in motion: AMD FSR 3 / 4 in Upscaler above. It builds each frame from "
+                           "several rendered ones and replaces SMAA; at Match display it only anti-aliases." : "");
         if (opt_toggle("Anti-aliasing (SMAA)", &aa, false, ad))
             g_settings.antialias = aa ? AA_SMAA : AA_OFF;
     }
