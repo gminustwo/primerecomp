@@ -41,7 +41,11 @@ with `extracted/` in the starting folder keeps using that folder instead.
 - AArch64 FP/SIMD instructions are lowered to C (`gen.py --simd=c`, the default on non-arm64 hosts) instead of
   inline-asm passthrough.
 - Renderer: the same on both, Vulkan (runtime/nvn/vulkan; macOS through MoltenVK, docs/macos.md); shaders are
-  translated to GLSL and compiled with shaderc.
+  translated to GLSL and compiled with shaderc. On Windows the Vulkan functions are loaded at startup (`VKGL=1`, the
+  default: runtime/nvn/vulkan/vkfn.h), from the system's loader or - for a GPU or driver without Vulkan, or Video >
+  Graphics API: OpenGL - from runtime/nvn/gl, the part of Vulkan the renderer uses implemented on OpenGL 4.5 (SPIR-V to
+  GLSL through SPIRV-Cross, MSYS2's static library). Drivers with Vulkan 1.1 / 1.2 only: runtime/nvn/vulkan/compat.c.
+  `make VKGL=0` links the Vulkan loader as before, without the OpenGL renderer.
 - "Quit to Start Screen" reboots the game in place on both (runtime/main.c); the only re-exec left is the startup
   retry when the guest window is taken, which on Windows starts a new process and exits.
 
@@ -50,4 +54,9 @@ with `extracted/` in the starting folder keeps using that folder instead.
   reference translator from LAS Recomp's history, REF=<commit>, which this repository doesn't have).
 - `tools/test_vk_pipelines.sh`: fuzzed shaders through the backend's compile/reflection into real pipelines.
 - `LARECOMP_VK_VALIDATION=1` with `VK_ADD_LAYER_PATH` pointing at `C:\msys64\ucrt64\bin`: Khronos validation layer.
+- Older drivers on a newer GPU: `LARECOMP_VK_API=1.1` or `1.2` uses the device at that version, and
+  `LARECOMP_VK_COMPAT=all` (or any of `rendering,sync2,eds,timeline`) takes compat.c's way for those parts.
+- OpenGL: `LARECOMP_RENDERER=opengl` (or `vulkan`) overrides the setting; `LARECOMP_GL_DEBUG=1` reports OpenGL errors
+  in the log (synchronous: slow); `LARECOMP_GL_DUMP=<folder>` writes each shader that fails to compile there.
+- The guest heap mirrored instead of imported (as on OpenGL): `LARECOMP_VK_GMEM_MIRROR=1`.
 - Run test windows directly, not under MSYS `timeout` (it stalls the window).

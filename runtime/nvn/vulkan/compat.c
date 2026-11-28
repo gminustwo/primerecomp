@@ -552,8 +552,8 @@ void vk_compat_load(void) {
 #undef EDS
 #undef PICK
 #undef DEV
-    LOG("[vk] Vulkan %u.%u device%s%s\n", VK_API_VERSION_MAJOR(g_vk.api), VK_API_VERSION_MINOR(g_vk.api),
-        *vk_compat_summary() ? ": " : "", vk_compat_summary());
+    LOG("[vk] Vulkan %u.%u device%s%s%s\n", VK_API_VERSION_MAJOR(g_vk.api), VK_API_VERSION_MINOR(g_vk.api),
+        g_vk.gl ? " (on OpenGL: runtime/nvn/gl)" : "", *vk_compat_summary() ? ": " : "", vk_compat_summary());
 }
 
 const char *vk_compat_summary(void) {
@@ -563,7 +563,7 @@ const char *vk_compat_summary(void) {
     if (!g_vk.sync2) strcat(s, "original barriers, ");
     if (!g_vk.eds) strcat(s, "fixed pipeline state, ");
     if (!g_vk.timeline_sem) strcat(s, "fences for the timeline, ");
-    if (!g_vk.demote) strcat(s, "no shader demote (slower alpha-tested draws), ");
+    if (!g_vk.demote && !g_vk.gl) strcat(s, "no shader demote (slower alpha-tested draws), ");  // (OpenGL: discard as is)
     size_t n = strlen(s);
     if (n >= 2) s[n - 2] = 0;
     return s;
