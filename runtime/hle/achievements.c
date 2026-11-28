@@ -31,6 +31,7 @@
 #include <time.h>
 
 #include "../achievements.h"
+#include "../completion.h"
 #include "../hle.h"
 #include "../paths.h"
 #include "../settings.h"
@@ -493,7 +494,147 @@ static double play_time(void) {
     return GUEST_PTR_OK(gs) ? *(const double *)(uintptr_t)(gs + 0xffb08) : 0;
 }
 
+// ------------------------------------------------------------------ completion (runtime/completion.h, issue #101)
+// Twice a second in play, whether achievements are on or not: the items' capacities (CPlayerStateMP1), the game's item
+// percentage, the Log Book's scans and each world's rooms visited, with the readers above; kept in completion.txt (in the
+// data folder) when they change, and every 30 s for the play time. On the Frigate Orpheon the items aren't taken: its
+// upgrades are lent (lost in the crash) - its rooms and scans are.
+static const uint8_t k_upgrades[] = {I_CHARGE, I_WAVE, I_ICE, I_PLASMA, I_SUPER, I_WAVEBUSTER, I_ICE_SPREADER,
+                                     I_FLAMETHROWER, I_MORPH, I_BOMBS, I_BOOST, I_SPIDER, I_SPACE_JUMP, I_GRAPPLE,
+                                     I_VARIA, I_GRAVITY, I_THERMAL, I_XRAY};
+static const char *const k_upgrade_names[] = {"Charge Beam", "Wave Beam", "Ice Beam", "Plasma Beam", "Super Missile",
+                                              "Wavebuster", "Ice Spreader", "Flamethrower", "Morph Ball", "Morph Ball Bomb",
+                                              "Boost Ball", "Spider Ball", "Space Jump Boots", "Grapple Beam", "Varia Suit",
+                                              "Gravity Suit", "Thermal Visor", "X-Ray Visor"};
+static const char *const k_artifact_names[12] = {"Truth", "Strength", "Elder", "Wild", "Lifegiver", "Warrior",
+                                                 "Chozo", "Nature", "Sun", "World", "Spirit", "Newborn"};
+_Static_assert(sizeof k_upgrades == 18 && sizeof k_upgrade_names / sizeof *k_upgrade_names == 18, "18 upgrades");
+_Static_assert(COMPLETION_AREAS == W_ENDING, "the areas: the worlds before the ending");
+
+static pthread_mutex_t g_comp_lock = PTHREAD_MUTEX_INITIALIZER;
+static Completion g_comp;
+static bool g_comp_known, g_comp_loaded;
+
+static void comp_path(char *out, size_t n) {
+    const char *e = getenv("LARECOMP_COMPLETION_FILE");  // (tests)
+    if (e && *e) snprintf(out, n, "%s", e);
+    else snprintf(out, n, "%s/completion.txt", rt_data_root());
+}
+
+static void comp_load_locked(void) {
+    if (g_comp_loaded) return;
+    g_comp_loaded = true;
+    char path[1100], line[256];
+    comp_path(path, sizeof path);
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    Completion c;
+    memset(&c, 0, sizeof c);
+    c.difficulty = -1;
+    int got = 0;
+    while (fgets(line, sizeof line, f)) {
+        long long ll;
+        unsigned u;
+        if (sscanf(line, "when %lld", &ll) == 1) c.when = ll, got++;
+        else if (sscanf(line, "difficulty %d", &c.difficulty) == 1) {}
+        else if (sscanf(line, "play_time %lf", &c.play_time) == 1) {}
+        else if (sscanf(line, "items %d%%", &c.items_pct) == 1) {}
+        else if (sscanf(line, "missiles %d", &c.missiles) == 1) {}
+        else if (sscanf(line, "energy_tanks %d", &c.energy_tanks) == 1) {}
+        else if (sscanf(line, "power_bombs %d", &c.power_bombs) == 1) {}
+        else if (sscanf(line, "upgrades %x", &u) == 1) c.upgrades = u;
+        else if (sscanf(line, "artifacts %x", &u) == 1) c.artifacts = (uint16_t)u;
+        else if (sscanf(line, "scans %d/%d", &c.scans_done, &c.scans_total) == 2) {}
+        else {
+            int a, v, t, m;
+            if (sscanf(line, "area %d %d/%d %d", &a, &v, &t, &m) == 4 && a >= 0 && a < COMPLETION_AREAS)
+                c.rooms_visited[a] = v, c.rooms_total[a] = t, c.mapped[a] = m != 0;
+        }
+    }
+    fclose(f);
+    if (got) g_comp = c, g_comp_known = true;
+}
+
+static void comp_save_locked(void) {
+    char path[1100], tmp[1110];
+    comp_path(path, sizeof path);
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    FILE *f = fopen(tmp, "wb");
+    if (!f) return;
+    const Completion *c = &g_comp;
+    fprintf(f, "# PrimeRecomp: the latest play's completion (the Completion tab)\nwhen %lld\ndifficulty %d\n"
+            "play_time %.0f\nitems %d%%\nmissiles %d\nenergy_tanks %d\npower_bombs %d\nupgrades %x\nartifacts %x\n"
+            "scans %d/%d\n", (long long)c->when, c->difficulty, c->play_time, c->items_pct, c->missiles,
+            c->energy_tanks, c->power_bombs, c->upgrades, c->artifacts, c->scans_done, c->scans_total);
+    for (int a = 0; a < COMPLETION_AREAS; a++)
+        fprintf(f, "area %d %d/%d %d\n", a, c->rooms_visited[a], c->rooms_total[a], c->mapped[a]);
+    bool ok = !ferror(f);
+    if (fclose(f) || !ok) { remove(tmp); return; }
+    remove(path);  // (Windows: rename doesn't replace)
+    rename(tmp, path);
+}
+
+static void completion_frame(uint64_t gs, uint64_t ps) {
+    static unsigned n;
+    if (n++ % 30 || !GUEST_PTR_OK(gs) || !GUEST_PTR_OK(ps) || g_room_world < 0) return;
+    read_worlds();
+    pthread_mutex_lock(&g_comp_lock);
+    comp_load_locked();
+    Completion c = g_comp;
+    pthread_mutex_unlock(&g_comp_lock);
+    if (!g_comp_known) memset(&c, 0, sizeof c);
+    c.difficulty = (int)LD32(gs + 0x2b8);
+    c.play_time = play_time();
+    if (g_room_world != W_FRIGATE) {
+        int32_t caps[41];
+        for (int i = 0; i < 41; i++) caps[i] = (int32_t)LD32(ps + 0x30 + 8 * i);
+        c.items_pct = playlog_item_percent((const int32_t *)(uintptr_t)(ps + 0x2c));
+        c.missiles = caps[I_MISSILES], c.energy_tanks = caps[24], c.power_bombs = caps[I_POWER_BOMBS];
+        c.upgrades = 0, c.artifacts = 0;
+        for (int i = 0; i < 18; i++) c.upgrades |= (uint32_t)(caps[k_upgrades[i]] > 0) << i;
+        for (int i = 0; i < 12; i++) c.artifacts |= (uint16_t)((caps[I_ARTIFACT_FIRST + i] > 0) << i);
+    }
+    Snap s;
+    memset(&s, 0, sizeof s);
+    if (read_scans(&s, ps)) c.scans_done = s.scans_done, c.scans_total = s.scans_total;
+    if (read_worlds_state(&s, gs))
+        for (int a = 0; a < COMPLETION_AREAS; a++)
+            c.rooms_visited[a] = s.visited[a], c.rooms_total[a] = g_world[a].n, c.mapped[a] = s.mapped[a] != 0;
+    pthread_mutex_lock(&g_comp_lock);
+    Completion was = g_comp;
+    was.when = c.when, was.play_time = c.play_time;  // (those alone don't make it worth writing)
+    static int64_t written;
+    int64_t now = (int64_t)time(NULL);
+    bool changed = !g_comp_known || memcmp(&was, &c, sizeof c) != 0;
+    c.when = now;
+    g_comp = c, g_comp_known = true;
+    if (changed || now - written >= 30) {
+        comp_save_locked();
+        written = now;
+        if (changed)
+            LOG("[completion] items %d%%, missiles %d, energy tanks %d, power bombs %d, upgrades %d, artifacts %d, scans "
+                "%d/%d\n", c.items_pct, c.missiles, c.energy_tanks, c.power_bombs, __builtin_popcount(c.upgrades),
+                __builtin_popcount(c.artifacts), c.scans_done, c.scans_total);
+    }
+    pthread_mutex_unlock(&g_comp_lock);
+}
+
+bool completion_get(Completion *out) {
+    pthread_mutex_lock(&g_comp_lock);
+    comp_load_locked();
+    bool known = g_comp_known;
+    if (known) *out = g_comp;
+    pthread_mutex_unlock(&g_comp_lock);
+    return known;
+}
+const char *completion_area_name(int a) { return a >= 0 && a < COMPLETION_AREAS ? k_worlds[a] : ""; }
+int completion_upgrade_count(void) { return 18; }
+const char *completion_upgrade_name(int i) { return i >= 0 && i < 18 ? k_upgrade_names[i] : ""; }
+const char *completion_artifact_name(int i) { return i >= 0 && i < 12 ? k_artifact_names[i] : ""; }
+
 void achievements_frame(uint64_t gs, uint64_t ps, uint64_t sm) {
+    g_sm = sm;  // (play_time's)
+    completion_frame(gs, ps);
     if (!g_settings.achievements) { g_prev.ok = false; return; }  // (off: turned on later, that frame is the start)
     read_worlds();
     g_frame++;
