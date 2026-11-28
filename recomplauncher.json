@@ -6,9 +6,9 @@
   "inputs": [
     {
       "id": "base",
-      "label": "Metroid Prime Remastered v1.0.0 (no updates), extracted exefs + romfs",
+      "label": "Metroid Prime Remastered v1.0.0 (no updates): its .nup package, or the extracted exefs + romfs",
       "role": "game",
-      "formats": [{ "type": "folder" }],
+      "formats": [{ "type": "file", "extensions": ["nup"] }, { "type": "folder" }],
       "check": { "nup_build_id": "67c9ca1428222752" }
     }
   ],

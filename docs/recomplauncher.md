@@ -45,7 +45,7 @@ are excluded.
 ## Command line
 
 ```text
-primerecomp --prepare --game=<folder> [--done=<file>]
+primerecomp --prepare --game=<folder or .nup> [--done=<file>]
 primerecomp --play [--done=<file>]
 primerecomp --preload-shaders
 ```
@@ -56,7 +56,9 @@ absolute before changing to the data folder. `--data-root=PATH` selects an expli
 both setup and play; existing `LARECOMP_DATA_ROOT` development/test overrides still work when no
 CLI override is provided.
 
-`--prepare` opens no window and returns 0 only when the prepared game is ready. It prints flushed
+`--game` takes the folder with the extracted `exefs` and `romfs`, or a `.nup` package of them (the same files
+packed, nothing encrypted; runtime/nup.c unpacks the title whose `exefs/main` is v1.0.0's). `--prepare` opens no
+window and returns 0 only when the prepared game is ready. It prints flushed
 `progress <0..1> <message>` lines on stdout and writes detailed English diagnostics to
 `primerecomp-setup.log` in the data folder. Invalid arguments return 2; setup failures return 1.
 A closed progress pipe cancels the operation and ends compiler subprocesses. No game content or
