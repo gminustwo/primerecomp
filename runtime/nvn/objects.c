@@ -1,4 +1,6 @@
 // NVN objects, builders, and state objects (everything except command recording).
+#include <pthread.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,6 +11,52 @@
 void renderer_sync(void);
 
 static uint64_t next_debug_id = 1;
+
+// ================================================================== live host objects (nvn.h)
+// (a game that finalizes an object twice, or one never initialized, freed its host object twice -
+// a corrupted heap. A Finalize frees only an object that's live.)
+static pthread_mutex_t live_lock = PTHREAD_MUTEX_INITIALIZER;
+static void **live_set;
+static size_t live_cap, live_n;  // (open addressing; NULL = empty, (void *)1 = removed)
+#define LIVE_GONE ((void *)1)
+static size_t live_hash(void *p, size_t cap) { return (size_t)(((uintptr_t)p >> 4) * 0x9E3779B97F4A7C15ull) & (cap - 1); }
+static void live_put(void *p) {
+    size_t i = live_hash(p, live_cap);
+    while (live_set[i] && live_set[i] != LIVE_GONE) i = (i + 1) & (live_cap - 1);
+    live_set[i] = p;
+}
+void nvn_live_add(void *p) {
+    if (!p) return;
+    pthread_mutex_lock(&live_lock);
+    if ((live_n + 1) * 2 > live_cap) {  // (grown and rehashed: the removed slots go)
+        size_t old = live_cap;
+        void **o = live_set;
+        live_cap = live_cap ? live_cap * 2 : 4096;
+        live_set = calloc(live_cap, sizeof *live_set);
+        live_n = 0;
+        for (size_t i = 0; i < old; i++)
+            if (o[i] && o[i] != LIVE_GONE) live_put(o[i]), live_n++;
+        free(o);
+    }
+    live_put(p), live_n++;
+    pthread_mutex_unlock(&live_lock);
+}
+bool nvn_live_take(void *p, const char *what, uint64_t guest) {
+    if (!p) return false;
+    bool found = false;
+    pthread_mutex_lock(&live_lock);
+    for (size_t i = live_cap ? live_hash(p, live_cap) : 0, n = 0; live_cap && live_set[i] && n < live_cap;
+         i = (i + 1) & (live_cap - 1), n++)
+        if (live_set[i] == p) { live_set[i] = LIVE_GONE, found = true; break; }
+    pthread_mutex_unlock(&live_lock);
+    if (!found) {
+        static _Atomic int nlog;
+        if (nlog++ < 20)
+            LOG("[nvn] %s finalize at %llx: its host object %p isn't live (finalized before, or never initialized) - "
+                "not freed\n", what, (unsigned long long)guest, p);
+    }
+    return found;
+}
 
 // ================================================================== device
 // NVNdeviceInfo -> value
@@ -133,8 +181,8 @@ void nvn_sync_set_seq(uint64_t guest, uint64_t seq) { NvnSync *s = sync_of(guest
 NVN(nvnQueueWaitSync) { RET(1); }
 
 // ================================================================== sync / event
-NVN(nvnSyncInitialize) { SET_HOST(A(0), calloc(1, sizeof(NvnSync))); RET(1); }
-NVN(nvnSyncFinalize) { free(HOST(NvnSync, A(0))); SET_HOST(A(0), 0); }
+NVN(nvnSyncInitialize) { void *s = calloc(1, sizeof(NvnSync)); nvn_live_add(s); SET_HOST(A(0), s); RET(1); }
+NVN(nvnSyncFinalize) { NvnSync *s = HOST(NvnSync, A(0)); if (nvn_live_take(s, "sync", A(0))) free(s); SET_HOST(A(0), 0); }
 NVN(nvnSyncSetDebugLabel) { (void)c; }
 void renderer_flush(void);
 int renderer_poll_seq(uint64_t seq);
@@ -217,14 +265,17 @@ NVN(nvnMemoryPoolInitialize) {
     p->flags = G(uint32_t, A(1), 8);
     backend_pool_created(p->storage, p->size, p->flags);
     if (pool_log()) LOG("[pool] init %llx +%llx flags %x\n", (unsigned long long)p->storage, (unsigned long long)p->size, p->flags);
+    nvn_live_add(p);
     SET_HOST(A(0), p);
     RET(1);
 }
 NVN(nvnMemoryPoolFinalize) {
     NvnPool *p = HOST(NvnPool, A(0));
-    if (p && pool_log()) LOG("[pool] finalize %llx +%llx\n", (unsigned long long)p->storage, (unsigned long long)p->size);
-    if (p) free(p->pages);
-    free(p);
+    if (nvn_live_take(p, "memory pool", A(0))) {
+        if (pool_log()) LOG("[pool] finalize %llx +%llx\n", (unsigned long long)p->storage, (unsigned long long)p->size);
+        free(p->pages);
+        free(p);
+    }
     SET_HOST(A(0), 0);
 }
 NVN(nvnMemoryPoolSetDebugLabel) { (void)c; }
@@ -485,7 +536,20 @@ NVN(nvnTextureGetStorageClass) { RET(0); }
 NVN(nvnTextureGetRawStorageClass) { RET(0); }
 NVN(nvnTextureGetSparseTileLayout) { RET(0); }
 NVN(nvnTextureGetZCullStorageSize) { RET(0); }
-NVN(nvnTextureCompare) { RET(A(0) == A(1)); }
+// Two texture objects describing the same texture. Comparing the objects' addresses said a copy
+// was another texture: a game keeping a copy of each texture it registers in a descriptor pool, and registering it
+// again only when it differs, freed and re-took a descriptor each time.
+static bool texture_same(const NvnTexture *a, const NvnTexture *b) {
+    return !memcmp(&a->layout, &b->layout, sizeof a->layout) && a->target == b->target && a->format == b->format &&
+           a->flags == b->flags && a->width == b->width && a->height == b->height && a->depth == b->depth &&
+           a->levels == b->levels && a->samples == b->samples && a->ds_mode == b->ds_mode &&
+           !memcmp(a->swizzle, b->swizzle, 4) && a->stride == b->stride && a->addr == b->addr && a->pool == b->pool &&
+           a->pool_offset == b->pool_offset;
+}
+NVN(nvnTextureCompare) {
+    const NvnTexture *a = HOST(NvnTexture, A(0)), *b = HOST(NvnTexture, A(1));
+    RET(A(0) == A(1) || a == b || (a && b && texture_same(a, b)));
+}
 NVN(nvnTextureFlushTexels) { (void)c; }
 NVN(nvnTextureInvalidateTexels) { (void)c; }
 
@@ -583,7 +647,7 @@ NVN(nvnSamplerBuilderGetReductionFilter) { RET(SB->reduction); }
 NVN(nvnSamplerBuilderGetLodSnap) { RETF(0); }
 
 NVN(nvnSamplerInitialize) {
-    NvnSamplerDesc *d = malloc(sizeof *d);
+    NvnSamplerDesc *d = calloc(1, sizeof *d);  // (zeroed: nvnSamplerCompare compares the description byte for byte)
     sampler_desc((const SamplerBuilder *)AP(1), d);
     SET_HOST(A(0), d);
     RET(1);
@@ -601,7 +665,12 @@ NVN(nvnSamplerGetBorderColori) { memcpy(AP(1), SMP->border, 16); }
 NVN(nvnSamplerGetBorderColorui) { memcpy(AP(1), SMP->border, 16); }
 NVN(nvnSamplerGetMaxAnisotropy) { RETF(SMP->max_aniso); }
 NVN(nvnSamplerGetReductionFilter) { RET(SMP->reduction); }
-NVN(nvnSamplerCompare) { RET(memcmp(HOST(NvnSamplerDesc, A(0)), HOST(NvnSamplerDesc, A(1)), sizeof(NvnSamplerDesc)) == 0); }
+// The descriptions only: the renderer's own pointer after them differs between equal samplers
+#define SAMPLER_DESC_BYTES offsetof(NvnSamplerDesc, backend)
+NVN(nvnSamplerCompare) {
+    const NvnSamplerDesc *a = HOST(NvnSamplerDesc, A(0)), *b = HOST(NvnSamplerDesc, A(1));
+    RET(a == b || (a && b && memcmp(a, b, SAMPLER_DESC_BYTES) == 0));
+}
 NVN(nvnSamplerGetDebugID) { RET(A(0)); }
 
 // ================================================================== descriptor pools
@@ -672,8 +741,8 @@ NVN(nvnSamplerPoolRegisterSamplerBuilder) {
 }
 
 // ================================================================== programs
-NVN(nvnProgramInitialize) { SET_HOST(A(0), calloc(1, sizeof(NvnProgram))); RET(1); }
-NVN(nvnProgramFinalize) { free(HOST(NvnProgram, A(0))); SET_HOST(A(0), 0); }
+NVN(nvnProgramInitialize) { void *p = calloc(1, sizeof(NvnProgram)); nvn_live_add(p); SET_HOST(A(0), p); RET(1); }
+NVN(nvnProgramFinalize) { NvnProgram *p = HOST(NvnProgram, A(0)); if (nvn_live_take(p, "program", A(0))) free(p); SET_HOST(A(0), 0); }
 NVN(nvnProgramSetDebugLabel) { (void)c; }
 NVN(nvnProgramSetSampleShading) { (void)c; }
 NVN(nvnProgramSetSubroutineLinkage) { RET(1); }

@@ -122,6 +122,12 @@ static uint32_t norm_target(int64_t t) {
     if (t >= 0 && ((t / 8) % 4) == 0) t += 8;
     return (uint32_t)t;
 }
+// a flow stack entry's target (20 bits, below the depths kept with it): one out of range is a case no switch has (it
+// exits, as a wild target did before)
+static uint32_t flow_target(int64_t t) {
+    uint32_t n = norm_target(t);
+    return n < 0xfffffu ? n : 0xfffffu;
+}
 
 // ------------------------------------------------------------------ operands
 static const char *reg(Ctx *c, int r, char *buf) {
@@ -332,7 +338,12 @@ static void attr_load(Ctx *c, int dst, uint32_t addr, const char *idx) {
                 // IPA "pass" yields attr/w (the shader multiplies by w itself); Metal gives attr. "multiply" is the
                 // pass value times a register - usually w (from the pass of position w: Metal's attr again), but a
                 // shader may pass its own (the Mysterious Woods mist: 1/(v4.w * pos.w), a projective screen lookup)
-                if (c->ipa_mode == 0) sprintf(e, "as_type<uint>(in.v%d[%d] * in.pos.w)", a, comp);
+                if (c->noperspective_mask & (1u << a)) {  // screen linear (SPH): the attribute itself, times IPA's
+                    char mb[16];                           // multiplier in "multiply" mode
+                    if (c->ipa_mode == 1 && c->ipa_mul != RZ)
+                        sprintf(e, "as_type<uint>(in.v%d[%d] * as_type<float>(%s))", a, comp, reg(c, c->ipa_mul, mb));
+                    else sprintf(e, "as_type<uint>(in.v%d[%d])", a, comp);
+                } else if (c->ipa_mode == 0) sprintf(e, "as_type<uint>(in.v%d[%d] * in.pos.w)", a, comp);
                 else if (c->ipa_mode == 1 && c->ipa_mul != RZ) {
                     char mb[16];
                     sprintf(e, "as_type<uint>(in.v%d[%d] * in.pos.w * as_type<float>(%s))", a, comp, reg(c, c->ipa_mul, mb));
@@ -1220,21 +1231,33 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         } else {
             sp(&c->body, "    pc = %uu; continue;\n", target);
         }
+    // The GPU keeps SSY, PBK and PCNT entries on one stack, and BRK / CONT / SYNC go back to their own kind's entry,
+    // dropping what was pushed after it: a loop's break from inside an SSY region leaves that region's join behind.
+    // Kept as three stacks here, each entry also holds the other two stacks' depths when it was pushed (target: bits
+    // 0-19, depths: 20-24 and 25-29), and popping it restores them. (Without that, a water shader - a ray march whose loop
+    // breaks inside an SSY region - jumped back into the loop at its next SYNC, again and again until the 100000-step
+    // guard: black water at 5-20 FPS, in another NVN game.)
     } else if (OPM(0xe290000000000000ull, 0xfff0000000000020ull)) {  // SSY
         c->uses_branches = true;
-        sp(&c->body, "    ssy[ssy_n++] = %uu;\n", norm_target((int64_t)pc + 8 + sbits(w, 20, 24)));
+        sp(&c->body, "    ssy[ssy_n++] = %uu | (pbk_n << 20u) | (pcnt_n << 25u);\n",
+           flow_target((int64_t)pc + 8 + sbits(w, 20, 24)));
     } else if (OPM(0xe2a0000000000000ull, 0xfff0000000000020ull)) {  // PBK
         c->uses_branches = true;
-        sp(&c->body, "    pbk[pbk_n++] = %uu;\n", norm_target((int64_t)pc + 8 + sbits(w, 20, 24)));
+        sp(&c->body, "    pbk[pbk_n++] = %uu | (ssy_n << 20u) | (pcnt_n << 25u);\n",
+           flow_target((int64_t)pc + 8 + sbits(w, 20, 24)));
     } else if (OPM(0xe2b0000000000000ull, 0xfff0000000000020ull)) {  // PCNT
         c->uses_branches = true;
-        sp(&c->body, "    pcnt[pcnt_n++] = %uu;\n", norm_target((int64_t)pc + 8 + sbits(w, 20, 24)));
+        sp(&c->body, "    pcnt[pcnt_n++] = %uu | (ssy_n << 20u) | (pbk_n << 25u);\n",
+           flow_target((int64_t)pc + 8 + sbits(w, 20, 24)));
     } else if (OPM(0xf0f8000000000000ull, 0xfff8000000000000ull)) {  // SYNC
-        sp(&c->body, "    pc = ssy[--ssy_n]; continue;\n");
+        sp(&c->body, "    { uint e_ = ssy[--ssy_n]; pbk_n = (e_ >> 20u) & 31u; pcnt_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
+                     " continue;\n");
     } else if (OPM(0xe340000000000000ull, 0xfff0000000000000ull)) {  // BRK
-        sp(&c->body, "    pc = pbk[--pbk_n]; continue;\n");
-    } else if (OPM(0xe350000000000000ull, 0xfff0000000000000ull)) {  // CONT
-        sp(&c->body, "    pc = pcnt[pcnt_n - 1]; continue;\n");
+        sp(&c->body, "    { uint e_ = pbk[--pbk_n]; ssy_n = (e_ >> 20u) & 31u; pcnt_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
+                     " continue;\n");
+    } else if (OPM(0xe350000000000000ull, 0xfff0000000000000ull)) {  // CONT (the loop's entry stays)
+        sp(&c->body, "    { uint e_ = pcnt[pcnt_n - 1u]; ssy_n = (e_ >> 20u) & 31u; pbk_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
+                     " continue;\n");
     } else if (OPM(0xf0f0000000000000ull, 0xfff8000000000000ull) || OPM(0x50b0000000000000ull, 0xfff8000000000000ull) ||
                OPM(0xef98000000000000ull, 0xfff8000000000000ull)) {
         // DEPBAR / NOP / MEMBAR
@@ -2704,6 +2727,20 @@ ShaderInfo *maxwell_translate(const uint8_t *blob, size_t max_size, int stage, c
     if (stage == STAGE_FRAGMENT) {
         c->omap_target = *(const uint32_t *)(sph + 0x48);
         c->omap_depth = (*(const uint32_t *)(sph + 0x4C) >> 1) & 1;
+        // ImapGenericVector (SPH 0x18 + attribute, 2 bits a component: 0 unused, 1 constant, 2 perspective, 3 screen
+        // linear). A screen-linear input is interpolated without perspective, and IPA's "pass" gives it as it is
+        // (not attr/w). Glass that passes its screen position that way, already divided by w in the vertex shader, was
+        // divided by w again when read as perspective - every pixel of it looked up one spot near the middle of the
+        // screen's copy; drop shadows finding their screen position the same way were missing (another NVN game).
+        for (int a = 0; a < 32; a++) {
+            uint8_t m = sph[0x18 + a];
+            int lin = 0, persp = 0;
+            for (int k = 0; k < 4; k++) { int v = (m >> (2 * k)) & 3; lin += v == 3; persp += v == 2; }
+            static int off = -1;  // (test) LARECOMP_NO_SCREEN_LINEAR=1: every input perspective, as before
+            if (off < 0) off = getenv("LARECOMP_NO_SCREEN_LINEAR") != NULL;
+            if (lin && !persp && !off) c->noperspective_mask |= 1u << a;
+            // (a vec4 mixing the two can't be declared both ways: it stays perspective)
+        }
     }
     if (stage == STAGE_GEOMETRY) {  // SPH words 2-4: invocations, output topology, max output vertices
         static const int nverts[] = {1, 2, 3, 4, 6};

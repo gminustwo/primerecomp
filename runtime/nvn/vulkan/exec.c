@@ -5514,6 +5514,42 @@ static bool wait_built(_Atomic int *state, void *job) {
     return atomic_load(state) == 1;
 }
 
+// The vertices of a non-indexed list draw that its vertex buffers hold. The Switch's GPU ends each vertex stream at the
+// size the game bound it with - an attribute past that reads 0 - where a Vulkan binding here runs on into whatever
+// guest memory follows. A glare pass drawing 18 vertices from a 6-vertex full-screen quad (another NVN game): on
+// the Switch the 12 past it are all zero, triangles of no area; here they were the next buffer's data, triangles over
+// parts of the screen that added the glare again, two or three times there - long, bright rays over every glint where
+// the console shows soft round glows; with this they match captures from the console. Lists only (points, lines, triangles): there the primitives past the end are
+// whole, all-zero ones, left out as they'd draw nothing. LARECOMP_VERTEX_LIMIT=0: off (test).
+static uint32_t vertex_limit(const PipeKey *k, uint32_t mode, uint32_t first, uint32_t count) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("LARECOMP_VERTEX_LIMIT"); on = !e || atoi(e) != 0; }
+    uint32_t per = mode == 0 ? 1 : mode == 1 ? 2 : mode == 4 ? 3 : 0;  // (NVN points, lines, triangles)
+    if (!on || !per) return count;
+    uint64_t cap = UINT64_MAX;
+    for (int i = 0; i < 32; i++) {
+        if (!((k->attr_mask >> i) & 1) || k->attr_bind[i] >= ZERO_BINDING) continue;
+        uint32_t s = k->attr_bind[i];
+        if (!k->stride[s] || k->divisor[s] || !st.vbuf[s].addr || !st.vbuf[s].size) continue;  // (per instance, or no size)
+        uint64_t size = st.vbuf[s].size, off = k->attr_off[i];
+        uint64_t n = size > off ? (size - off - 1) / k->stride[s] + 1 : 0;  // (the vertices whose attribute starts inside)
+        if (n < cap) cap = n;
+    }
+    if (cap == UINT64_MAX || (uint64_t)first + count <= cap) return count;
+    uint32_t n = cap > first ? (uint32_t)(cap - first) / per * per : 0;
+    static uint64_t said[8];  // (once per shader, the first 8)
+    uint64_t fs = st.program->stages[1].code_addr;
+    for (int i = 0; i < 8; i++) {
+        if (said[i] == fs) break;
+        if (said[i]) continue;
+        said[i] = fs;
+        LOG("[vk] a draw (fs %llx) reads past its vertex buffer: %u of its %u vertices inside, the rest left out (zero on the Switch)\n",
+            (unsigned long long)fs, n, count);
+        break;
+    }
+    return n;
+}
+
 static void draw_(CmdRec *r, bool indexed);
 static void draw(CmdRec *r, bool indexed) {
     PROF_T0();
@@ -5939,6 +5975,7 @@ static void draw_(CmdRec *r, bool indexed) {
     uint32_t scan_isz = 0, scan_restart = 0;
     if (!indexed) {
         first = (uint32_t)r->x[1]; base_inst = (uint32_t)r->x[3]; inst = (uint32_t)r->x[4] ? (uint32_t)r->x[4] : 1;
+        count = vertex_limit(&k, mode, first, count);  // (what the bound buffers hold, as on the Switch)
         max_index = first + count;
         if (!native) {
             uint32_t *e = expand_indices(mode, count, NULL, 0, first, &icount);
