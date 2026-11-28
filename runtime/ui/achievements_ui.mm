@@ -15,6 +15,7 @@
 #include "theme.h"
 
 #include "../achievements.h"
+#include "../completion.h"
 extern "C" {
 #include "../settings.h"
 }
@@ -149,6 +150,104 @@ void achievements_tab(float scale) {
         opt_disable_next();
         opt_action(filter == 1 ? "None earned yet" : "All earned", "", filter == 1 ? "Play on: each one shows up here "
                    "as it's earned." : "Every achievement is earned.");
+    }
+    opt_end();
+}
+
+// ------------------------------------------------------------------ the Completion tab (runtime/completion.h)
+// The latest play's counts, as Metroid Fusion shows them after its ending: the items by kind (as the game's Item
+// percentage counts them: 99 pickups), the Log Book's scans, each area's rooms explored. "Hide the counts" (a setting)
+// for players who'd rather not see what's left.
+void completion_tab(float scale) {
+    opt_begin("##completion", scale);
+    if (opt_toggle("Hide the counts", &g_settings.completion_hidden, false,
+                   "Hides how much of the game you've found, for when you'd rather not see what's left.\n\nOff: the "
+                   "items, scans and rooms explored of your latest play show below."))
+        settings_save();
+    Completion c;
+    bool known = completion_get(&c);
+    if (g_settings.completion_hidden || !known) {
+        opt_disable_next();
+        opt_action(g_settings.completion_hidden ? "Counts hidden" : "Nothing played yet", "",
+                   g_settings.completion_hidden ? "Turn off \"Hide the counts\" above to see them."
+                                                : "Play: what you find shows up here, from your latest play.");
+        opt_end();
+        return;
+    }
+    char v[48], d[900];
+    std::string from = "From your latest play";
+    static const char *const diffs[] = {"Casual", "Normal", "Hard"};
+    if (c.difficulty >= 0 && c.difficulty < 3) from += std::string(", on ") + diffs[c.difficulty];
+    if (c.play_time > 0) {
+        int t = (int)c.play_time;
+        snprintf(v, sizeof v, ", play time %d:%02d", t / 3600, t / 60 % 60);
+        from += v;
+    }
+    from += c.when ? " (" + when_text(c.when) + ")." : ".";
+    from += " Read from the game as you play (the latest moment, saved or not) and kept in completion.txt, next to the "
+            "save folder. On the Frigate Orpheon the items don't count yet: Samus loses them there.";
+
+    opt_section("Items");
+    snprintf(v, sizeof v, "%d%%", c.items_pct);
+    snprintf(d, sizeof d, "The game's own item percentage, as its Inventory shows it: the Missile Launcher, 49 Missile "
+             "Expansions, 14 Energy Tanks, the Power Bomb and 4 Power Bomb Expansions, 18 more upgrades and the 12 "
+             "Chozo Artifacts.\n\n%s", from.c_str());
+    opt_action("Item collection", v, d);
+    int mp = c.missiles / 5, pbp = c.power_bombs > 3 ? c.power_bombs - 3 : c.power_bombs;
+    snprintf(v, sizeof v, "%d / 250", c.missiles);
+    snprintf(d, sizeof d, "Missile capacity: 5 from the Missile Launcher and 5 more from each of the 49 Missile "
+             "Expansions. Found: %d of their 50.", mp);
+    opt_action("Missiles", v, d);
+    snprintf(v, sizeof v, "%d / 14", c.energy_tanks);
+    opt_action("Energy Tanks", v, "Each Energy Tank adds 100 energy.");
+    snprintf(v, sizeof v, "%d / 8", c.power_bombs);
+    snprintf(d, sizeof d, "Power Bomb capacity: 4 from the Power Bomb and 1 more from each of the 4 Power Bomb "
+             "Expansions. Found: %d of their 5.", pbp);
+    opt_action("Power Bombs", v, d);
+    {
+        int n = completion_upgrade_count(), have = 0;
+        std::string got, left;
+        for (int i = 0; i < n; i++) {
+            bool h = (c.upgrades >> i) & 1;
+            have += h;
+            (h ? got : left) += std::string((h ? got : left).empty() ? "" : ", ") + completion_upgrade_name(i);
+        }
+        snprintf(v, sizeof v, "%d / %d", have, n);
+        std::string ud = "The beams, the Charge Beam's combos, the Morph Ball's upgrades, the boots, the Grapple Beam, "
+                         "the suits and the visors (the Missile Launcher and the Power Bomb are counted above).";
+        if (!got.empty()) ud += "\n\nFound: " + got + ".";
+        if (!left.empty()) ud += "\n\nStill to find: " + left + ".";
+        opt_action("Upgrades", v, ud.c_str());
+    }
+    {
+        int have = 0;
+        std::string got;
+        for (int i = 0; i < 12; i++)
+            if ((c.artifacts >> i) & 1) have++, got += std::string(got.empty() ? "" : ", ") + completion_artifact_name(i);
+        snprintf(v, sizeof v, "%d / 12", have);
+        std::string ad = "The twelve Chozo Artifacts the Artifact Temple asks for.";
+        if (!got.empty()) ad += "\n\nFound: the Artifacts of " + got + ".";
+        opt_action("Chozo Artifacts", v, ad.c_str());
+    }
+
+    opt_section("Log Book");
+    if (c.scans_total) {
+        snprintf(v, sizeof v, "%d / %d", c.scans_done, c.scans_total);
+        snprintf(d, sizeof d, "The scans the Log Book counts toward the game's scan percentage: %d%%.",
+                 c.scans_done * 100 / c.scans_total);
+        opt_action("Scans", v, d);
+    } else {
+        opt_disable_next();
+        opt_action("Scans", "-", "Not read yet: play on a moment.");
+    }
+
+    opt_section("Rooms explored");
+    for (int a = 0; a < COMPLETION_AREAS; a++) {
+        if (!c.rooms_total[a]) continue;
+        snprintf(v, sizeof v, "%d / %d", c.rooms_visited[a], c.rooms_total[a]);
+        snprintf(d, sizeof d, "Rooms of %s you've been in, of %d.%s", completion_area_name(a), c.rooms_total[a],
+                 c.mapped[a] ? " Its map station: used." : "");
+        opt_check(completion_area_name(a), c.rooms_visited[a] >= c.rooms_total[a], v, d);
     }
     opt_end();
 }
