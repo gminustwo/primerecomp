@@ -300,7 +300,7 @@ dmg: app
 # byte for byte, so the game code's import library and a crash log's primerecomp+<offset> still match. The unstripped
 # exe is kept as build/symbols/primerecomp-<version>-windows.exe to read those offsets with:
 # addr2line -fpe build/symbols/primerecomp-<version>-windows.exe 0x<0x140000000 + offset>
-# Needs: Windows 10+ x64, a Vulkan 1.3 driver, an SSE4.2 CPU (checked at startup; GENARCH x86-64-v3, built as
+# Needs: Windows 10+ x64, a Vulkan 1.1 driver or newer (runtime/nvn/vulkan/compat.c), an SSE4.2 CPU (checked at startup; GENARCH x86-64-v3, built as
 # x86-64-v2 on the player's PC without AVX2: runtime/gamebuild.c gamebuild_x86_level).
 DIST     := build/dist/PrimeRecomp
 WIN_B    := build/win-release

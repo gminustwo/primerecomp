@@ -174,22 +174,22 @@ static VkImageView frame_view(TexBackend *d) {
     return vk_image_view(d, VK_IMAGE_VIEW_TYPE_2D, d->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_COLOR_BIT);
 }
 
-static void begin_in(VkCommandBuffer cb, VkImageView v, VkImageLayout layout, VkExtent2D ext, VkAttachmentLoadOp load,
+static void begin_in(VkCommandBuffer cb, VkImageView v, VkFormat fmt, VkImageLayout layout, VkExtent2D ext, VkAttachmentLoadOp load,
                      const float clear[4]) {
     VkRenderingAttachmentInfo ca = {.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = v,
                                     .imageLayout = layout, .loadOp = load, .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
     if (clear) memcpy(ca.clearValue.color.float32, clear, 16);
     VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, ext}, .layerCount = 1,
                           .colorAttachmentCount = 1, .pColorAttachments = &ca};
-    vkCmdBeginRendering(cb, &ri);
+    vk_begin_rendering(cb, &ri, &fmt, VK_FORMAT_UNDEFINED, 1);
     VkViewport vp = {0, 0, (float)ext.width, (float)ext.height, 0, 1};
     VkRect2D sc = {{0, 0}, ext};
     vkCmdSetViewport(cb, 0, 1, &vp);
     vkCmdSetScissor(cb, 0, 1, &sc);
 }
 
-static void begin(VkCommandBuffer cb, VkImageView v, VkExtent2D ext, VkAttachmentLoadOp load, const float clear[4]) {
-    begin_in(cb, v, VK_IMAGE_LAYOUT_GENERAL, ext, load, clear);  // (the images here stay in GENERAL, as the game's do)
+static void begin(VkCommandBuffer cb, TexBackend *d, VkExtent2D ext, VkAttachmentLoadOp load, const float clear[4]) {
+    begin_in(cb, frame_view(d), d->format, VK_IMAGE_LAYOUT_GENERAL, ext, load, clear);  // (the images here stay in GENERAL, as the game's do)
 }
 
 bool vk_hdr_frame(void) { return g_frame_hdr; }
@@ -202,12 +202,12 @@ void vk_hdr_frame_begin(VkCommandBuffer cb, const float clear[4]) {
     vk_hdr_pipeline("post.vert", "hdr_ui.frag", VK_FORMAT_R16G16B16A16_SFLOAT, true);
     vk_hdr_pipeline("post.vert", "hdr_out.frag", g_vk.sc_format, false);
     vk_full_barrier(cb);
-    begin(cb, frame_view(&g_comp), g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_CLEAR, clear);
+    begin(cb, &g_comp, g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_CLEAR, clear);
     g_frame_hdr = true;
 }
 
 // vk_frame_suspend / resume: the frame's rendering again, keeping what was drawn
-void vk_hdr_frame_resume(VkCommandBuffer cb) { begin(cb, frame_view(&g_comp), g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_LOAD, NULL); }
+void vk_hdr_frame_resume(VkCommandBuffer cb) { begin(cb, &g_comp, g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_LOAD, NULL); }
 
 // The overlay menu (ImGui: in the SDR swapchain's format) into an image of its own, then over the composite
 void vk_hdr_menu_begin(VkCommandBuffer cb) {
@@ -215,7 +215,7 @@ void vk_hdr_menu_begin(VkCommandBuffer cb) {
     frame_image(&g_ui, g_vk.sdr_format, g_vk.sc_extent.width, g_vk.sc_extent.height);
     vk_full_barrier(cb);
     static const float none[4] = {0, 0, 0, 0};
-    begin(cb, frame_view(&g_ui), g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_CLEAR, none);
+    begin(cb, &g_ui, g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_CLEAR, none);
 }
 
 void vk_hdr_menu_end(VkCommandBuffer cb) {
@@ -231,7 +231,7 @@ void vk_hdr_menu_end(VkCommandBuffer cb) {
 // in its colour space
 void vk_hdr_frame_finish(VkCommandBuffer cb, VkImageView sc_view) {
     vk_full_barrier(cb);
-    begin_in(cb, sc_view, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_DONT_CARE, NULL);
+    begin_in(cb, sc_view, g_vk.sc_format, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, g_vk.sc_extent, VK_ATTACHMENT_LOAD_OP_DONT_CARE, NULL);
     VkPipeline p = vk_hdr_pipeline("post.vert", "hdr_out.frag", g_vk.sc_format, false);
     float pc[16] = {0};
     pc[8] = (float)g_vk.hdr_out, pc[9] = vk_hdr_ui_nits(), pc[10] = (float)g_settings.hdr_peak;
