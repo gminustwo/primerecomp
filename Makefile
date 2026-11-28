@@ -1,6 +1,6 @@
 # PrimeRecomp build
 # macOS: clang, SDL3 / FFmpeg / the Vulkan loader + MoltenVK + shaderc from `make deps` (or Homebrew), Vulkan renderer.
-# Windows: MSYS2 UCRT64 shell (see docs/BUILD-windows.md), clang + Vulkan renderer.
+# Windows: MSYS2 UCRT64 shell (see docs/BUILD-windows.md), clang + Vulkan renderer (OpenGL where there's no Vulkan).
 # Linux: clang + Vulkan renderer, x86-64 or aarch64 (see docs/linux.md).
 UNAME := $(shell uname -s)
 comma := ,
@@ -69,7 +69,7 @@ RT_SRC   := $(wildcard runtime/*.c) $(wildcard runtime/hle/*.c) $(wildcard runti
             $(wildcard runtime/nvn/*.c) $(wildcard runtime/nvn/maxwell/*.c) runtime/platform/$(strip $(PLATSRC)).c \
             $(if $(filter windows,$(PLATFORM)),,runtime/platform/posix.c)  # (what macOS and Linux share)
 RT_HDRS  := $(wildcard runtime/*.h) $(wildcard runtime/platform/*.h) $(wildcard runtime/nvn/*.h) \
-            $(wildcard runtime/nvn/maxwell/*.h) $(wildcard runtime/nvn/vulkan/*.h) $(wildcard runtime/ui/*.h)
+            $(wildcard runtime/nvn/maxwell/*.h) $(wildcard runtime/nvn/vulkan/*.h) $(wildcard runtime/nvn/gl/*.h) $(wildcard runtime/ui/*.h)
 UI_SRC   := $(wildcard runtime/ui/*.mm)
 UI_OBJ   := $(patsubst runtime/%.mm,$(B)/rt/%.o,$(UI_SRC))
 IMGUI_OBJ := $(B)/imgui/imgui.o $(B)/imgui/imgui_draw.o $(B)/imgui/imgui_tables.o $(B)/imgui/imgui_widgets.o \
@@ -147,11 +147,12 @@ OSFLAGS  := -D_FILE_OFFSET_BITS=64 -D_POSIX_THREAD_SAFE_FUNCTIONS -D_CRT_RAND_S 
 GENARCH  ?= -march=x86-64-v3  # AVX2 + FMA for the lifted FP/SIMD code (simd.h); x86-64-v2 at setup without them
 GENFLAGS += -D_FILE_OFFSET_BITS=64 $(GENARCH)
 LDFLAGS  := -fuse-ld=lld -Wl,--stack,16777216 $(if $(DEPS),-L$(DEPS)/lib) -lSDL3 -lavformat -lavcodec -lavutil -lswscale \
-            -lvulkan-1 -lwinmm -lole32 -lshell32 -lcomdlg32 -luuid -lshaderc_shared -lcfgmgr32 \
+            -lwinmm -lole32 -lshell32 -lcomdlg32 -luuid -lshaderc_shared -lcfgmgr32 \
             $(if $(RELEASE),-Wl$(comma)--subsystem$(comma)windows)  # release: no console window (log -> primerecomp.log)
 BACKEND_SRC := $(wildcard runtime/nvn/vulkan/*.c) $(wildcard runtime/nvn/vulkan/*.cpp)
 BACKEND_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(patsubst runtime/%.c,$(B)/rt/%.o,$(BACKEND_SRC)))
 BACKEND_OBJ += $(B)/rt/platform/windows_rc.o  # the .exe's icon (Explorer, taskbar)
+VKGL     ?= 1  # Vulkan through pointers, and OpenGL where there's no Vulkan (runtime/nvn/gl: SPIRV-Cross, MSYS2's static one)
 WINDRES  ?= windres
 IMGUI_OBJ += $(B)/imgui/imgui_impl_vulkan.o
 UIFLAGS  := -x c++ $(OSFLAGS)  # the .mm UI sources are plain C++
@@ -160,6 +161,21 @@ GAMELIB  := $(B)/primegame.dll
 LDFLAGS  += -Wl,--export-all-symbols -Wl,--out-implib,$(B)/primerecomp.dll.a
 GAMELIB_LDFLAGS := -shared -fuse-ld=lld $(B)/primerecomp.dll.a
 GAMELIB_SHARED := -shared  # (+ the import library: runtime/gamebuild.c)
+endif
+
+# VKGL=1 (Windows by default; Linux with VKGL=1 and SPIRV-Cross installed): the renderer's Vulkan functions through
+# pointers (runtime/nvn/vulkan/vkfn.h) - the system's loader, or the Vulkan-on-OpenGL layer (runtime/nvn/gl) on a GPU or
+# driver without Vulkan
+VKGL     ?= 0
+ifeq ($(strip $(VKGL)),1)
+BACKEND_SRC += $(wildcard runtime/nvn/gl/*.c)
+BACKEND_OBJ += $(patsubst runtime/%.c,$(B)/rt/%.o,$(wildcard runtime/nvn/gl/*.c))
+LDFLAGS  += -lspirv-cross-c -lspirv-cross-msl -lspirv-cross-hlsl -lspirv-cross-cpp -lspirv-cross-reflect -lspirv-cross-glsl -lspirv-cross-util -lspirv-cross-core
+VKGLFLAG := -DVKGL -DVK_NO_PROTOTYPES
+else
+BACKEND_SRC := $(filter-out runtime/nvn/vulkan/vkfn.c,$(BACKEND_SRC))
+BACKEND_OBJ := $(filter-out $(B)/rt/nvn/vulkan/vkfn.o,$(BACKEND_OBJ))
+LDFLAGS  += $(if $(filter windows,$(PLATFORM)),-lvulkan-1)  # (the loader linked, as before)
 endif
 
 # GAMELIB_ID: what the game code library is built from (the generator, the headers it is compiled against, the
@@ -176,8 +192,8 @@ endif
 GAMELIB_ID := $(shell (cat $(GAMELIB_SRCS); echo '$(GENFLAGS)') | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-16)
 
 RT_OBJ   := $(patsubst runtime/%.c,$(B)/rt/%.o,$(RT_SRC))
-RTFLAGS  := -O2 -g -fno-strict-aliasing -Wall -Wno-unused-function -Iruntime -Iruntime/nvn $(DEPINC) $(OSFLAGS) $(WINDOWFLAG)
-CXXFLAGS := -O2 -g -std=c++17 -I$(IMGUI) -I$(IMGUI)/backends -Iruntime -Iruntime/nvn $(DEPINC) $(WINDOWFLAG)
+RTFLAGS  := -O2 -g -fno-strict-aliasing -Wall -Wno-unused-function -Iruntime -Iruntime/nvn $(DEPINC) $(OSFLAGS) $(WINDOWFLAG) $(VKGLFLAG)
+CXXFLAGS := -O2 -g -std=c++17 -I$(IMGUI) -I$(IMGUI)/backends -Iruntime -Iruntime/nvn $(DEPINC) $(WINDOWFLAG) $(VKGLFLAG)
 
 all: $(EXE) $(if $(GEN_SRC),$(GAMELIB))
 
@@ -300,7 +316,7 @@ dmg: app
 # byte for byte, so the game code's import library and a crash log's primerecomp+<offset> still match. The unstripped
 # exe is kept as build/symbols/primerecomp-<version>-windows.exe to read those offsets with:
 # addr2line -fpe build/symbols/primerecomp-<version>-windows.exe 0x<0x140000000 + offset>
-# Needs: Windows 10+ x64, a Vulkan 1.3 driver, an SSE4.2 CPU (checked at startup; GENARCH x86-64-v3, built as
+# Needs: Windows 10+ x64, a Vulkan 1.1 driver or newer (runtime/nvn/vulkan/compat.c), an SSE4.2 CPU (checked at startup; GENARCH x86-64-v3, built as
 # x86-64-v2 on the player's PC without AVX2: runtime/gamebuild.c gamebuild_x86_level).
 DIST     := build/dist/PrimeRecomp
 WIN_B    := build/win-release

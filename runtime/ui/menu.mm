@@ -489,6 +489,7 @@ extern "C" void vk_shader_record_counts(int *programs, int *pipelines);  // runt
 extern "C" int texmods_count(void);                                      // runtime/nvn/vulkan/texmods.c
 extern "C" const char *texmods_folder(void);
 extern "C" int vk_hdr_status(void);  // runtime/nvn/vulkan/hdr.c: 0 no HDR display, 1 available, 2 on now
+extern "C" const char *vk_api_status(void);  // runtime/nvn/vulkan/device.c: the graphics API in use
 extern "C" float vk_hdr_ui_nits(void);  // (the same: HUD brightness in nits)
 extern "C" void renderer_frame_times(float out[3]);  // runtime/nvn/vulkan/exec.c (Vulkan only)
 extern "C" void output_scale_render_size(double *w, double *h);
@@ -602,6 +603,21 @@ static void tab_display(void) {
     }
 
     opt_section("Rendering");
+#ifdef VKGL
+    {   // the graphics API (runtime/nvn/vulkan/device.c choose_api), from the next start
+        static const char *api[3] = {"Auto", "Vulkan", "OpenGL"};
+        static const int api_v[3] = {RENDERER_AUTO, RENDERER_VULKAN, RENDERER_OPENGL};
+        int ai = 0;
+        for (int i = 0; i < 3; i++) if (api_v[i] == g_settings.renderer) ai = i;
+        char d[700];
+        snprintf(d, sizeof d,
+                 "How PrimeRecomp talks to your graphics card. Vulkan runs best and has every feature. OpenGL is for "
+                 "graphics cards and drivers without Vulkan (such as the GeForce GTX 400 / 500 series): it runs the "
+                 "same game, without HDR, NVIDIA DLSS or AMD FSR 3 / 4, and needs OpenGL 4.5. Auto: Vulkan where it "
+                 "works, else OpenGL.\n\nApplies the next time PrimeRecomp starts.\n\nIn use: %s", vk_api_status());
+        if (opt_choice("Graphics API", &ai, api, 3, 0, d)) g_settings.renderer = api_v[ai];
+    }
+#endif
     // display order -> RES_* (the ini / enum order predates the menu order)
     // (Match display in the middle: left from it 75% / 50% / 25%, right Dynamic then the fixed heights; user
     // 2026-10-11 in LAS Recomp. MPR's own image is 1600 x 900, so LAS's "1x-4x" of 1080p became heights: 4K asked

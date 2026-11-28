@@ -45,6 +45,8 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
 - Ultrawide and any aspect ratio, the HUD out at the screen's sides (or a 21:9 frame's, or the 16:9 middle);
   adjustable field of view, and the arm cannon's apart from it (it keeps its size at a wide view)
 - 30, 60, 90 or 120 frames per second, at full game speed even when the frame rate drops; V-Sync on or off
+- Vulkan, or OpenGL 4.5 on Windows for graphics cards and drivers without Vulkan (F1 menu, Video tab: Graphics API;
+  Auto uses Vulkan where it works, else OpenGL). OpenGL runs the same game without HDR, NVIDIA DLSS or AMD FSR 3 / 4
 - Steam Deck presets
 - 5.1 and 7.1 surround sound: the game's own 5.1 mix, as a Switch plays it to a surround TV, on as many speakers as
   your output has (F1 menu, Audio tab: Speakers; Auto follows your sound settings, stereo on headphones)
@@ -121,7 +123,7 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
 |  | Minimum | Recommended |
 | --- | --- | --- |
 | **CPU** (Windows, Linux) | 64-bit x86 with SSE4.2 (2008 or newer), 4 cores / 8 threads | AVX2 (Intel Haswell / 2013, AMD Zen or newer): the game code is built for it and runs faster (without it, for older CPUs) |
-| **GPU** (Windows, Linux) | A Vulkan 1.3 driver (any current NVIDIA, AMD or Intel driver; on Linux, Mesa's RADV / ANV or NVIDIA's), 2 GB of video memory. Integrated graphics work | 4 GB of video memory or more, for 1440p, 4K and texture packs |
+| **GPU** (Windows, Linux) | A Vulkan 1.1 driver or newer (any current NVIDIA, AMD or Intel driver; on Linux, Mesa's RADV / ANV or NVIDIA's). GPUs whose last driver stops at Vulkan 1.1 or 1.2, such as the GeForce GTX 600 / 700 series and Radeon HD 7000 to R9 300, use a compatibility path. On Windows, a GPU without Vulkan runs on OpenGL 4.5 instead (64-bit integers in shaders needed: GL_ARB_gpu_shader_int64). 2 GB of video memory. Integrated graphics work | 4 GB of video memory or more, for 1440p, 4K and texture packs |
 | **RAM** | 8 GB | 16 GB |
 | **Mac** | Apple Silicon, 8 GB of memory | 16 GB of memory |
 | **Disk** | About 8 GB once set up (the game files and the recompiled game), plus about 2 GB while the setup builds the game's code | |
@@ -287,7 +289,7 @@ not in this repository and not in release builds. You must provide your own lega
 PrimeRecomp's code - LAS Recomp's code and the changes made for Metroid Prime Remastered - is open source under the
 [MIT License](LICENSE) (copyright Peiikai, and the PrimeRecomp contributors for their changes). Third-party
 components keep their own licenses: Dear ImGui (MIT), Vulkan Memory Allocator (MIT), SMAA (MIT), AMD FSR 1 (MIT),
-AMD's FSR API headers (MIT), AMD's FSR 3 / 4 runtime in the Windows release (AMD's license, binary form only:
+AMD's FSR API headers (MIT), SPIRV-Cross (Apache 2.0; the Windows release's OpenGL renderer), AMD's FSR 3 / 4 runtime in the Windows release (AMD's license, binary form only:
 `AMD-FSR-LICENSE.md` next to the executable),
 bcdec (MIT), miniz (MIT), code ported from Ryujinx (MIT), the Baloo 2 font (SIL OFL 1.1), SDL 3 (zlib), FFmpeg (LGPL 2.1+, linked
 dynamically), shaderc (Apache 2.0), the Zig compiler (MIT; its LLVM / Clang / LLD: Apache 2.0 with LLVM exceptions;
@@ -305,6 +307,7 @@ The Windows release includes these components; their source code for the exact v
 | FFmpeg (LGPL configuration: only the codecs the game's movies use) | 9.0.2 | LGPL 2.1+ | https://ffmpeg.org/releases/ |
 | SDL 3 | 3.4.18 | zlib | https://github.com/libsdl-org/SDL/releases/tag/release-3.4.18 |
 | shaderc (GLSL to SPIR-V) | 2026.4 | Apache 2.0 | https://github.com/google/shaderc |
+| SPIRV-Cross (SPIR-V to GLSL for the OpenGL renderer, linked in) | 1.4.363.0 (Vulkan SDK tag) | Apache 2.0 | https://github.com/KhronosGroup/SPIRV-Cross/releases/tag/vulkan-sdk-1.4.363.0 |
 | libiconv (used by SDL 3) | 1.19 | LGPL 2.1+ | https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.19.tar.gz |
 | GCC runtime: libgcc, libstdc++ | 16.2.0 | GPL 3.0 with the GCC Runtime Library Exception | https://gcc.gnu.org/ |
 | winpthreads (mingw-w64) | 14.0.0 | MIT / BSD | https://www.mingw-w64.org/ |
@@ -320,7 +323,7 @@ The Windows release includes these components; their source code for the exact v
 | AMD FSR SDK runtime: `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll` (AMD's signed binaries; FSR 3 / 4) | 2.4.0 | AMD's license (binary redistribution; `AMD-FSR-LICENSE.md`) | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/releases/tag/v2.4.0 (`tools/fetch_ffx.sh`) |
 
 The build scripts that fetch and build these (with checksums) are in this repository: `tools/build_deps_windows.sh`
-and `tools/primegen.spec`. The Windows build takes SDL 3, shaderc, libiconv and the compiler runtime from MSYS2's
+and `tools/primegen.spec`. The Windows build takes SDL 3, shaderc, SPIRV-Cross, libiconv and the compiler runtime from MSYS2's
 UCRT64 packages (https://packages.msys2.org, which links each package's source).
 
 The Linux AppImage bundles the same components, built from pinned sources (with checksums) in an Ubuntu 22.04

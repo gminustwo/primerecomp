@@ -20,6 +20,7 @@ extern const char *const g_res_names[N_RES_LINES];
 // -> FSR 3 -> FSR 1); FSR 1 also scales the frames they can't take (menus, movies)
 enum { UPSCALE_BILINEAR = 0, UPSCALE_FSR1 = 2 /* AMD FSR 1 */, UPSCALE_FSR3 = 3, UPSCALE_FSR4 = 4 };
 enum { AA_OFF = 0, AA_SMAA = 1 };
+enum { RENDERER_AUTO = 0, RENDERER_VULKAN = 1, RENDERER_OPENGL = 2 };
 // Face buttons (runtime/input_bind.h): Labels = menus by the controller's labels (A confirms on any controller), play
 // by the bindings (by position); Nintendo = by position everywhere, as on a Switch; Xbox = A at the bottom everywhere
 // (the bindings swapped: runtime/hle/bindings.c)
@@ -91,6 +92,8 @@ typedef struct {
                          // frame)
                          // (runtime/hle/game.c); LARECOMP_FPS overrides it
     bool vsync;          // no tearing (runtime/nvn/vulkan/device.c present_mode)
+    int renderer;        // RENDERER_*: the graphics API, from the next start (device.c choose_api; Auto: Vulkan where it
+                         // works, else OpenGL through runtime/nvn/gl)
     bool preload_shaders;  // the start screen builds every shader recorded so far before PLAY (runtime/nvn/vulkan/exec.c
                            // vk_preload_start): nothing seen before pops in when it's first drawn in a session
     bool texture_mods;   // the game's textures replaced by the files in mods/ (runtime/nvn/vulkan/texmods.c), from start

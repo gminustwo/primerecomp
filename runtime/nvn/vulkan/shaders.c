@@ -21,10 +21,75 @@ static shaderc_shader_kind kind_of(int stage) {
 
 // SPIR-V disk cache: cache/spirv/<hash of stage + source>.spv, so a known shader costs a file read instead of a
 // GLSL compile (the driver's pipeline cache only covers the step after this one).
+// The Vulkan version SPIR-V is made for: the device's (1.3: SPIR-V 1.6, 1.2: 1.5, 1.1: 1.3). LARECOMP_VK_SPIRV=1.1|1.2:
+// an older one (a test)
+static uint32_t spirv_api(void) {
+    static int forced = -1;
+    if (forced < 0) {
+        const char *e = getenv("LARECOMP_VK_SPIRV");
+        forced = e && !strcmp(e, "1.1") ? 1 : e && !strcmp(e, "1.2") ? 2 : 0;
+    }
+    uint32_t a = g_vk.api ? g_vk.api : VK_API_VERSION_1_3;
+    if (g_vk.gl) a = VK_API_VERSION_1_2;  // (OpenGL, through SPIRV-Cross: SPIR-V 1.5, where discard is discard - not demote)
+    if (forced && VK_MAKE_API_VERSION(0, 1, forced, 0) < a) a = VK_MAKE_API_VERSION(0, 1, forced, 0);
+    return a;
+}
+
 static uint64_t src_hash(const char *src, int stage) {
     uint64_t h = (0xcbf29ce484222325ull ^ (uint64_t)stage) + 3;  // + version of the post-processing (no_contraction)
     for (const char *p = src; *p; p++) { h ^= (uint8_t)*p; h *= 0x100000001B3ull; }
+    // (older SPIR-V for a Vulkan 1.1 / 1.2 device: cached apart, by whether discard is demote. 1.3 devices: as before)
+    if (spirv_api() < VK_API_VERSION_1_3) h = (h ^ spirv_api() ^ (g_vk.demote ? 1u << 31 : 0) ^ (g_vk.gl ? 1u << 30 : 0)) * 0x100000001B3ull;
     return h;
+}
+
+// (OpenGL) The translator's relative and xor subgroup shuffles as plain ones by lane: SPIRV-Cross writes only those
+// for OpenGL (NV_shader_thread_shuffle). NULL: nothing to change.
+static char *with_gl_shuffles(const char *src) {
+    if (!g_vk.gl || !strstr(src, "subgroupShuffle")) return NULL;
+    static const char defs[] =
+        "#define subgroupShuffleUp(v, d) subgroupShuffle((v), gl_SubgroupInvocationID - (d))\n"
+        "#define subgroupShuffleDown(v, d) subgroupShuffle((v), gl_SubgroupInvocationID + (d))\n"
+        "#define subgroupShuffleXor(v, m) subgroupShuffle((v), gl_SubgroupInvocationID ^ (m))\n";
+    const char *at = src, *e;
+    for (const char *p = src; (e = strstr(p, "#extension")); p = e + 1) at = e;  // (after the last #extension line)
+    const char *nl = strchr(at, '\n');
+    if (!nl) return NULL;
+    size_t head = (size_t)(nl + 1 - src), n = strlen(src);
+    char *out = malloc(n + sizeof defs);
+    memcpy(out, src, head);
+    memcpy(out + head, defs, sizeof defs - 1);
+    memcpy(out + head + sizeof defs - 1, src + head, n - head + 1);
+    return out;
+}
+
+// For SPIR-V older than 1.6, `discard` as `demote` where the device has it (VK_EXT_shader_demote_to_helper_invocation).
+// SPIR-V 1.6 makes discard a demote (OpDemoteToHelperInvocation) and that is what the game's shaders run with on a
+// Vulkan 1.3 device; older SPIR-V makes it OpKill, which cost NVIDIA's driver ~16 ms more GPU time per frame in the
+// first rooms (alpha-tested draws): the same shaders, 45 fps instead of 60. NULL: nothing to change.
+static char *with_demote(const char *src, int stage) {
+    if (stage != STAGE_FRAGMENT || spirv_api() >= VK_API_VERSION_1_3 || !g_vk.demote || !strstr(src, "discard")) return NULL;
+    const char *nl = strchr(src, '\n');
+    if (strncmp(src, "#version", 8) || !nl) return NULL;
+    static const char ext[] = "#extension GL_EXT_demote_to_helper_invocation : require\n";
+    size_t n = strlen(src);
+    char *out = malloc(n + sizeof ext + 64), *o = out;
+    memcpy(o, src, (size_t)(nl + 1 - src)), o += nl + 1 - src;
+    memcpy(o, ext, sizeof ext - 1), o += sizeof ext - 1;
+    for (const char *p = nl + 1; *p;) {  // (whole words: "discard" -> "demote")
+        bool word = !strncmp(p, "discard", 7) && !(p[7] == '_' || (p[7] >= '0' && p[7] <= '9') || ((p[7] | 32) >= 'a' && (p[7] | 32) <= 'z')) &&
+                    !(p[-1] == '_' || (p[-1] >= '0' && p[-1] <= '9') || ((p[-1] | 32) >= 'a' && (p[-1] | 32) <= 'z'));
+        if (word) { memcpy(o, "demote", 6), o += 6, p += 7; }
+        else *o++ = *p++;
+    }
+    *o = 0;
+    return out;
+}
+
+static shaderc_env_version spirv_env(void) {
+    uint32_t a = spirv_api();
+    return a >= VK_API_VERSION_1_3 ? shaderc_env_version_vulkan_1_3
+         : a >= VK_API_VERSION_1_2 ? shaderc_env_version_vulkan_1_2 : shaderc_env_version_vulkan_1_1;
 }
 
 static uint32_t *cache_load(uint64_t h, size_t *nwords) {
@@ -124,11 +189,15 @@ uint32_t *vk_glsl_to_spirv(const char *src, int stage, const char *name, size_t 
     static __thread shaderc_compiler_t comp;
     if (!comp) comp = shaderc_compiler_initialize();
     shaderc_compile_options_t o = shaderc_compile_options_initialize();
-    shaderc_compile_options_set_target_env(o, shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_3);
+    shaderc_compile_options_set_target_env(o, shaderc_target_env_vulkan, spirv_env());
     shaderc_compile_options_set_optimization_level(o, getenv("LARECOMP_VK_OPT") ? shaderc_optimization_level_performance
                                                                                   : shaderc_optimization_level_zero);
     uint64_t t0 = plat_now_ns();
-    shaderc_compilation_result_t r = shaderc_compile_into_spv(comp, src, strlen(src), kind_of(stage), name, "main", o);
+    char *patched = with_demote(src, stage);
+    if (!patched) patched = with_gl_shuffles(src);
+    const char *text = patched ? patched : src;
+    shaderc_compilation_result_t r = shaderc_compile_into_spv(comp, text, strlen(text), kind_of(stage), name, "main", o);
+    free(patched);
     shaderc_compile_options_release(o);
     {   // the slow ones (a first visit's waits; issue #61: the gallery's lighting shaders)
         uint64_t took = plat_now_ns() - t0;
