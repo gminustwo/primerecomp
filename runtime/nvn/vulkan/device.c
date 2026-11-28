@@ -213,6 +213,18 @@ static void pick_device(void) {
     free(qp);
     if (g_vk.qfam == UINT32_MAX) FATAL("no graphics+present queue\n");
     LOG("[vk] using %s\n", g_vk.props.deviceName);
+    {   // The driver's own version number (issue #131's Intel driver logged only "Intel driver"): each vendor packs it
+        // its own way - NVIDIA 10.8.8.6 bits (610.88), Intel's Windows driver its build (31.0.101.2135 -> 101.2135),
+        // the rest (Mesa, AMD) Vulkan's major.minor.patch
+        uint32_t v = g_vk.props.driverVersion, vendor = g_vk.props.vendorID;
+        char ver[48];
+        if (vendor == 0x10de) snprintf(ver, sizeof ver, "%u.%02u", v >> 22, (v >> 14) & 0xff);
+#ifdef _WIN32
+        else if (vendor == 0x8086) snprintf(ver, sizeof ver, "%u.%u", v >> 14, v & 0x3fff);
+#endif
+        else snprintf(ver, sizeof ver, "%u.%u.%u", VK_API_VERSION_MAJOR(v), VK_API_VERSION_MINOR(v), VK_API_VERSION_PATCH(v));
+        LOG("[vk] driver version %s (vendor %04x, device %04x)\n", ver, vendor, g_vk.props.deviceID);
+    }
     if (g_vk.api >= VK_API_VERSION_1_2 || dev_has_ext(g_vk.phys, VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
         // (and its driver: Mesa's version for RADV, which differs per GPU generation - issue #53's map on RDNA3)
         VkPhysicalDeviceDriverProperties dp = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
@@ -386,6 +398,21 @@ static void create_device(void) {
     g_vk.tex_nonuniform = v12 ? have12.shaderSampledImageArrayNonUniformIndexing : x_di && h_di.shaderSampledImageArrayNonUniformIndexing;
     // what compat.c does another way where it's missing (vk.h)
     g_vk.dyn_rendering = v13 ? !COMPAT_OFF("rendering") : x_dr && h_dr.dynamicRendering;
+#ifdef _WIN32
+    {   // Issue #131: Intel's Windows driver crashed inside vkCmdBeginRendering as the first room drew (UHD 620, the
+        // legacy driver for 6th-10th gen Core, Vulkan 1.3.215, the last there is for them): its older builds (before
+        // 101.3000, which the newer Xe / Arc drivers are past) take render passes, as a Vulkan 1.2 driver does.
+        // LARECOMP_VK_INTEL_RENDER_PASSES=0 / 1: never / always.
+        uint32_t dv = g_vk.props.driverVersion, build = dv >> 14, minor = dv & 0x3fff;
+        const char *e = getenv("LARECOMP_VK_INTEL_RENDER_PASSES");
+        bool old = g_vk.props.vendorID == 0x8086 && (build < 101 || (build == 101 && minor < 3000));
+        if (e && *e) old = atoi(e) != 0;
+        if (old && g_vk.dyn_rendering) {
+            g_vk.dyn_rendering = false;
+            LOG("[vk] Intel driver %u.%u: render passes in place of dynamic rendering (issue #131)\n", build, minor);
+        }
+    }
+#endif
     g_vk.sync2 = v13 ? !COMPAT_OFF("sync2") : x_s2 && h_s2.synchronization2;
     g_vk.eds = v13 ? !COMPAT_OFF("eds") : x_eds && h_e1.extendedDynamicState && h_e2.extendedDynamicState2;
     g_vk.timeline_sem = v12 ? have12.timelineSemaphore && !COMPAT_OFF("timeline") : x_tl && h_tl.timelineSemaphore;
