@@ -4980,11 +4980,17 @@ static bool ui_boxed(Prog *pr, CmdRec *r, bool indexed) {
     // are models in front of the camera with its projection in the vertex shader's first constant buffer. Boxed, they
     // came out half as wide at 32:9 (an oval lens); they fill the window as the scene does. Told apart by that
     // projection's shape: |m11 / m00| is the widened aspect (the HUD's camera: 16:9).
-    if ((pr->vi->cbuf_mask >> 3) & 1) {
+    // Not the HUD's own draws, in its depth ranges (up to 5/1024; the visor's models and the world are past it, to
+    // 40/1024 and 1): its pieces on the helmet's curve are turned sideways, and swaying as Samus turns their shape went
+    // through the widened aspect - the hand icon at the bottom right filled the window for those frames, out past the
+    // 16:9 HUD to the window's corner (issue #128: 2.4112 at 21:9's 2.3889).
+    if (((pr->vi->cbuf_mask >> 3) & 1) && st.depth_range[0][1] > 5.1f / 1024) {
         Range u = st.ubuf[0][0];
         if (u.addr && u.size >= 64) {
             const float *m = (const float *)(uintptr_t)u.addr;
             float want = (16.0f / 9.0f) * (pass_sx / pass_sy);
+            if (g_debug_frame)
+                LOG("[draw]   camera test: |[5]/[0]| %g, widened %g\n", m[0] != 0 ? fabsf(m[5] / m[0]) : 0.0f, want);
             if (m[0] != 0 && fabsf(fabsf(m[5] / m[0]) / want - 1) < 0.01f) return false;
         }
     }
