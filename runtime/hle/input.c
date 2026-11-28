@@ -74,7 +74,21 @@ static int menu_key(int sc) {
     default: return -1;
     }
 }
-static int bound_held(int sc) { return held_key(sc) && !(key_menu[sc] && menu_key(sc) >= 0); }
+// Keypad Enter is Enter in play too, as in the menus (issue #127: a scan's "Enter" for its next page didn't take it),
+// unless the player bound it to something of its own
+static bool kp_enter_bound(void) {
+    for (int i = 0; i < BIND_PLAY_KEY_COUNT; i++) {
+        int k[BIND_COMBO], n = bind_key_combo(i, k);
+        for (int j = 0; j < n; j++)
+            if (k[j] == SDL_SCANCODE_KP_ENTER) return true;
+    }
+    return false;
+}
+static int bound_held(int sc) {
+    if (sc == SDL_SCANCODE_RETURN && !held_key(sc) && held_key(SDL_SCANCODE_KP_ENTER) && !kp_enter_bound())
+        sc = SDL_SCANCODE_KP_ENTER;
+    return held_key(sc) && !(key_menu[sc] && menu_key(sc) >= 0);
+}
 int input_menu_key(int sc) { return sc > 0 && sc < BIND_KEY_HOST_COUNT ? menu_key(sc) : -1; }  // (glyphs.c)
 
 // On the map (the in-game GUI's screen 2: runtime/hle/game.c game_gui_screen) a key bound to a stick is that stick,
