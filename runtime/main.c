@@ -254,9 +254,17 @@ int main(int argc, char **argv) {
     if (options.prepare) {
         if (!freopen("primerecomp-setup.log", "w", stderr)) return 1;
         setvbuf(stderr, NULL, _IONBF, 0);
-        return prime_prepare(options.game);
+        int r = prime_prepare(options.game);
+        if (r == 0 && !prime_cli_mark_done(options.done, true, rt_version())) {
+            fprintf(stderr, "[setup] can't write %s (--done)\n", options.done);
+            return 1;
+        }
+        return r;
     }
-    if (options.play && !prime_game_ready(root)) skip_launcher = false;
+    if (options.play && !prime_game_ready(root)) {
+        skip_launcher = false;
+        prime_cli_mark_done(options.done, false, NULL);  // (RecompLauncher sets the game up again next time)
+    }
     {   // (known from here: the start screen reads game files too - the shader list, runtime/nvn/vulkan/exec.c)
         char romfs[1024];
         snprintf(romfs, sizeof romfs, "%s/romfs", root);

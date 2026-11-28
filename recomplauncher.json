@@ -14,12 +14,13 @@
   ],
   "prepare": {
     "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
-    "args": ["--prepare", "--game={input:base}"],
-    "label": "Preparing Metroid Prime Remastered"
+    "args": ["--prepare", "--game={input:base}", "--done={data}/primerecomp.prepared"],
+    "label": "Preparing Metroid Prime Remastered",
+    "done": ["{data}/primerecomp.prepared"]
   },
   "start": {
     "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
-    "args": ["--play"]
+    "args": ["--play", "--done={data}/primerecomp.prepared"]
   },
   "config": [
     {
