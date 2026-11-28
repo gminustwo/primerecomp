@@ -26,6 +26,17 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(m["start"]["program"], ["primerecomp.exe", "PrimeRecomp.AppImage"])
         self.assertEqual(m["prepare"]["program"], m["start"]["program"])
 
+    def test_done_is_the_file_the_game_writes(self):
+        # Issue #113: --prepare writes the file --done names once the game is ready, and --play removes it when the
+        # game isn't set up any more; prepare.done must name that same file (in the launcher's {data}: the game's own
+        # files are in a different place on Windows and Linux, and prepare.done takes one list for both).
+        m = load_manifest()
+        done = m["prepare"]["done"]
+        self.assertEqual(len(done), 1)
+        self.assertTrue(done[0].startswith("{data}/"))
+        self.assertIn("--done=" + done[0], m["prepare"]["args"])
+        self.assertIn("--done=" + done[0], m["start"]["args"])
+
     def test_no_prepare_timeout(self):
         # RecompLauncher has no time limit on the step any more (only an hour with no output stops it), and its
         # schema no longer has the field.
