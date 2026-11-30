@@ -84,12 +84,13 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
 - Achievements (F1 menu, or Settings on the start screen: Achievements tab; off by default, turned on there): 57 of
   Metroid Prime's milestones - bosses, upgrades, map stations and every room of each world, the Log Book's scans, Hard
   mode, a frigate escape with time to spare, a run under 3:30 - earned as they happen in play, with a popup, and kept
-  in `achievements.txt` next to the `save` folder. While they're off, nothing is earned and nothing pops up. They follow RetroAchievements' Metroid Prime set for the GameCube (by TheMysticalOne and
-  Ghal416), in our own words; what a save already holds when it's loaded doesn't count, cheats don't stop them.
-  Started by kryptalivian
+  in `primerecomp.dat` with the save, in `save/save_0`. While they're off, nothing is earned and nothing pops up. They
+  follow RetroAchievements' Metroid Prime set for the GameCube (by TheMysticalOne and Ghal416), in our own words; what
+  a save already holds when it's loaded doesn't count, cheats don't stop them. Started by kryptalivian
 - Completion (F1 menu, or Settings on the start screen: Completion tab): your latest play's item collection as the
   game counts it, with missiles, Energy Tanks, Power Bombs, upgrades and Chozo Artifacts found of each, the Log Book's
-  scans, and each area's rooms explored; "Hide the counts" at the top keeps them out of sight
+  scans, and each area's rooms explored; "Hide the counts" at the top keeps them out of sight. Kept with the save in
+  `save/save_0/primerecomp.dat`
 - Shader pre-load (F1 menu, Video tab; on by default): the game's shaders built on the start screen - everything
   you've seen, and the shaders of the rest of the game that come with PrimeRecomp as a list (hashes and render
   settings only: their code is read from your own game files) - so nothing pops in or hitches the first time it's

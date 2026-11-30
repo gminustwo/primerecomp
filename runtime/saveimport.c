@@ -8,7 +8,8 @@
 //    saves), or else in the save index (bis/system/save/8000000000000000/0/imkvdb.arc: "IMKV", count at 8, then
 //    "IMEN" key-size value-size key value: the attribute, then the save id). Names: system/Profiles.json.
 // Metroid Prime Remastered's save is one file, save.bin: a checksum, its size, then 1C 00 00 00 "5ESU" - how a folder
-// the player picks is checked.
+// the player picks is checked. PrimeRecomp keeps its own primerecomp.dat beside it (runtime/savemeta.c), and an
+// import copies the whole folder, so that save's achievements and completion come with it (strict per-save).
 #include "saveimport.h"
 
 #include <ctype.h>
@@ -22,6 +23,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "achievements.h"
 #include "paths.h"
 #include "platform.h"  // (Windows: a POSIX mkdir)
 
@@ -53,7 +55,8 @@ static bool is_dir(const char *p) {
 static bool skipped(const char *name) {  // (not the game's files)
     size_t l = strlen(name);
     return !strcmp(name, ".") || !strcmp(name, "..") || !strcmp(name, ".yuzu_save_size") ||
-           (l > 8 && !strcmp(name + l - 8, ".pending"));  // (PrimeRecomp's: a save in progress, never committed)
+           (l > 8 && !strcmp(name + l - 8, ".pending")) ||  // (PrimeRecomp's: a save in progress, never committed)
+           (l > 4 && !strcmp(name + l - 4, ".tmp"));       // (a metadata write that didn't finish)
 }
 
 typedef struct { int files; unsigned long long bytes; long long mtime; } Stats;
@@ -88,6 +91,11 @@ static bool find_ci(const char *dir, const char *name, char *out, size_t cap) { 
     }
     closedir(d);
     return found;
+}
+
+static bool has_game_save(const char *dir) {  // (save.bin: primerecomp.dat alone is not a save)
+    char p[1300];
+    return find_ci(dir, "save.bin", p, sizeof p);
 }
 
 static uint8_t *read_all(const char *path, size_t *size, size_t max) {
@@ -407,9 +415,7 @@ bool saves_import(const FoundSave *s, char *backup, size_t backup_cap, char *msg
     char dst[1100];
     mkdir(root, 0755);
     snprintf(dst, sizeof dst, "%s/save_0", root);
-    Stats st = {0};
-    tree_stats(dst, &st, 0);
-    if (st.files) {  // (the current save, moved aside whole: a rename, nothing copied or lost)
+    if (has_game_save(dst)) {  // (the current save, moved aside whole: a rename, nothing copied or lost)
         time_t now = time(NULL);
         struct tm *tm = localtime(&now);
         char stamp[32];
@@ -443,5 +449,6 @@ bool saves_import(const FoundSave *s, char *backup, size_t backup_cap, char *msg
     } else {
         snprintf(msg, msg_cap, "Save imported from %s.", s->from);
     }
+    achievements_reload();  // (the new slot's primerecomp.dat: strict per-save)
     return true;
 }

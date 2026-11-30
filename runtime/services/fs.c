@@ -14,6 +14,7 @@
 #include "../ipc.h"
 #include "../romfs_build.h"
 #include "../mods.h"
+#include "../savemeta.h"
 
 #define FS_PATH_NOT_FOUND MAKE_RESULT(2, 1)
 #define FS_PATH_EXISTS MAKE_RESULT(2, 2)
@@ -586,6 +587,11 @@ static bool is_pending_name(const char *name) {
     return l > 8 && !strcmp(name + l - 8, ".pending");
 }
 
+// PrimeRecomp's own file beside save.bin (runtime/savemeta.c): not one of the game's.
+static bool is_save_meta_name(const char *name) {
+    return !strcmp(name, "primerecomp.dat") || !strcmp(name, "primerecomp.dat.tmp");
+}
+
 // in -> out from the start (errno set on failure)
 static bool copy_fd(int in, int out) {
     char buf[65536];
@@ -644,6 +650,7 @@ static bool sync_file(const char *path) {
 // The game's Commit: each working copy synced and renamed over its file (then the folder synced, where that's how a
 // rename reaches the disk). One that can't be is dropped, the committed file kept as it was.
 static void commit(HostFs *fs) {
+    bool committed = false;
     for (int i = 0; i < fs->npending; i++) {
         const char *path = fs->pending[i];
         char work[1200];
@@ -667,8 +674,10 @@ static void commit(HostFs *fs) {
         }
 #endif
         LOG("[save] committed %s (%lld bytes)\n", path, (long long)sb.st_size);
+        committed = true;
     }
     fs->npending = 0;
+    if (committed) savemeta_flush();  // (achievements/completion earned before the first save go beside it now)
 }
 
 // The game closed the file / directory / mount: the host one too (they used to stay open for the whole run)
@@ -757,7 +766,8 @@ static void directory(Service *s, IpcReq *req, IpcResp *resp) {
         struct dirent *e;
         while (n < max && (e = readdir(d->d))) {
             if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-            if (d->journaled && is_pending_name(e->d_name)) continue;  // (a working copy: not one of the game's files)
+            if (d->journaled && (is_pending_name(e->d_name) || is_save_meta_name(e->d_name))) continue;
+            // (a working copy or PrimeRecomp's metadata: not one of the game's files)
 #ifdef _WIN32  // no d_type
             char full[2048];
             struct stat es;
@@ -793,7 +803,9 @@ static void directory(Service *s, IpcReq *req, IpcResp *resp) {
         int64_t n = 0;
         struct dirent *e;
         while ((e = readdir(d->d)))
-            if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && !(d->journaled && is_pending_name(e->d_name))) n++;
+            if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") &&
+                !(d->journaled && (is_pending_name(e->d_name) || is_save_meta_name(e->d_name))))
+                n++;
         seekdir(d->d, pos);
         OUT(int64_t, 0) = n;
         resp_size(resp, 8);

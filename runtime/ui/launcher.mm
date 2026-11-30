@@ -1021,14 +1021,9 @@ static std::string save_label(const FoundSave &s) {  // "Eden (joe) - Feb 6, 202
     return l + " - " + when(s.mtime) + " - " + sz;
 }
 
-static bool own_save(void) {  // (PrimeRecomp has a save: what an import moves aside)
-    std::string d = std::string(saves_dir()) + "/save_0";
-    DIR *dir = opendir(d.c_str());
-    bool any = false;
-    struct dirent *e;
-    while (dir && !any && (e = readdir(dir))) any = e->d_name[0] != '.';
-    if (dir) closedir(dir);
-    return any;
+static bool own_save(void) {  // (PrimeRecomp has a game save: what an import moves aside)
+    // (primerecomp.dat is PrimeRecomp's own, beside save.bin: a folder with only that is not a save)
+    return file_exists(std::string(saves_dir()) + "/save_0/save.bin");
 }
 
 static void saves_section(float sc) {

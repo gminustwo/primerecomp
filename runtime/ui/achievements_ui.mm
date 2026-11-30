@@ -105,8 +105,8 @@ void achievements_tab(float scale) {
         "Metroid Prime's milestones, earned as they happen in play: its bosses, upgrades, maps and rooms, the Log Book's "
         "scans, Hard mode, and a few challenges. They follow RetroAchievements' Metroid Prime set for the GameCube.\n\n"
         "What a save already holds when you load it doesn't count: from there on, each one is earned as it happens. "
-        "Cheats don't stop them.\n\nThey're kept in achievements.txt, next to the save folder, apart from your saves.";
-    if (ach_file_error()) intro += "\n\nachievements.txt couldn't be read or written: new ones are shown but may not be kept.";
+        "Cheats don't stop them.\n\nThey're kept in primerecomp.dat with your save.";
+    if (ach_file_error()) intro += "\n\nprimerecomp.dat couldn't be read or written: new ones are shown but may not be kept.";
     if (opt_toggle("Achievements", &g_settings.achievements, false,
                    "Earn achievements as you play, each with a popup at the bottom of the screen as it's earned.\n\n"
                    "Off: none are earned and nothing pops up over the game. The ones already earned stay in the list.\n\n"
@@ -184,8 +184,8 @@ void completion_tab(float scale) {
         from += v;
     }
     from += c.when ? " (" + when_text(c.when) + ")." : ".";
-    from += " Read from the game as you play (the latest moment, saved or not) and kept in completion.txt, next to the "
-            "save folder. On the Frigate Orpheon the items don't count yet: Samus loses them there.";
+    from += " Read from the game as you play (the latest moment, saved or not) and kept in primerecomp.dat with your "
+            "save. On the Frigate Orpheon the items don't count yet: Samus loses them there.";
 
     opt_section("Items");
     snprintf(v, sizeof v, "%d%%", c.items_pct);

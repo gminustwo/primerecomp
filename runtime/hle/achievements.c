@@ -34,6 +34,7 @@
 #include "../completion.h"
 #include "../hle.h"
 #include "../paths.h"
+#include "../savemeta.h"
 #include "../settings.h"
 
 #define GUEST_PTR_OK(p) ((p) >= GUEST_LO && (p) < GUEST_HI && !((p) & 7))
@@ -212,34 +213,23 @@ static const Ach k_ach[] = {
 static const char *const k_groups[ACH_GROUPS] = {"Story", "Upgrades", "Challenges", "Hard", "Maps and rooms",
                                                  "Completion"};
 
-// ------------------------------------------------------------------ earned: achievements.txt
-// One line per achievement earned: its id and when (Unix time). Read once; each new one appended.
+// ------------------------------------------------------------------ earned: primerecomp.dat with the save
+// The achievement list is kept in save/save_0/primerecomp.dat (runtime/savemeta.c), beside the game's save.bin. Read
+// once; each new one is written with the rest (the file also holds the Completion tab's latest play).
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static int64_t g_earned[N_ACH];
 static bool g_loaded, g_file_bad;
 static int g_popup[16], g_npopup;  // earned, waiting for the popup
 
-static void file_path(char *out, size_t n) {
-    const char *e = getenv("LARECOMP_ACHIEVEMENTS_FILE");  // (tests)
-    if (e && *e) snprintf(out, n, "%s", e);
-    else snprintf(out, n, "%s/achievements.txt", rt_data_root());
-}
-
 static void load_locked(void) {
     if (g_loaded) return;
     g_loaded = true;
-    char path[1100], line[256], id[64];
-    file_path(path, sizeof path);
-    FILE *f = fopen(path, "rb");
-    if (!f) return;  // (none yet)
-    while (fgets(line, sizeof line, f)) {
-        long long when;
-        if (sscanf(line, "%63s %lld", id, &when) != 2 || when <= 0) continue;
+    SaveMeta m;
+    bool exists;
+    if (!savemeta_read(&m, &exists)) { g_file_bad = true; return; }
+    for (int a = 0; a < m.n_ach; a++)
         for (int i = 0; i < N_ACH; i++)
-            if (!strcmp(id, k_ach[i].info.id) && !g_earned[i]) g_earned[i] = when;
-    }
-    if (ferror(f)) g_file_bad = true;
-    fclose(f);
+            if (!strcmp(m.ach[a].id, k_ach[i].info.id) && !g_earned[i]) g_earned[i] = m.ach[a].when;
 }
 
 static void award(int i, const char *why) {
@@ -248,15 +238,19 @@ static void award(int i, const char *why) {
     if (g_earned[i]) { pthread_mutex_unlock(&g_lock); return; }
     int64_t now = (int64_t)time(NULL);
     g_earned[i] = now;
-    char path[1100];
-    file_path(path, sizeof path);
-    FILE *f = fopen(path, "ab");
-    bool ok = f && fprintf(f, "%s %lld\n", k_ach[i].info.id, (long long)now) > 0;
-    if (f && fclose(f)) ok = false;
+    SaveMetaAch list[SAVEMETA_MAX_ACH];
+    int n = 0;
+    for (int k = 0; k < N_ACH && n < SAVEMETA_MAX_ACH; k++)
+        if (g_earned[k]) {
+            snprintf(list[n].id, sizeof list[n].id, "%s", k_ach[k].info.id);
+            list[n++].when = g_earned[k];
+        }
+    bool ok = savemeta_write_achievements(list, n);
     if (!ok) g_file_bad = true;
     if (g_npopup < (int)(sizeof g_popup / sizeof *g_popup)) g_popup[g_npopup++] = i;
     pthread_mutex_unlock(&g_lock);
-    LOG("[achievements] earned \"%s\" (%s)%s\n", k_ach[i].info.title, why, ok ? "" : " - achievements.txt not written");
+    LOG("[achievements] earned \"%s\" (%s)%s\n", k_ach[i].info.title, why,
+        ok ? "" : " - primerecomp.dat not written");
 }
 
 // ------------------------------------------------------------------ what's read each frame
@@ -496,9 +490,9 @@ static double play_time(void) {
 
 // ------------------------------------------------------------------ completion (runtime/completion.h, issue #101)
 // Twice a second in play, whether achievements are on or not: the items' capacities (CPlayerStateMP1), the game's item
-// percentage, the Log Book's scans and each world's rooms visited, with the readers above; kept in completion.txt (in the
-// data folder) when they change, and every 30 s for the play time. On the Frigate Orpheon the items aren't taken: its
-// upgrades are lent (lost in the crash) - its rooms and scans are.
+// percentage, the Log Book's scans and each world's rooms visited, with the readers above; kept in
+// save/save_0/primerecomp.dat (runtime/savemeta.c) when they change, and every 30 s for the play time. On the Frigate
+// Orpheon the items aren't taken: its upgrades are lent (lost in the crash) - its rooms and scans are.
 static const uint8_t k_upgrades[] = {I_CHARGE, I_WAVE, I_ICE, I_PLASMA, I_SUPER, I_WAVEBUSTER, I_ICE_SPREADER,
                                      I_FLAMETHROWER, I_MORPH, I_BOMBS, I_BOOST, I_SPIDER, I_SPACE_JUMP, I_GRAPPLE,
                                      I_VARIA, I_GRAVITY, I_THERMAL, I_XRAY};
@@ -515,64 +509,16 @@ static pthread_mutex_t g_comp_lock = PTHREAD_MUTEX_INITIALIZER;
 static Completion g_comp;
 static bool g_comp_known, g_comp_loaded;
 
-static void comp_path(char *out, size_t n) {
-    const char *e = getenv("LARECOMP_COMPLETION_FILE");  // (tests)
-    if (e && *e) snprintf(out, n, "%s", e);
-    else snprintf(out, n, "%s/completion.txt", rt_data_root());
-}
-
 static void comp_load_locked(void) {
     if (g_comp_loaded) return;
     g_comp_loaded = true;
-    char path[1100], line[256];
-    comp_path(path, sizeof path);
-    FILE *f = fopen(path, "rb");
-    if (!f) return;
-    Completion c;
-    memset(&c, 0, sizeof c);
-    c.difficulty = -1;
-    int got = 0;
-    while (fgets(line, sizeof line, f)) {
-        long long ll;
-        unsigned u;
-        if (sscanf(line, "when %lld", &ll) == 1) c.when = ll, got++;
-        else if (sscanf(line, "difficulty %d", &c.difficulty) == 1) {}
-        else if (sscanf(line, "play_time %lf", &c.play_time) == 1) {}
-        else if (sscanf(line, "items %d%%", &c.items_pct) == 1) {}
-        else if (sscanf(line, "missiles %d", &c.missiles) == 1) {}
-        else if (sscanf(line, "energy_tanks %d", &c.energy_tanks) == 1) {}
-        else if (sscanf(line, "power_bombs %d", &c.power_bombs) == 1) {}
-        else if (sscanf(line, "upgrades %x", &u) == 1) c.upgrades = u;
-        else if (sscanf(line, "artifacts %x", &u) == 1) c.artifacts = (uint16_t)u;
-        else if (sscanf(line, "scans %d/%d", &c.scans_done, &c.scans_total) == 2) {}
-        else {
-            int a, v, t, m;
-            if (sscanf(line, "area %d %d/%d %d", &a, &v, &t, &m) == 4 && a >= 0 && a < COMPLETION_AREAS)
-                c.rooms_visited[a] = v, c.rooms_total[a] = t, c.mapped[a] = m != 0;
-        }
-    }
-    fclose(f);
-    if (got) g_comp = c, g_comp_known = true;
+    SaveMeta m;
+    bool exists;
+    if (!savemeta_read(&m, &exists)) return;
+    if (m.has_completion) g_comp = m.completion, g_comp_known = true;
 }
 
-static void comp_save_locked(void) {
-    char path[1100], tmp[1110];
-    comp_path(path, sizeof path);
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    FILE *f = fopen(tmp, "wb");
-    if (!f) return;
-    const Completion *c = &g_comp;
-    fprintf(f, "# PrimeRecomp: the latest play's completion (the Completion tab)\nwhen %lld\ndifficulty %d\n"
-            "play_time %.0f\nitems %d%%\nmissiles %d\nenergy_tanks %d\npower_bombs %d\nupgrades %x\nartifacts %x\n"
-            "scans %d/%d\n", (long long)c->when, c->difficulty, c->play_time, c->items_pct, c->missiles,
-            c->energy_tanks, c->power_bombs, c->upgrades, c->artifacts, c->scans_done, c->scans_total);
-    for (int a = 0; a < COMPLETION_AREAS; a++)
-        fprintf(f, "area %d %d/%d %d\n", a, c->rooms_visited[a], c->rooms_total[a], c->mapped[a]);
-    bool ok = !ferror(f);
-    if (fclose(f) || !ok) { remove(tmp); return; }
-    remove(path);  // (Windows: rename doesn't replace)
-    rename(tmp, path);
-}
+static void comp_save_locked(void) { savemeta_write_completion(&g_comp, g_comp_known); }
 
 static void completion_frame(uint64_t gs, uint64_t ps) {
     static unsigned n;
@@ -728,9 +674,21 @@ int64_t ach_earned(int i) {
 bool ach_file_error(void) {
     pthread_mutex_lock(&g_lock);
     load_locked();
-    bool bad = g_file_bad;
+    bool bad = g_file_bad || savemeta_file_error();
     pthread_mutex_unlock(&g_lock);
     return bad;
+}
+
+void achievements_reload(void) {
+    savemeta_reload();
+    pthread_mutex_lock(&g_lock);
+    g_loaded = false, g_file_bad = false, g_npopup = 0;
+    memset(g_earned, 0, sizeof g_earned);
+    pthread_mutex_unlock(&g_lock);
+    pthread_mutex_lock(&g_comp_lock);
+    g_comp_loaded = false, g_comp_known = false;
+    memset(&g_comp, 0, sizeof g_comp);
+    pthread_mutex_unlock(&g_comp_lock);
 }
 
 bool ach_progress(int i, int *have, int *need, bool *percent) {

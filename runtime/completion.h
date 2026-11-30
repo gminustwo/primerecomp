@@ -1,7 +1,8 @@
 // Completion (issue #101): how much of the game the latest play has found - the items as the game counts them, the
 // Log Book's scans, each area's rooms explored - read from the game's own data as it's played (runtime/hle/
-// achievements.c, with the achievements' readers, whether achievements are on or not) and kept in completion.txt in the
-// data folder, so the start screen shows it too. The menu's Completion tab: runtime/ui/achievements_ui.mm.
+// achievements.c, with the achievements' readers, whether achievements are on or not) and kept in
+// save/save_0/primerecomp.dat with the save (runtime/savemeta.c), so the start screen shows it too. The menu's
+// Completion tab: runtime/ui/achievements_ui.mm.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -27,7 +28,7 @@ typedef struct {
     bool mapped[COMPLETION_AREAS];  // its map station used
 } Completion;
 
-// The latest play's (from completion.txt before any play this run). false: none known.
+// The latest play's (from primerecomp.dat before any play this run). false: none known.
 bool completion_get(Completion *out);
 const char *completion_area_name(int area);
 int completion_upgrade_count(void);           // (18)
