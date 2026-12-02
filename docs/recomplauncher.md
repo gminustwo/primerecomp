@@ -29,7 +29,7 @@ retrying can reuse validated staged files. An interrupted code build restarts co
 
 Started from RecompLauncher, PrimeRecomp keeps its settings, saves, log, caches and prepared game files
 in the launcher's folder for the game, `{data}` (`RECOMPLAUNCHER_DATA`, which the launcher always sets,
-Skip Easy Setup too), on Windows and Linux alike. The profile doesn't pass the path: the game takes it
+Skip Easy Setup too), on every system. The profile doesn't pass the path: the game takes it
 from `RECOMPLAUNCHER_DATA` itself (`runtime/main.c`), and the profile lists only `{data}`. `--data-root`
 and `LARECOMP_DATA_ROOT` still win over it. Without the launcher nothing changes: Windows uses its
 installation folder, Linux `$XDG_DATA_HOME/primerecomp` (normally `~/.local/share/primerecomp`).
