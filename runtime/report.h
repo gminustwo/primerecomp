@@ -1,4 +1,4 @@
-// Bug reports sent from PrimeRecomp to its GitHub Issues, with the log (runtime/report.c; the Report a bug tab,
+// Bug reports sent from PrimeRecomp to its GitHub Issues, with the log (runtime/report.c; the Report bugs tab,
 // runtime/ui/menu.mm).
 #pragma once
 #include <stdbool.h>

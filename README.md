@@ -102,7 +102,7 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   PNG of any size, or DDS (BC1-BC7) for big packs. Turn on Dump textures to get the game's textures, named the way
   `mods` wants them (`dump\textures\tex_<size>_<name>.png`): edit one and put it in `mods`. Made for Remastered's own
   textures: GameCube / Wii (Dolphin) packs don't fit its models
-- Report a bug from inside PrimeRecomp (F1 menu, or Settings on the start screen: Report a bug): your answers and
+- Report bugs from inside PrimeRecomp (F1 menu, or Settings on the start screen: Report bugs): your answers and
   the log go to the project's [Issues](https://github.com/gminustwo/primerecomp/issues) under your own GitHub account,
   the log always with them
 
@@ -202,7 +202,7 @@ keep it on the SD card instead.
 
 ### Updating
 
-From v0.0.8 on, the start screen checks for a new version and offers it: **UPDATE TO ...** under PLAY. On Windows
+From v0.0.8 on, the start screen checks for a new version and offers it: **UPDATE TO ...** next to PLAY. On Windows
 and with the AppImage (Linux, Steam Deck), **Update now** downloads and installs it in place - your shortcuts
 (Steam, Playnite) keep working - and PrimeRecomp restarts by itself; on macOS it opens the download page. The check
 only asks GitHub for the latest release; turn it off in Settings > Prelaunch (Check for updates).
@@ -239,7 +239,7 @@ Until the game files are set up, both open the start screen as usual.
 
 ## Reporting a problem
 
-The quickest way is from PrimeRecomp itself: **Report a bug** in the F1 menu (or in Settings on the start screen) asks
+The quickest way is from PrimeRecomp itself: **Report bugs** in the F1 menu (or in Settings on the start screen) asks
 the form's questions, fills in your setup, and sends the report to [Issues](https://github.com/gminustwo/primerecomp/issues)
 with the log of the run you pick - this run's, or the run before's after a crash. You sign in with your GitHub account
 (a code to enter at github.com/login/device), so the report is yours: GitHub tells you of replies, and you can add

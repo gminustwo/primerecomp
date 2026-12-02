@@ -39,6 +39,7 @@ extern "C" {
 #include "saveimport.h"
 #include "settings.h"
 #include "update.h"
+#include "game_art.h"
 #include "input_bind.h"
 void controls_bindings_draw(float scale);  // ui/controls_ui.mm
 void ui_window_init(void);
@@ -64,7 +65,7 @@ static const uint8_t BUILD_ID[8] = {0x67, 0xc9, 0xca, 0x14, 0x28, 0x22, 0x27, 0x
 extern "C" const char *rt_version(void) { return LARECOMP_VERSION; }  // (the log's first line: runtime/main.c)
 extern "C" void input_gamecube_update(void);  // runtime/hle/input.c
 // The project's Discord server (the README's invite): the start screen's DISCORD. Chat and news only - bug reports go
-// on GitHub Issues (Settings: Report a bug)
+// on GitHub Issues (Settings: Report bugs)
 #define DISCORD_INVITE "https://discord.gg/CdwFjGCEGf"
 
 // "Alpha 1" / "Beta 2" / "Version 1.0.0"
@@ -564,15 +565,22 @@ static void SDLCALL picked(void *, const char *const *files, int) {
     pthread_mutex_unlock(&g_lock);
 }
 
-// ------------------------------------------------------------------ background: the game's Tallon IV movie
-// Metroid Prime's movies sit in its UI archive (romfs/UI/MPR1/UIMP1.pak) as plain MP4s. The start screen plays the
-// one of Tallon IV turning in space (12.7 s, 1600 x 900) on a loop, muted, at 960 x 540 and its own 60 frames a second
-// (it sits under the shadow banners; at 30, every other frame, it stuttered: issues #18, #33). Found by its MP4 boxes and its size (about 16 MB), copied once to
-// cache/start_bg.mp4. (The red title-menu loop isn't stored that way.)
+// ------------------------------------------------------------------ background: the game's title screen
+// Metroid Prime's movies are plain MP4s in its paks. The start screen plays the game's own title screen (the title
+// loop: the logo over the Phazon, 4.8 s, 1600 x 900 - FMV0 in Worlds/FrontEnd/UI_FrontEnd.pak, copied once to
+// cache/start_title.mp4) at 1600 x 900 (1280 x 720 where it shows that small or smaller), with the front end's own
+// buttons and font (title_art_load). Without those (LARECOMP_NO_GAME_ART) it plays the one of Tallon IV turning in
+// space (12.7 s, 1600 x 900; romfs/UI/MPR1/UIMP1.pak, found by its MP4 boxes and its size, about 16 MB, copied once to
+// cache/start_bg.mp4) at 960 x 540 under the title as text. Either on a loop, muted, at its own 60 frames a second (at
+// 30, every other frame, it stuttered: issues #18, #33).
 static uint64_t g_bg;  // ImGui texture id (Vulkan descriptor set)
 #define BG_TEXID ((ImTextureID)g_bg)
-enum { BG_W = 960, BG_H = 540 };
+static int BG_W = 960, BG_H = 540;  // the size frames are decoded to
 static int g_bg_w, g_bg_h;
+static bool g_title;  // the background is the title loop (the logo in it): the start screen laid out around it
+static SDL_Window *g_launcher_win;
+static bool title_art_load(void);
+static std::string title_movie_file(void);
 static struct {
     AVFormatContext *fmt;
     AVCodecContext *cc;
@@ -638,7 +646,19 @@ static void bg_close(void) {
 
 static void load_background(void) {
     bg_close();
-    std::string path = bg_movie_file();
+    std::string path;
+    g_title = title_art_load() && !(path = title_movie_file()).empty();
+    if (!g_title) path = bg_movie_file();
+    BG_W = 960, BG_H = 540;
+    if (g_title) {  // (the logo is the picture: as sharp as the window shows it - 16:9, as wide as it allows)
+        int ww = 0, wh = 0;
+        SDL_GetWindowSizeInPixels(g_launcher_win, &ww, &wh);
+        if (fminf((float)wh, ww * 9 / 16.0f) > 760) BG_W = 1600, BG_H = 900;
+        else BG_W = 1280, BG_H = 720;
+    }
+    if (g_bg && (g_bg_w != BG_W || g_bg_h != BG_H)) g_bg = 0;  // (a texture of the other size: a new one)
+    fprintf(stderr, "[launcher] start screen: %s at %dx%d\n", g_title ? "the game's title screen" : "the Tallon IV movie",
+            BG_W, BG_H);
     if (path.empty() || avformat_open_input(&g_mv.fmt, path.c_str(), NULL, NULL) < 0) return;
     g_mv.si = av_find_best_stream(g_mv.fmt, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
     const AVCodec *codec = g_mv.si >= 0 && avformat_find_stream_info(g_mv.fmt, NULL) >= 0
@@ -699,6 +719,242 @@ static void bg_update(void) {
     if (!g_bg) g_bg = vk_imgui_texture_rgba(g_mv.rgba.data(), BG_W, BG_H);
     else vk_imgui_texture_update(g_bg, g_mv.rgba.data(), BG_W, BG_H);
     g_bg_w = BG_W, g_bg_h = BG_H;
+}
+
+// ------------------------------------------------------------------ the game's own title screen
+// From the player's romfs (runtime/game_art.h), Metroid Prime Remastered 1.0.0's front end: its title loop (the logo
+// over the Phazon, as the game shows it before its menu), its menu buttons - dim brackets; lit brackets on a red fill
+// in a red glow for the selected one; a grey fill for one that can't be chosen - and its menu font, Deface (a signed
+// distance field: drawn here at 3 times its size, and softly at twice for a halo). The pictures and glyphs share one
+// texture. Without them the start screen is drawn as before: the Tallon IV movie, the title as text.
+static const uint8_t k_title_loop[16] = {0xfd, 0xec, 0x78, 0x62, 0x9c, 0x6c, 0x6d, 0x40,
+                                         0xb8, 0x45, 0xfc, 0xe4, 0xe9, 0x2d, 0xe8, 0xfb};  // FMV0, UI_FrontEnd.pak
+static const uint8_t k_deface[16] = {0xca, 0xb5, 0x3b, 0x04, 0xa7, 0x9f, 0x21, 0x49,
+                                     0x93, 0x09, 0x75, 0x93, 0x7f, 0xd2, 0x38, 0xd5};  // FONT_Deface, PreloadFrontEndMPT.pak
+enum { ART_FRAME, ART_LIT, ART_FILL, ART_OFF, ART_GLOW, ART_N };
+static const struct { uint8_t id[16]; int cap; } k_pics[ART_N] = {  // TXTR, UI_FrontEnd.pak; cap: its ends (pixels)
+    {{0x72, 0x68, 0x42, 0xee, 0x40, 0x0c, 0x65, 0x43, 0x8a, 0x87, 0xf4, 0xb0, 0x20, 0x12, 0xdc, 0x74}, 44},   // 360 x 100
+    {{0x2d, 0x14, 0xb2, 0xbb, 0xdc, 0x70, 0xfe, 0x44, 0x83, 0xf8, 0x55, 0x3e, 0x6a, 0x8e, 0x4d, 0x73}, 44},   // 360 x 100
+    {{0xc9, 0xae, 0x00, 0x55, 0x6e, 0x01, 0x35, 0x48, 0x9f, 0xb1, 0xa4, 0x9f, 0xde, 0x28, 0x91, 0x5b}, 44},   // 360 x 100
+    {{0xb1, 0x1b, 0x83, 0x14, 0x8c, 0x55, 0x72, 0x44, 0xb0, 0x6f, 0x6d, 0x7a, 0x2c, 0x64, 0x53, 0x6a}, 44},   // 360 x 100
+    {{0x73, 0x08, 0xb8, 0x23, 0x44, 0x8b, 0xab, 0x45, 0x8f, 0x8e, 0x87, 0xa5, 0x88, 0x50, 0x56, 0xc0}, 140},  // 468 x 208
+};
+struct ArtRect { float u0, v0, u1, v1; int w, h; };
+struct ArtGlyph { ArtRect crisp, soft; float left, top, w, h, adv; };
+static struct {
+    bool ok;
+    std::vector<uint8_t> px;  // the texture's pixels (kept: a "Quit to Start Screen" makes it again)
+    int w, h;
+    ArtRect pic[ART_N];
+    ArtGlyph g[256];
+    bool has[256];
+    float cap_top, cap_bottom;  // the capitals' top and bottom above the baseline (font pixels: a 32-pixel em)
+} g_art;
+static uint64_t g_art_tex;
+#define ART_TEX ((ImTextureID)g_art_tex)
+
+static bool title_art_build(void) {
+    if (g_art.ok) return true;
+    if (getenv("LARECOMP_NO_GAME_ART")) return false;  // (test: the start screen without them)
+    uint64_t t0 = plat_now_ns();
+    GamePak *fe = game_pak_open((g_root + "/romfs/Worlds/FrontEnd/UI_FrontEnd.pak").c_str());
+    GamePak *pre = game_pak_open((g_root + "/romfs/Preload/MPRT/PreloadFrontEndMPT.pak").c_str());
+    GameArt pics[ART_N] = {};
+    GameFont font = {};
+    bool ok = fe && pre && game_pak_font(pre, k_deface, &font);
+    for (int i = 0; ok && i < ART_N; i++) ok = game_pak_texture(fe, k_pics[i].id, &pics[i]);
+    game_pak_close(fe);
+    game_pak_close(pre);
+    if (ok) {
+        // the glyphs: the distance field sampled (bilinear, inside the glyph's own box) at 3x, its 0.5 outline
+        // anti-aliased over about a pixel; the halo at 2x, from well outside the outline in
+        const float F = 3, FS = 2;
+        int pw = font.page.w, ph = font.page.h;
+        auto field = [&](const GameGlyph &g, float x, float y) {
+            x = fminf(fmaxf(x, g.x0), g.x1 - 1), y = fminf(fmaxf(y, g.y0), g.y1 - 1);
+            int ix = (int)x, iy = (int)y, ix1 = ix + 1 < pw ? ix + 1 : ix, iy1 = iy + 1 < ph ? iy + 1 : iy;
+            float fx = x - ix, fy = y - iy;
+            auto at = [&](int X, int Y) { return (float)font.page.rgba[((size_t)Y * pw + X) * 4]; };
+            float top = at(ix, iy) + (at(ix1, iy) - at(ix, iy)) * fx, bot = at(ix, iy1) + (at(ix1, iy1) - at(ix, iy1)) * fx;
+            return top + (bot - top) * fy;
+        };
+        auto smooth = [](float a, float b, float v) {
+            float t = fminf(fmaxf((v - a) / (b - a), 0.0f), 1.0f);
+            return t * t * (3 - 2 * t);
+        };
+        struct Item { int w, h, x, y; std::vector<uint8_t> px; ArtRect *rect; };
+        std::vector<Item> items;
+        for (int i = 0; i < ART_N; i++) {  // (the pictures with their edge pixels repeated around: the slices' edges)
+            Item it{pics[i].w + 4, pics[i].h + 4, 0, 0, {}, &g_art.pic[i]};
+            it.px.resize((size_t)it.w * it.h * 4);
+            for (int y = 0; y < it.h; y++)
+                for (int x = 0; x < it.w; x++) {
+                    int sx = std::min(std::max(x - 2, 0), pics[i].w - 1), sy = std::min(std::max(y - 2, 0), pics[i].h - 1);
+                    memcpy(&it.px[((size_t)y * it.w + x) * 4], &pics[i].rgba[((size_t)sy * pics[i].w + sx) * 4], 4);
+                }
+            items.push_back(std::move(it));
+        }
+        memset(g_art.has, 0, sizeof g_art.has);
+        for (int i = 0; i < font.n; i++) {
+            const GameGlyph &g = font.g[i];
+            if (g.cp >= 256) continue;
+            ArtGlyph &a = g_art.g[g.cp];
+            a = {};
+            a.left = g.left, a.top = g.top, a.w = g.w, a.h = g.h, a.adv = g.advance;
+            g_art.has[g.cp] = true;
+            if (g.w < 1 || g.h < 1) continue;  // (the space)
+            for (int soft = 0; soft < 2; soft++) {
+                float f = soft ? FS : F;
+                int w = (int)ceilf(g.w * f), h = (int)ceilf(g.h * f);
+                Item it{w + 4, h + 4, 0, 0, {}, soft ? &a.soft : &a.crisp};
+                it.px.assign((size_t)it.w * it.h * 4, 0);
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++) {
+                        float v = field(g, g.x0 + (x + 0.5f) / f - 0.5f, g.y0 + (y + 0.5f) / f - 0.5f);
+                        float k = 0.75f * 52 / f;  // (the field falls about 52 a pixel)
+                        float al = soft ? smooth(0, 150, v) * 0.9f : smooth(128 - k, 128 + k, v);
+                        uint8_t *o = &it.px[((size_t)(y + 2) * it.w + x + 2) * 4];
+                        o[0] = o[1] = o[2] = 255, o[3] = (uint8_t)(al * 255 + 0.5f);
+                    }
+                if (!soft && g.cp == 'H') {  // the capitals' height, from H as drawn
+                    int y_first = -1, y_last = -1;
+                    for (int y = 0; y < h; y++)
+                        for (int x = 0; x < w; x++)
+                            if (it.px[((size_t)(y + 2) * it.w + x + 2) * 4 + 3] >= 128) {
+                                if (y_first < 0) y_first = y;
+                                y_last = y;
+                            }
+                    g_art.cap_top = g.top - y_first / f, g_art.cap_bottom = g.top - (y_last + 1) / f;
+                }
+                items.push_back(std::move(it));
+            }
+        }
+        if (!g_art.has['H'] || g_art.cap_top <= g_art.cap_bottom) g_art.cap_top = 22, g_art.cap_bottom = 0;
+        // packed in rows, tallest first, 1024 wide (each with a 2-pixel border inside its item)
+        std::vector<Item *> order;
+        for (auto &it : items) order.push_back(&it);
+        std::sort(order.begin(), order.end(), [](Item *a, Item *b) { return a->h > b->h; });
+        const int AW = 1024;
+        int x = 0, y = 0, row = 0;
+        for (Item *it : order) {
+            if (x + it->w > AW) x = 0, y += row, row = 0;
+            it->x = x, it->y = y;
+            x += it->w, row = std::max(row, it->h);
+        }
+        g_art.w = AW, g_art.h = y + row;
+        g_art.px.assign((size_t)g_art.w * g_art.h * 4, 0);
+        for (Item &it : items) {
+            for (int r = 0; r < it.h; r++)
+                memcpy(&g_art.px[((size_t)(it.y + r) * AW + it.x) * 4], &it.px[(size_t)r * it.w * 4], (size_t)it.w * 4);
+            *it.rect = {(it.x + 2.0f) / AW, (it.y + 2.0f) / g_art.h, (it.x + it.w - 2.0f) / AW, (it.y + it.h - 2.0f) / g_art.h,
+                        it.w - 4, it.h - 4};
+        }
+        g_art.ok = true;
+    }
+    for (auto &p : pics) game_art_free(&p);
+    game_font_free(&font);
+    if (ok) fprintf(stderr, "[launcher] the game's title screen: buttons, %d glyphs, a %dx%d texture (%.0f ms)\n",
+                    (int)std::count(g_art.has, g_art.has + 256, true), g_art.w, g_art.h, (plat_now_ns() - t0) / 1e6);
+    else fprintf(stderr, "[launcher] the game's title screen isn't in the game files: the start screen as before\n");
+    return ok;
+}
+
+// The pictures and glyphs on the GPU (once per start screen: its ImGui context's backend owns the texture)
+static bool title_art_load(void) {
+    if (!title_art_build()) return false;
+    if (!g_art_tex) g_art_tex = vk_imgui_texture_rgba(g_art.px.data(), g_art.w, g_art.h);
+    return g_art_tex != 0;
+}
+
+// cache/start_title.mp4: the title loop, copied out of the front end's pak the first time ("" if it isn't there)
+static std::string title_movie_file(void) {
+    std::string out = std::string(rt_data_root()) + "/cache/start_title.mp4", tmp = out + ".part";
+    struct stat st;
+    if (stat(out.c_str(), &st) == 0 && st.st_size > 1000000) return out;
+    mkdir((std::string(rt_data_root()) + "/cache").c_str(), 0755);
+    GamePak *p = game_pak_open((g_root + "/romfs/Worlds/FrontEnd/UI_FrontEnd.pak").c_str());
+    bool ok = p && game_pak_movie(p, k_title_loop, tmp.c_str());
+    game_pak_close(p);
+    if (ok) {
+        remove(out.c_str());
+        ok = rename(tmp.c_str(), out.c_str()) == 0;
+    }
+    fprintf(stderr, "[launcher] title loop%s\n", ok ? " copied to cache/start_title.mp4" : " not found in UI_FrontEnd.pak");
+    return ok ? out : "";
+}
+
+// Deface: a glyph's advance, and a line's width at an em of `em` pixels (`spacing` more between letters)
+static float art_adv(unsigned cp) {
+    if (cp < 256 && g_art.has[cp]) return g_art.g[cp].adv;
+    return cp == 0xB7 ? 10 : g_art.has['?'] ? g_art.g['?'].adv : 16;
+}
+static float art_text_w(const char *t, float em, float spacing) {
+    float x = 0;
+    for (const char *c = t; *c;) {
+        unsigned cp = 0;
+        c += ImTextCharFromUtf8(&cp, c, NULL);
+        x += art_adv(cp) * em / 32 + (*c ? spacing : 0);
+    }
+    return x;
+}
+// ... drawn: x the pen's start, cap_y where the capitals' tops are; soft: the halo
+static void art_text(ImDrawList *dl, float x, float cap_y, float em, ImU32 col, const char *t, float spacing, bool soft) {
+    float k = em / 32, base = cap_y + g_art.cap_top * k;
+    for (const char *c = t; *c;) {
+        unsigned cp = 0;
+        c += ImTextCharFromUtf8(&cp, c, NULL);
+        const ArtGlyph *g = cp < 256 && g_art.has[cp] ? &g_art.g[cp] : cp == 0xB7 ? NULL : g_art.has['?'] ? &g_art.g['?'] : NULL;
+        if (g && g->w >= 1) {
+            const ArtRect &r = soft ? g->soft : g->crisp;
+            ImVec2 a(x + g->left * k, base - g->top * k);
+            dl->AddImage(ART_TEX, a, ImVec2(a.x + g->w * k, a.y + g->h * k), ImVec2(r.u0, r.v0), ImVec2(r.u1, r.v1), col);
+        } else if (cp == 0xB7) {  // (Deface has no middle dot)
+            dl->AddCircleFilled(ImVec2(x + 5 * k, base - 9 * k), (soft ? 3.5f : 2.0f) * k, col);
+        }
+        x += art_adv(cp) * k + spacing;
+    }
+}
+
+// A picture of the front end's stretched to a..b: its ends (k_pics' cap) kept in shape, the middle stretched
+static void art_slices(ImDrawList *dl, int pic, ImVec2 a, ImVec2 b, ImU32 col) {
+    const ArtRect &r = g_art.pic[pic];
+    float h = b.y - a.y, cw = k_pics[pic].cap * h / r.h, uc = (r.u1 - r.u0) * k_pics[pic].cap / r.w;
+    if (2 * cw > b.x - a.x) uc *= (b.x - a.x) / (2 * cw), cw = (b.x - a.x) / 2;
+    dl->AddImage(ART_TEX, a, ImVec2(a.x + cw, b.y), ImVec2(r.u0, r.v0), ImVec2(r.u0 + uc, r.v1), col);
+    dl->AddImage(ART_TEX, ImVec2(a.x + cw, a.y), ImVec2(b.x - cw, b.y), ImVec2(r.u0 + uc, r.v0), ImVec2(r.u1 - uc, r.v1), col);
+    dl->AddImage(ART_TEX, ImVec2(b.x - cw, a.y), b, ImVec2(r.u1 - uc, r.v0), ImVec2(r.u1, r.v1), col);
+}
+
+// A start-screen button as the game's menus draw theirs, its label in Deface: the lit ones (selected, or under the
+// mouse) on the red fill in the red glow, the others in dim brackets, one that can't be chosen greyed. True: chosen.
+static bool art_button(const char *label, ImVec2 a, ImVec2 b, bool enabled, bool *hovered) {
+    ImGui::PushID(label);
+    ImGui::SetCursorScreenPos(a);
+    ImGui::BeginDisabled(!enabled);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0, 0, 0, 0));  // (the lit button shows the selection)
+    bool clicked = ImGui::InvisibleButton("##b", ImVec2(b.x - a.x, b.y - a.y), ImGuiButtonFlags_EnableNav);
+    ImGui::PopStyleColor();
+    bool hot = enabled && (ImGui::IsItemFocused() || ImGui::IsItemHovered());
+    ImGui::EndDisabled();
+    ImGui::PopID();
+    if (hovered) *hovered = hot;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    float h = b.y - a.y;
+    if (hot) {
+        float m = h * 0.54f;  // (the glow's margin around a button: 54 of its 208 pixels, the button 100)
+        art_slices(dl, ART_GLOW, ImVec2(a.x - m, a.y - m), ImVec2(b.x + m, b.y + m), IM_COL32_WHITE);
+        art_slices(dl, ART_FILL, a, b, IM_COL32_WHITE);
+        art_slices(dl, ART_LIT, a, b, IM_COL32_WHITE);
+    } else {
+        if (!enabled) art_slices(dl, ART_OFF, a, b, IM_COL32(255, 255, 255, 80));
+        art_slices(dl, ART_FRAME, a, b, IM_COL32(255, 255, 255, enabled ? 255 : 140));
+    }
+    float em = h * 0.5f, sp = em * 0.06f, tw = art_text_w(label, em, sp);
+    float x = (a.x + b.x - tw) * 0.5f, cy = (a.y + b.y - (g_art.cap_top - g_art.cap_bottom) * em / 32) * 0.5f;
+    ImU32 col = !enabled ? IM_COL32(170, 150, 150, 150) : hot ? IM_COL32(255, 255, 255, 255) : IM_COL32(236, 222, 214, 255);
+    art_text(dl, x, cy, em, IM_COL32(16, 0, 0, enabled ? 170 : 90), label, sp, true);
+    art_text(dl, x, cy, em, col, label, sp, false);
+    return clicked;
 }
 
 // ------------------------------------------------------------------ screen
@@ -990,7 +1246,6 @@ static void reveal_folder(const std::string &dir) {
     SDL_OpenURL(url.c_str());
 }
 
-static SDL_Window *g_launcher_win;
 static bool g_files_deleted;  // set here: the start screen goes back to setting the game files up
 // Prelaunch, "Saves": where PrimeRecomp's save is, and a save imported from a Switch emulator or a folder
 // (runtime/saveimport.c) - the current one moved aside as a backup, listed with the others to go back to.
@@ -1488,7 +1743,25 @@ extern "C" void launcher_run(const char *root) {
             ImGui::GetIO().FontGlobalScale = s * 0.5f;
             ImDrawList *bg = ImGui::GetBackgroundDrawList();
             bg_update();
-            if (g_bg) {  // cover the window, keep the aspect
+            // the title loop's place: 16:9 as wide as the window allows (wider windows: black at the sides), its top
+            // a tenth above the window's - the logo higher, room under it for the menu. In the picture the logo
+            // reaches down to REMASTERED's bottom at 0.73 of its height.
+            float mh = fminf(ds.y, ds.x * 9 / 16), mw = mh * 16 / 9, mx = (ds.x - mw) * 0.5f, my = -0.10f * mh;
+            if (g_bg && g_title) {
+                ImU32 black = IM_COL32(0, 0, 0, 255), clear = IM_COL32(0, 0, 0, 0), dim = IM_COL32(0, 0, 0, 175);
+                bg->AddRectFilled(ImVec2(0, 0), ds, black);
+                bg->AddImage(BG_TEXID, ImVec2(mx, my), ImVec2(mx + mw, my + mh));
+                if (mx > 0.5f) {  // (its sides fade into the black)
+                    float f = mw * 0.06f;
+                    bg->AddRectFilledMultiColor(ImVec2(mx, 0), ImVec2(mx + f, ds.y), black, clear, clear, black);
+                    bg->AddRectFilledMultiColor(ImVec2(mx + mw - f, 0), ImVec2(mx + mw, ds.y), clear, black, black, clear);
+                }
+                // under the logo, darker toward the menu; black under the picture
+                float y0 = my + 0.76f * mh, y1 = my + 0.86f * mh, y2 = my + mh;
+                bg->AddRectFilledMultiColor(ImVec2(0, y0), ImVec2(ds.x, y1), clear, clear, dim, dim);
+                bg->AddRectFilledMultiColor(ImVec2(0, y1), ImVec2(ds.x, y2), dim, dim, black, black);
+                bg->AddRectFilled(ImVec2(0, y2), ds, black);
+            } else if (g_bg) {  // cover the window, keep the aspect
                 float ia = (float)g_bg_w / g_bg_h, wa = ds.x / ds.y;
                 ImVec2 uv0(0, 0), uv1(1, 1);
                 if (wa > ia) { float v = ia / wa; uv0.y = (1 - v) / 2; uv1.y = 1 - uv0.y; }
@@ -1498,7 +1771,7 @@ extern "C" void launcher_run(const char *root) {
                 bg->AddRectFilledMultiColor(ImVec2(0, 0), ds, IM_COL32(4, 12, 24, 255), IM_COL32(10, 30, 48, 255),
                                             IM_COL32(4, 10, 18, 255), IM_COL32(0, 2, 6, 255));
             }
-            {  // a shadow banner fading in from the left behind the menu, and one from the right behind the version
+            if (!g_title) {  // a shadow banner fading in from the left behind the menu, and one from the right behind the version
                 const float stops[][2] = {{0.0f, 225}, {0.3f, 215}, {0.44f, 165}, {0.55f, 95}, {0.64f, 35}, {0.74f, 0}};
                 for (int i = 0; i + 1 < (int)(sizeof stops / sizeof stops[0]); i++) {
                     ImU32 a = IM_COL32(0, 6, 14, (int)stops[i][1]), b = IM_COL32(0, 6, 14, (int)stops[i + 1][1]);
@@ -1521,7 +1794,19 @@ extern "C" void launcher_run(const char *root) {
             float x0 = 90 * s;
             ImGui::SetCursorPos(ImVec2(x0, 120 * s));
             ImGui::PushFont(g_font_title);
-            if (page == MAIN) {  // (not behind the Settings / Game Files windows)
+            if (page == MAIN && g_title) {
+                // the logo is the title loop's; under its REMASTERED, RECOMPILED in the front end's lit brackets,
+                // spaced out as REMASTERED is
+                ImDrawList *dl = ImGui::GetWindowDrawList();
+                float th = 0.05f * mh, em = th * 0.5f, sp = em * 0.55f, tw = art_text_w("RECOMPILED", em, sp);
+                float cx = mx + mw * 0.5f, ty = my + 0.745f * mh, pad = th * 1.1f;
+                ImVec2 a(cx - tw * 0.5f - pad, ty), b(cx + tw * 0.5f + pad, ty + th);
+                art_slices(dl, ART_FRAME, a, b, IM_COL32_WHITE);
+                art_slices(dl, ART_LIT, a, b, IM_COL32(255, 255, 255, 230));
+                float cy = ty + (th - (g_art.cap_top - g_art.cap_bottom) * em / 32) * 0.5f;
+                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(40, 4, 0, 200), "RECOMPILED", sp, true);
+                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(255, 156, 120, 255), "RECOMPILED", sp, false);
+            } else if (page == MAIN) {  // (not behind the Settings / Game Files windows)
                 // METROID PRIME in brushed silver, REMASTERED in Samus's orange under it, a cyan rule, RECOMPILED in
                 // the visor's cyan
                 ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -1556,8 +1841,29 @@ extern "C" void launcher_run(const char *root) {
             if (page == MAIN) {
                 // (waiting for the shaders or an update: the panel in front has the input)
                 ImGui::BeginDisabled(wait_shaders || updating);
-                {  // the four items close together, the block anchored where QUIT always was (the gap to the status
-                   // line stays; a fifth - UPDATE with SET UP GAME FILES - above them)
+                bool upd_item = upd_s == UPD_AVAILABLE || (upd_s == UPD_FAILED && upd.tag[0]);
+                bool setup_item = !status.empty() || busy;
+                std::string upd_label = std::string("UPDATE TO ") + (upd.tag[0] == 'v' ? upd.tag + 1 : upd.tag);
+                // With the title loop: the items in a row under the logo, as the game's buttons, centred under it
+                // (narrowed to fit the window). Otherwise a list down the left.
+                std::vector<std::pair<ImVec2, ImVec2>> slots;
+                if (g_title) {
+                    std::vector<const char *> labels = {"PLAY"};
+                    if (upd_item) labels.push_back(upd_label.c_str());
+                    labels.push_back("SETTINGS");
+                    if (setup_item) labels.push_back("SET UP GAME FILES");
+                    labels.push_back("DISCORD");
+                    labels.push_back("QUIT");
+                    float bh = 0.062f * mh, gap = bh * 0.32f, total = gap * (labels.size() - 1);
+                    std::vector<float> w;
+                    for (const char *l : labels)
+                        w.push_back(fmaxf(bh * 3.6f, art_text_w(l, bh * 0.5f, bh * 0.03f) + bh * 1.5f)), total += w.back();
+                    float fit = fminf(1.0f, fminf(ds.x, mw) * 0.92f / total);
+                    float x = mx + mw * 0.5f - total * fit * 0.5f, y = my + 0.865f * mh - bh * fit * 0.5f;
+                    for (float wi : w)
+                        slots.push_back({ImVec2(x, y), ImVec2(x + wi * fit, y + bh * fit)}), x += (wi + gap) * fit;
+                } else {  // the four items close together, the block anchored where QUIT always was (the gap to the
+                          // status line stays; a fifth - UPDATE with SET UP GAME FILES - above them)
                     ImGui::PushFont(g_font_menu);
                     float h = ImGui::CalcTextSize("A").y, sp = ImGui::GetStyle().ItemSpacing.y;
                     ImGui::PopFont();
@@ -1565,18 +1871,39 @@ extern "C" void launcher_run(const char *root) {
                     g_menu_gap = -0.18f;
                     // (above QUIT: PLAY, SETTINGS, DISCORD, and UPDATE / SET UP GAME FILES when they're shown; with
                     // both, QUIT goes a step lower rather than the block up into the title)
-                    bool upd_item = upd_s == UPD_AVAILABLE || (upd_s == UPD_FAILED && upd.tag[0]);
-                    int above = 3 + upd_item + (!status.empty() || busy);
+                    int above = 3 + upd_item + setup_item;
                     if (above > 4) above = 4;
                     ImGui::SetCursorPosY(285 * s + 3 * pitch(0.35f) - above * pitch(g_menu_gap));
                 }
+                size_t slot = 0;
+                auto item = [&](const char *label, bool enabled, bool *hovered = NULL) {
+                    if (!g_title) {
+                        ImGui::SetCursorPosX(x0);
+                        return menu_item(label, enabled, hovered);
+                    }
+                    if (slot >= slots.size()) return false;
+                    auto r = slots[slot++];
+                    return art_button(label, r.first, r.second, enabled, hovered);
+                };
                 bool hov = false;
-                ImGui::SetCursorPosX(x0);
                 static bool focused_once;
                 if (!focused_once) { ImGui::SetKeyboardFocusHere(); focused_once = true; }
+                ImGui::SetCursorPosX(x0);
                 ImVec2 play_at = ImGui::GetCursorScreenPos();
-                bool pressed = menu_item("PLAY", status.empty(), &hov);
-                if (status.empty() && !hov) {  // PLAY pulses softly while the game is ready (a scan line across it)
+                bool pressed = item("PLAY", status.empty(), &hov);
+                if (g_title && status.empty() && !hov && !slots.empty()) {  // PLAY: a light sweeping across it now and
+                    ImVec2 a = slots[0].first, b = slots[0].second;          // then while the game is ready
+                    float t = fmodf((float)ImGui::GetTime(), 3.2f) / 0.9f;
+                    if (t < 1) {
+                        float bw = (b.y - a.y) * 0.8f, x = a.x - bw + (b.x - a.x + bw) * t, al = 0.28f * sinf(t * 3.14159265f);
+                        ImU32 z = IM_COL32(255, 150, 120, 0), c = IM_COL32(255, 150, 120, (int)(255 * al));
+                        ImDrawList *dl = ImGui::GetWindowDrawList();
+                        dl->PushClipRect(ImVec2(a.x + 4, a.y + 4), ImVec2(b.x - 4, b.y - 4), true);
+                        dl->AddRectFilledMultiColor(ImVec2(x, a.y), ImVec2(x + bw * 0.5f, b.y), z, c, c, z);
+                        dl->AddRectFilledMultiColor(ImVec2(x + bw * 0.5f, a.y), ImVec2(x + bw, b.y), c, z, z, c);
+                        dl->PopClipRect();
+                    }
+                } else if (!g_title && status.empty() && !hov) {  // PLAY pulses softly while the game is ready (a scan line across it)
                     ImGui::PushFont(g_font_menu);
                     ImVec2 psz = ImGui::CalcTextSize("PLAY");
                     ImGui::PopFont();
@@ -1597,10 +1924,8 @@ extern "C" void launcher_run(const char *root) {
                 }
                 if (g_tip_test) ImGui::OpenPopup("##menutip"), g_tip_test = false;
                 if (menu_tip(s)) play = true;
-                if (upd_s == UPD_AVAILABLE || (upd_s == UPD_FAILED && upd.tag[0])) {  // (a newer release: issue #36)
-                    ImGui::SetCursorPosX(x0);
-                    std::string l = std::string("UPDATE TO ") + (upd.tag[0] == 'v' ? upd.tag + 1 : upd.tag);
-                    if (menu_item(l.c_str(), true) || g_update_test) ImGui::OpenPopup("##update"), g_update_test = false;
+                if (upd_item) {  // (a newer release: issue #36)
+                    if (item(upd_label.c_str(), true) || g_update_test) ImGui::OpenPopup("##update"), g_update_test = false;
                 }
                 {   // (an install that failed: the dialog again, saying so)
                     static int was = UPD_IDLE;
@@ -1608,26 +1933,22 @@ extern "C" void launcher_run(const char *root) {
                     was = upd_s;
                 }
                 update_popup(s);
-                ImGui::SetCursorPosX(x0);
                 if (g_refocus == SETTINGS) ImGui::SetKeyboardFocusHere(), g_refocus = MAIN;  // (back from Settings: it
-                if (menu_item("SETTINGS", true)) {                                             //  stays selected)
+                if (item("SETTINGS", true)) {                                                //  stays selected)
                     static bool opened;
                     menu_tabs_focus(!opened);  // (first time this session: Prelaunch; later: the selected tab)
                     opened = true;
                     page = SETTINGS;
                 }
-                if (!status.empty() || busy) {  // (once set up, the game files are kept up in Settings > Prelaunch)
-                    ImGui::SetCursorPosX(x0);
+                if (setup_item) {  // (once set up, the game files are kept up in Settings > Prelaunch)
                     if (g_refocus == SETUP) ImGui::SetKeyboardFocusHere(), g_refocus = MAIN;
-                    if (menu_item("SET UP GAME FILES", !busy)) page = SETUP;
+                    if (item("SET UP GAME FILES", !busy)) page = SETUP;
                 }
-                ImGui::SetCursorPosX(x0);
-                if (menu_item("DISCORD", true)) {  // (the project's server, as the README links it: chat and news)
+                if (item("DISCORD", true)) {  // (the project's server, as the README links it: chat and news)
                     fprintf(stderr, "[launcher] opening the Discord invite\n");
                     SDL_OpenURL(DISCORD_INVITE);
                 }
-                ImGui::SetCursorPosX(x0);
-                if (menu_item("QUIT", true)) exit(0);
+                if (item("QUIT", true)) exit(0);
                 g_menu_gap = 0.35f;
                 ImGui::EndDisabled();
             } else if (page == SETTINGS) {
@@ -1789,7 +2110,7 @@ extern "C" void launcher_run(const char *root) {
                             if (ok) set_job("Game files deleted.");
                             else set_job("Couldn't delete the game files", true, "They aren't in PrimeRecomp's data folder, "
                                          "so they were left alone.");
-                            if (!status.empty()) bg_close(), g_bg = 0;
+                            if (!status.empty()) bg_close(), g_bg = 0, g_title = false;
                             g_confirm_delete = false, files_gb = -1;
                         }
                         if (opt_action("Cancel", "", "Keeps the game files.", true)) g_confirm_delete = false;
@@ -1837,7 +2158,33 @@ extern "C" void launcher_run(const char *root) {
             }
 
             // status (lower left) and version (lower right) - not under the Settings / Game Files windows
-            if (page == MAIN) {
+            if (page == MAIN && g_title) {  // (in Deface, within the picture's width)
+                ImDrawList *dl = ImGui::GetWindowDrawList();
+                float l = fmaxf(mx, 0.0f) + mw * 0.045f, r = fminf(mx + mw, ds.x) - mw * 0.045f;
+                float em = 0.032f * mh, ch = (g_art.cap_top - g_art.cap_bottom) * em / 32;
+                float y1 = ds.y - 0.115f * mh, y2 = y1 + ch * 2.1f;  // (the two lines' capitals' tops)
+                auto line = [&](float x, float y, float size, ImU32 col, const char *t) {
+                    art_text(dl, x, y, size, IM_COL32(0, 0, 0, 200), t, 0, true);
+                    art_text(dl, x, y, size, col, t, 0, false);
+                };
+                if (status.empty()) {
+                    float u = ch * 1.1f;  // (a drawn check mark)
+                    ImVec2 p(l, y1 - ch * 0.05f);
+                    ImU32 g = IM_COL32(140, 230, 140, 255);
+                    dl->AddLine(ImVec2(p.x + u * 0.1f, p.y + u * 0.55f), ImVec2(p.x + u * 0.38f, p.y + u * 0.85f), g, u * 0.16f);
+                    dl->AddLine(ImVec2(p.x + u * 0.38f, p.y + u * 0.85f), ImVec2(p.x + u * 0.95f, p.y + u * 0.1f), g, u * 0.16f);
+                    line(l + u * 1.4f, y1, em, IM_COL32(150, 235, 150, 255), "Game files ready.");
+                    line(l, y2, em, IM_COL32(214, 196, 190, 255), "Nintendo Switch \xc2\xb7 v1.0.0");
+                } else {
+                    std::string st = std::string("!  ") + (busy ? "Setting up the game files..." : status.c_str());
+                    line(l, y1, em, theme::u32(theme::warn), st.c_str());
+                    line(l, y2, em, IM_COL32(190, 170, 165, 210), "Set up the game files to play.");
+                }
+                std::string ver = tag_label(LARECOMP_VERSION);  // PrimeRecomp's version, larger, on the first line's baseline
+                float vem = em * 1.5f, vw = art_text_w(ver.c_str(), vem, 0), nw = art_text_w("PrimeRecomp", em, 0);
+                line(r - vw, y1 + ch - ch * 1.5f, vem, IM_COL32(255, 255, 255, 255), ver.c_str());
+                line(r - nw, y2, em, IM_COL32(255, 156, 120, 255), "PrimeRecomp");
+            } else if (page == MAIN) {
             ImGui::PushFont(g_font_small);
             ImGui::SetCursorPos(ImVec2(x0, ds.y - 118 * s));
             if (status.empty()) {
@@ -1943,6 +2290,6 @@ extern "C" void launcher_run(const char *root) {
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext(ctx);
     ImGui::SetCurrentContext(prev_ctx);
-    g_bg = 0;
+    g_bg = 0, g_art_tex = 0;  // (the textures belonged to this start screen's backend)
     g_start_screen = 0;
 }

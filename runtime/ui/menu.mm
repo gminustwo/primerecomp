@@ -1372,7 +1372,7 @@ static void sticks_section(void) {
     }
 }
 
-// Report a bug (runtime/report.c): the Bug report form's questions, the log to send with it, and sending it to the
+// Report bugs (runtime/report.c): the Bug report form's questions, the log to send with it, and sending it to the
 // project's GitHub Issues under the player's own GitHub account - the log always goes with it (no log, no report).
 // The same page on the start screen's Settings and in the game (where this run's log is the one by default).
 static std::string when_text(int64_t t) {  // "Nov 21, 18:23"
@@ -1768,11 +1768,11 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
     // Prime's; ids stay: test hooks)
     // (Cosmetics, id 7: LAS Recomp's tunic / heart colors - nothing to recolor in Metroid Prime, so not shown)
     // (Mods, id 2: emulator mods and texture mods)
-    // (Report a bug, id 10: runtime/report.c - a bug report to GitHub Issues with the log)
+    // (Report bugs, id 10: runtime/report.c - a bug report to GitHub Issues with the log)
     // (Achievements, id 11, and Completion, id 12: runtime/ui/achievements_ui.mm)
     static const char *names[] = {"Video", "Audio", "Mods", "", "", "Cheats", "Gameplay", "", "Controls", "Quit",
-                                  "Report a bug", "Achievements", "Completion"};
-    // Gameplay, Video, Audio, Controls, Mods, Cheats, Achievements, Completion, Report a bug, Quit
+                                  "Report bugs", "Achievements", "Completion"};
+    // Gameplay, Video, Audio, Controls, Mods, Cheats, Achievements, Completion, Report bugs, Quit
     static const int order[] = {6, 0, 1, 8, 2, 5, 11, 12, 10, 9};
     for (int i : order)  // (Quit: in game only - the start screen has its own QUIT)
         if (i != 9 || !prelaunch) tabs[ntabs++] = {names[i], i, true};
@@ -1807,7 +1807,22 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
     tsplit.Split(tdl, 2);
     tsplit.SetCurrentChannel(tdl, 1);
     float tab_bottom = 0;
-    if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_NoTabListScrollingButtons)) {
+    // every tab at its full width in the one row: where the labels with ImGui's padding beside them would run past the
+    // bar, ImGui narrows the last tabs and cuts their labels short - the padding beside each label narrowed instead,
+    // just enough (ImGui's TabItemCalcSize: label + 2 x padding + 1)
+    float tab_pad = ImGui::GetStyle().FramePadding.x, tab_row = ImGui::GetStyle().ItemInnerSpacing.x * (ntabs - 1);
+    for (int k = 0; k < ntabs; k++) {
+        char l[64];
+        snprintf(l, sizeof l, prelaunch ? " %s " : "  %s  ", tabs[k].name);
+        tab_row += ImGui::CalcTextSize(l).x + tab_pad * 2 + 1;
+    }
+    if (tab_row > ImGui::GetContentRegionAvail().x)
+        tab_pad = fmaxf(0.0f, tab_pad - (tab_row - ImGui::GetContentRegionAvail().x + 2) / (2 * ntabs));
+    // (the bar keeps the padding it starts with to place the labels; each tab takes it again for its width)
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(tab_pad, ImGui::GetStyle().FramePadding.y));
+    bool tab_bar = ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_NoTabListScrollingButtons);
+    ImGui::PopStyleVar();
+    if (tab_bar) {
         for (int k = 0; k < ntabs; k++) {
             const Tab &t = tabs[k];
             ImGuiTabItemFlags f = g_tab_request == t.id && t.on ? ImGuiTabItemFlags_SetSelected : 0;
@@ -1825,7 +1840,9 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
             }
             if (g_focus_tab == -1 && !prelaunch) g_focus_tab = order[0];  // (no Prelaunch in game: the first tab)
             bool focus_here = g_focus_tab == t.id || (g_focus_tab == -100 && t.id == g_tab);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(tab_pad, ImGui::GetStyle().FramePadding.y));
             bool open = ImGui::BeginTabItem(lbl, NULL, f);
+            ImGui::PopStyleVar();  // (the tab's own size only, not its page's controls)
             ImGui::PopStyleColor(lit ? 3 : 1);
             if (focus_here) {  // the controller's cursor starts on this tab (SetKeyboardFocusHere skips tabs: no tab stop)
                 ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
