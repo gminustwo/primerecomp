@@ -278,7 +278,7 @@ problem per issue. What to have at hand:
 ### LAS Recomp
 
 PrimeRecomp is a fork of [LAS Recomp](https://github.com/peiikai/LASRecomp) (MIT), starting from upstream commit
-`b846e72`, and keeps its full history.
+`b846e72`. LAS Recomp's full history is in its own repository.
 
 ## Legal
 
