@@ -10,14 +10,15 @@ cover the Charge Beam's "Press ZR / A to charge". If the Plated Beetle fight's l
 shows Switch buttons, a save right before the Plated Beetle, run once with `LARECOMP_LOG_GLYPHS=1`, plus
 `primerecomp.log` and a screenshot of the hint, would help.
 
-### Dark blocks around the map on AMD RX 7000 / 9000 cards on Linux ([#53](https://github.com/gminustwo/primerecomp/issues/53))
+### Dark blocks around the map and dark edges in play on AMD RX 7000 / 9000 cards on Linux ([#53](https://github.com/gminustwo/primerecomp/issues/53), [#144](https://github.com/gminustwo/primerecomp/issues/144))
 
 On an RX 7600 XT with Linux's RADV driver, the map screen showed dark 8 x 8-pixel blocks along the map's edges. v0.1.2
 leaves out the map's edge-smoothing pass on RX 7000 cards with RADV, which made the map right for the reporter (its
-edges are a little rougher there). RX 9000 cards (RDNA 4) showed the same in play: near-black stair-stepped pixels
-along every glowing edge - door rims, the arm cannon's stripes, holograms - from the edge-smoothing pass over the
-visor's glow. The next release leaves out both passes on RX 7000 and RX 9000 cards with RADV. The cause in the driver
-is still unknown. If you still see the blocks, please add your `primerecomp.log` to the issue.
+edges are a little rougher there). RX 9000 cards (RDNA 4) showed the same on the map, and in play: near-black
+stair-stepped pixels along every glowing edge - door rims, the arm cannon's stripes, holograms - from the
+edge-smoothing pass over the visor's glow. The next release leaves out the map's pass on RX 7000 and RX 9000 cards with
+RADV, and the glow's pass on RX 9000 cards. The cause in the driver is still unknown. If you still see the blocks or
+dark edges, please add your `primerecomp.log` to the issue.
 
 ### Rising lava in Magmoor Caverns doesn't stop or burn ([#54](https://github.com/gminustwo/primerecomp/issues/54))
 
