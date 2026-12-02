@@ -75,7 +75,7 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   armor and the rest; recolored from your own game files as the suit loads, seen on the pause screen's Samus and in
   cutscenes
 - Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, a hint timer that cuts the game's
-  15-40 minute wait for a hint down to as little as a second, and L3 (keyboard: H) to show the next hint at once;
+  15-40 minute wait for a hint down to as little as a second, and L3 held (keyboard: H) to show the next hint at once;
   Samus' upgrades set as you like - missiles, power bombs, energy tanks, suit, beams, visors, morph ball upgrades,
   artifacts - or all unlocked at once; Hard difficulty on the new-game Difficulty screen without finishing the game
   first

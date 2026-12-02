@@ -561,7 +561,7 @@
     },
     {
       "id": "hint_on_l3",
-      "label": "Show hint with left stick",
+      "label": "Show hint by holding the left stick in",
       "group": "Gameplay",
       "choices": [
         {"label": "Off", "set": {"hint_on_l3": "0"}},

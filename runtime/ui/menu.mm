@@ -1109,9 +1109,10 @@ static void tab_cheats(void) {
             g_settings.hint_seconds = g_hint_waits[hi];
     }
     opt_toggle("Hint on L3", &g_settings.hint_on_l3, true,
-               "Pressing the left stick in and letting go (keyboard: H - or whatever you bind to Left stick press, "
+               "Holding the left stick in for a moment (keyboard: H - or whatever you bind to Left stick press, "
                "Controls tab) shows the next hint now: the one the game is counting down to, or the last one again if you're still "
-               "on your way. The game itself does nothing with that button.\n\nNeeds the game's own Hint System "
+               "on your way. A quick click does nothing, so clicking the stick while running doesn't bring hints "
+               "back. The game itself does nothing with that button.\n\nNeeds the game's own Hint System "
                "option on (pause menu, Options), and a hint the game has for you - early on, and right after you've "
                "found what the last one pointed to, there may be none.");
     opt_section("Samus");

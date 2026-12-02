@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "../hle.h"
+#include "../platform.h"
 #include "../settings.h"
 
 #define GUEST_PTR_OK(p) ((p) >= GUEST_LO && (p) < GUEST_HI && !((p) & 7))
@@ -171,8 +172,12 @@ static void hint_frame(uint64_t gs) {
                 (int32_t)LD32(h + 0x28));
         }
     }
-    static struct { uint32_t state; float t; } was[MAX_HINTS];  // ((log) each hint a frame ago)
+    static struct { uint32_t state; float t; } was[MAX_HINTS];  // (each hint a frame ago)
     static uint64_t was_states;
+    static int forced = -1;  // (the hint L3 just brought up: for a second its showing is L3's, not the game's)
+    static uint64_t forced_until;
+    uint64_t now = plat_now_ns();
+    if (forced >= 0 && now >= forced_until) forced = -1;
     bool fresh = was_states != states;  // (another game state or a loaded save)
     was_states = states;
     float wait = (float)g_settings.hint_seconds;
@@ -182,20 +187,39 @@ static void hint_frame(uint64_t gs) {
         if (log && fresh && (st == 1 || st == 2)) LOG("[hint] %d: state %u, time %.1f (as loaded)\n", i, st, *t);
         else if (log && !fresh && (st != was[i].state || *t > was[i].t + 0.5f))
             LOG("[hint] %d: state %u -> %u, time %.1f -> %.1f\n", i, was[i].state, st, was[i].t, *t);
+        if (!log && !fresh && i != forced) {
+            // (always) each hint the game puts up by itself - its state moving on, or one waiting to come back
+            // reaching its text's time - so a log tells the game's hints from L3's (issue #121's couldn't)
+            float text = *(const float *)(uintptr_t)(hints + 0x38ull * i + 0x24);
+            bool again = st == 2 && was[i].state == 2 && was[i].t >= text && *t < text && *t > 0;
+            if (st != was[i].state || again) {
+                char name[64];
+                hint_name(hints + 0x38ull * i, name, sizeof name);
+                if (again) LOG("[hint] %s shown again by the game\n", name);
+                else LOG("[hint] %s: state %u -> %u (the game's)\n", name, was[i].state, st);
+            }
+        }
         if (wait > 0 && st == 1 && *t > wait) *t = wait;
         was[i].state = st, was[i].t = *t;
     }
-    // L3: the next hint due shown now (at 0 a counting one shows - the game's own step -; one waiting to come back
-    // shows while its time is under its text's). One just shown (its time run out, the game not yet back to its wait
-    // before showing it again - about 20 s) is shown again. On letting go, and only if R3 wasn't pressed meanwhile:
-    // both sticks pressed in open PrimeRecomp's menu.
+    // L3 held: the next hint due shown now (at 0 a counting one shows - the game's own step -; one waiting to come
+    // back shows while its time is under its text's). One just shown (its time run out, the game not yet back to its
+    // wait before showing it again - about 20 s) is shown again; one still on screen is left as it is. Held for
+    // HINT_HOLD_NS (real time: the same at any frame rate), once per hold, and only if R3 wasn't pressed meanwhile:
+    // both sticks pressed in open PrimeRecomp's menu. It used to be a tap: a player who clicks the stick in while
+    // running, or to put the memo away, had the same hint come back again and again - seven times in 18 s in
+    // issue #121's log, a hint the game itself would have kept back for another half hour.
+    enum { HINT_HOLD_NS = 750000000 };
     extern _Atomic uint64_t g_input_buttons;  // (runtime/hle/input.c: bit 4 the left stick pressed, bit 5 the right)
     static bool l3_was, l3_armed;
+    static uint64_t l3_since;
     uint64_t btn = g_input_buttons;
     bool l3 = (btn >> 4) & 1;
-    if (l3 && !l3_was) l3_armed = true;
-    if ((btn >> 5) & 1) l3_armed = false;
-    if (!l3 && l3_was && l3_armed && g_settings.hint_on_l3) {
+    if (l3 && !l3_was) l3_armed = true, l3_since = now;
+    if (!l3 || ((btn >> 5) & 1)) l3_armed = false;
+    l3_was = l3;
+    if (l3_armed && now - l3_since >= HINT_HOLD_NS && g_settings.hint_on_l3) {
+        l3_armed = false;  // (once per hold)
         int best = -1;
         float best_left = 0;
         for (int i = 0; i < n; i++) {
@@ -208,16 +232,21 @@ static void hint_frame(uint64_t gs) {
         if (best >= 0) {
             float *t = (float *)(uintptr_t)(states + 12ull * best + 4);
             float text = *(const float *)(uintptr_t)(hints + 0x38ull * best + 0x24);
-            *t = LD32(states + 12ull * best) == 1 ? 0.01f : text;
+            bool st2 = LD32(states + 12ull * best) == 2;
             char name[64];
             hint_name(hints + 0x38ull * best, name, sizeof name);
-            if (best_left > 0) LOG("[hint] L3: %s shown now (it was due in %.0f s)\n", name, best_left);
-            else LOG("[hint] L3: %s shown again\n", name);
+            if (st2 && *t > 0 && *t < text) {
+                LOG("[hint] L3: %s is on screen already\n", name);
+            } else {
+                *t = st2 ? text : 0.01f;
+                forced = best, forced_until = now + 1000000000ull;
+                if (best_left > 0) LOG("[hint] L3: %s shown now (it was due in %.0f s)\n", name, best_left);
+                else LOG("[hint] L3: %s shown again\n", name);
+            }
         } else {
             LOG("[hint] L3: no hint due (hint system %s)\n", LD8(gs + 0x14e) ? "on" : "off");
         }
     }
-    l3_was = l3;
 }
 
 // ---- Upgrades
