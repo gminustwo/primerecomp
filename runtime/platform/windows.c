@@ -229,7 +229,8 @@ void plat_thread_perf_core(int role) {
 // Started from RecompLauncher it writes the log too, although the launcher hands it a file for what it prints
 // (issues #93 / #94): the launcher's crash report takes the newest .log in the game's folder, which was then one of
 // the code build's (empty) logs, and its "Log folder" says primerecomp.log holds the latest run. A console, a pipe
-// or a file of anyone else's (scripts, tests: `2> file`) keeps what it prints, as before. (A process this one starts
+// or a file of anyone else's (scripts, tests: `2> file`) keeps what it prints, as before. With RECOMPLAUNCHER_DATA the
+// log is in the data root (main.c), the launcher's folder for the game, not next to the exe. (A process this one starts
 // again, after an update, inherits the launcher's handle, not the log's: it appends to the log by its name.)
 static char g_log_path[MAX_PATH];
 const char *plat_log_path(void) { return g_log_path; }
@@ -239,10 +240,15 @@ static void log_to_file_without_console(void) {
     if (err && err != INVALID_HANDLE_VALUE && (!getenv("RECOMPLAUNCHER") || GetFileType(err) == FILE_TYPE_CHAR))
         return;  // console / pipe / redirected
     char exe[MAX_PATH];
-    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
-    if (!n || n >= sizeof exe) return;
-    char *slash = strrchr(exe, '\\');
-    if (slash) slash[1] = 0;
+    const char *root = getenv("RECOMPLAUNCHER_DATA") ? getenv("LARECOMP_DATA_ROOT") : NULL;  // (set in main.c)
+    if (root && *root) {  // RecompLauncher's folder for the game: the data root, where the log goes too
+        if ((size_t)snprintf(exe, sizeof exe, "%s\\", root) >= sizeof exe) return;
+    } else {
+        DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+        if (!n || n >= sizeof exe) return;
+        char *slash = strrchr(exe, '\\');
+        if (slash) slash[1] = 0;
+    }
     snprintf(g_log_path, sizeof g_log_path, "%sprimerecomp.log", exe);
     bool append = getenv("LASRECOMP_LOG_APPEND") != NULL;
     if (!append) {  // the run before this one stays readable (started straight from Steam: no .bat rotates it)

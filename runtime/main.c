@@ -197,6 +197,12 @@ int main(int argc, char **argv) {
     if (parsed) return parsed;
     if (options.help) { prime_cli_help(); return 0; }
     prime_headless = options.prepare;
+    // Started from RecompLauncher: the folder it keeps for the game (RECOMPLAUNCHER_DATA, {data}) is the data root,
+    // so saves, settings, the log and the caches move, back up and uninstall with the game. --data-root and
+    // LARECOMP_DATA_ROOT still win.
+    const char *launcher_data = getenv("RECOMPLAUNCHER_DATA"), *env_root = getenv("LARECOMP_DATA_ROOT");
+    if (!options.data_root[0] && !(env_root && *env_root) && launcher_data && *launcher_data)
+        snprintf(options.data_root, sizeof options.data_root, "%s", launcher_data);
     if (options.data_root[0]) {
 #ifdef _WIN32
         _putenv_s("LARECOMP_DATA_ROOT", options.data_root);
