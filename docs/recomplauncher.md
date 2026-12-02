@@ -34,7 +34,9 @@ from `RECOMPLAUNCHER_DATA` itself (`runtime/main.c`), and the profile lists only
 and `LARECOMP_DATA_ROOT` still win over it. Without the launcher nothing changes: Windows uses its
 installation folder, Linux `$XDG_DATA_HOME/primerecomp` (normally `~/.local/share/primerecomp`).
 Launcher players from before this keep their saves in the old place, which is left as it is: move the
-`save` folder (and `primerecomp.ini`) from there into the game's `recompdata` folder by hand.
+`save` folder (and `primerecomp.ini`) from there into the game's `recompdata` folder by hand. On Linux,
+a RecompLauncher backup made before this doesn't restore into the new place either: copy its `save`
+folder into `recompdata` by hand.
 Preparation creates a full default INI only when none exists, including the Steam Deck's first-run
 preset. Existing settings are retained. RecompLauncher edits the same INI that F1 edits.
 
