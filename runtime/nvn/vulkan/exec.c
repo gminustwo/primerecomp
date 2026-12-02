@@ -1126,6 +1126,19 @@ const char *renderer_stats(void) {
                  " | per frame: game %.1f render %.1f gpu %.1f ms, sim %.0f Hz, speed %.2fx", g_frame_ms[0],
                  g_frame_ms[1], g_frame_ms[2], hz, speed);
     }
+    {   // (video memory: the renderer's allocations in the device-local heaps, against their budget - running out of
+        // it: issues #106, #143. The allocator's own count: other programs' use isn't in it)
+        const VkPhysicalDeviceMemoryProperties *mp;
+        vmaGetMemoryProperties(g_vk.vma, &mp);
+        VmaBudget bud[VK_MAX_MEMORY_HEAPS];
+        vmaGetHeapBudgets(g_vk.vma, bud);
+        uint64_t used = 0, budget = 0;
+        for (uint32_t i = 0; i < mp->memoryHeapCount; i++)
+            if (mp->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) used += bud[i].usage, budget += bud[i].budget;
+        size_t n = strlen(stats_text);
+        snprintf(stats_text + n, sizeof stats_text - n, ", vram %llu of %llu MB", (unsigned long long)(used >> 20),
+                 (unsigned long long)(budget >> 20));
+    }
     stat_feedback_copies = stat_upload_bytes = 0;
     {
         extern void vk_alias_stats(void);

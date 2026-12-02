@@ -33,6 +33,11 @@ extern "C" bool vk_imgui_backend_init(void) {
     // (no dynamic rendering: a render pass its pipeline is compatible with - compat.c begins one for the window image)
     ii.UseDynamicRendering = g_vk.dyn_rendering;
     if (!g_vk.dyn_rendering) ii.RenderPass = vk_compat_render_pass(1, &g_vk.sdr_format, VK_FORMAT_UNDEFINED, 1);
+    // the backend's Vulkan errors in the log (they went unseen: issue #143's device loss at the menu's first opening)
+    ii.CheckVkResultFn = [](VkResult err) {
+        static int n;
+        if (err != VK_SUCCESS && n < 20) n++, LOG("[vk] ImGui backend: Vulkan error %d\n", (int)err);
+    };
     ii.PipelineRenderingCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR;
     ii.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
     ii.PipelineRenderingCreateInfo.pColorAttachmentFormats = &g_vk.sdr_format;  // (HDR frames: hdr.c vk_hdr_menu_begin)
