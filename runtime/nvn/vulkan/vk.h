@@ -56,8 +56,8 @@ typedef struct {
     bool occlusion_precise;  // occlusion queries count samples (occlusionQueryPrecise), not just any-passed
     bool geometry;  // geometry shaders (geometryShader): programs with one are translated with it (else exec.c gs_emul)
     bool clip_distance;  // gl_ClipDistance (shaderClipDistance): vertex shaders' clip distances kept (maxwell_clip_distances)
-    bool radv_rdna3;  // Mesa's RADV on an RDNA 3 or 4 GPU (GFX11: NAVI3x, the 7x0M APUs; GFX12: RX 9000): exec.c leaves
-                      // out the game's FXAA passes (the map's, the visor's glow)
+    int radv_rdna;  // Mesa's RADV on an RDNA 3 GPU: 3 (GFX11: NAVI3x, the 7x0M APUs), RDNA 4: 4 (GFX12: RX 9000), else 0.
+                    // exec.c leaves out the game's FXAA passes there: the map's on both, the visor's glow's on RDNA 4
     // Vulkan 1.1 / 1.2 drivers (compat.c): the version the device is used at, and which of the 1.2 / 1.3 parts the
     // backend relies on it has (core or as an extension). Without one, compat.c does the same another way.
     uint32_t api;        // VK_API_VERSION_1_1 .. 1_3

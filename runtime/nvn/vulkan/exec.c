@@ -5603,16 +5603,20 @@ static void draw_(CmdRec *r, bool indexed) {
         }
         for (int i = 0; i < nskip; i++) if (last_hash == skip[i]) SKIP(SKIP_LIST);
         // The map's FXAA pass (8f2bf3e1cf24c08e - the game's code, the same on every machine; not used in play) on RADV
-        // with an RDNA 3 GPU painted 8x8 blocks around the map's rooms opaque near-black (issue #53, an RX 7600 XT; the
-        // Steam Deck's RDNA 2 draws it right, as do NVIDIA and AMD's Windows driver). Left out there, the map's edges are
-        // only a little rougher - the reporter's test (LARECOMP_SKIP_FSHASH). The cause isn't known: the driver's color
-        // compression (RADV_DEBUG=nodcc), depth tiles (nohiz) and wave size (pswave32) made no difference.
+        // with an RDNA 3 or 4 GPU painted 8x8 blocks around the map's rooms opaque near-black (issue #53, an RX 7600 XT;
+        // an RX 9060 XT, pull request #141; the Steam Deck's RDNA 2 draws it right, as do NVIDIA and AMD's Windows
+        // driver). Left out there, the map's edges are only a little rougher - the reporter's test (LARECOMP_SKIP_FSHASH).
+        // The cause isn't known: the driver's color compression (RADV_DEBUG=nodcc), depth tiles (nohiz) and wave size
+        // (pswave32) made no difference.
         // (test) LARECOMP_MAP_FXAA=0 / 1: left out / drawn on any GPU.
         static int map_fxaa = -1;
         if (map_fxaa < 0) {
             const char *e = getenv("LARECOMP_MAP_FXAA");
-            map_fxaa = e ? atoi(e) != 0 : !g_vk.radv_rdna3;
-            if (!map_fxaa) LOG("[vk] the map's FXAA pass left out (%s)\n", e ? "LARECOMP_MAP_FXAA=0" : "RADV on RDNA 3 / 4, issue #53");
+            map_fxaa = e ? atoi(e) != 0 : g_vk.radv_rdna < 3;
+            if (!map_fxaa) {
+                if (e) LOG("[vk] the map's FXAA pass left out (LARECOMP_MAP_FXAA=0)\n");
+                else LOG("[vk] the map's FXAA pass left out (RADV on RDNA %d, issue #53)\n", g_vk.radv_rdna);
+            }
         }
         if (!map_fxaa && last_hash == 0x8f2bf3e1cf24c08eull) SKIP(SKIP_LIST);
         // The same in play, on RDNA 4 (an RX 9060 XT, RADV GFX1200, Mesa 26.3): the FXAA pass over the visor's glow
@@ -5622,12 +5626,14 @@ static void draw_(CmdRec *r, bool indexed) {
         // clean (and only a little rougher). Not the cause either: nodcc / nohiz / invariantgeom / llvm (ACO or LLVM),
         // LARECOMP_VK_EQUAL_TOL, LARECOMP_SYNC_ALL, no snapshot reuse, and the shader with its textureGather or its
         // bilinear fetches done by texelFetch (LARECOMP_GLSL_OVERRIDE): its every output came from its own final sample.
-        // (test) LARECOMP_SCENE_FXAA=0 / 1: left out / drawn on any GPU.
+        // Issue #144 too (an RX 9070, RADV GFX1201, Mesa 26.3.1). Only on RDNA 4: #53's reporter played v0.1.0 - v0.1.2
+        // on RDNA 3 with the pass drawn and only ever saw the map's blocks, and there it keeps the game's smoothing.
+        // (test) LARECOMP_SCENE_FXAA=0 / 1: left out / drawn on any GPU (0 on RDNA 3, if its glowing edges break too).
         static int scene_fxaa = -1;
         if (scene_fxaa < 0) {
             const char *e = getenv("LARECOMP_SCENE_FXAA");
-            scene_fxaa = e ? atoi(e) != 0 : !g_vk.radv_rdna3;
-            if (!scene_fxaa) LOG("[vk] the glow's FXAA pass left out (%s)\n", e ? "LARECOMP_SCENE_FXAA=0" : "RADV on RDNA 3 / 4");
+            scene_fxaa = e ? atoi(e) != 0 : g_vk.radv_rdna != 4;
+            if (!scene_fxaa) LOG("[vk] the glow's FXAA pass left out (%s)\n", e ? "LARECOMP_SCENE_FXAA=0" : "RADV on RDNA 4, issue #144");
         }
         if (!scene_fxaa && last_hash == 0x29711cc0a2ded9dcull) SKIP(SKIP_LIST);
         static uint64_t skipn[16];  // LARECOMP_SKIP_COUNT=<count>,...: draws of these vertex / index counts (test)
