@@ -4947,15 +4947,19 @@ static bool topology(uint32_t mode, VkPrimitiveTopology *t, uint8_t *cls) {
 // The pause screens - the map, the pause menu (inventory, log book, options) - fill a wider window, stretched sideways,
 // instead of sitting in its 16:9 middle (runtime/hle/game.c game_gui_screen: 2, 3). Also while they fade in and out
 // (a quarter second, the HUD fading the other way): the screen doesn't jump between boxed and stretched, and the HUD's
-// side pieces stretched stay near the sides, where they were in play (hud_side). Video tab "Pause screen".
-static bool pause_fill(void) {
-    static int env = -2;  // (test) LARECOMP_PAUSE=fill|middle: instead of the setting
-    if (env == -2) env = !getenv("LARECOMP_PAUSE") ? -1 : !strcmp(getenv("LARECOMP_PAUSE"), "middle") ? PAUSE_MIDDLE : PAUSE_FILL;
-    if ((env >= 0 ? env : g_settings.pause) != PAUSE_FILL) return false;
+// side pieces stretched stay near the sides, where they were in play (hud_side). Video tab "Pause screen": Stretched
+// (the default was this until issue #132: at 32:9 everything twice as wide; now Middle 16:9 is).
+static bool pause_screen_up(void) {  // (the map or the pause menu, or one fading in or out)
     extern void game_gui_screen(int *now, int *before);
     int now, before;
     game_gui_screen(&now, &before);
     return now == 2 || now == 3 || ((before == 2 || before == 3) && now == 1);
+}
+
+static bool pause_fill(void) {
+    static int env = -2;  // (test) LARECOMP_PAUSE=fill|middle: instead of the setting
+    if (env == -2) env = !getenv("LARECOMP_PAUSE") ? -1 : !strcmp(getenv("LARECOMP_PAUSE"), "middle") ? PAUSE_MIDDLE : PAUSE_FILL;
+    return (env >= 0 ? env : g_settings.pause) == PAUSE_FILL && pause_screen_up();
 }
 
 // Draws into a presented image when the window's shape differs from the game's: composites fill the
@@ -5168,6 +5172,13 @@ static bool on_glass(void) {
 // frame - as the backdrop is a few quads)
 static bool helmet_frame(CmdRec *r) {
     return g_cur_fs_hash == 0x405a073135796880ull && r->x[2] > 100;
+}
+
+// ... and its outline: a 519-vertex mesh 1.29 times a 16:9 screen's width, drawn with the HUD's shader (a652ef9f...,
+// as the inventory's own frame is). In play hud_side finds it as a draw wider than the box; on the pause screens it is
+// found by this (issue #132's pause screens in the middle)
+static bool helmet_outline(CmdRec *r) {
+    return g_cur_fs_hash == 0xa652ef9f7cd771dbull && r->x[2] == 519;
 }
 
 static float half_float(uint16_t h) {
@@ -5725,6 +5736,12 @@ static void draw_(CmdRec *r, bool indexed) {
                 if (hud == -1 || hud == 1) hud_dx = hud * hud_far;
                 if (hud == 0 && hud_split.hi - hud_split.lo > 2.2f) hud_k = tw / bw;
             }
+        } else if (place != HUD_MIDDLE && hud_far >= 1 && pause_screen_up() && (helmet_frame(r) || helmet_outline(r))) {
+            // the map and the pause menu in the 16:9 middle (Pause screen: Middle 16:9, issue #132): the helmet's
+            // frame and its outline keep the width they had in play - they narrowed to 16:9 as the screens opened,
+            // and stayed so. Nothing else moves (the inventory's own frame, 1200 vertices with the outline's shader
+            // and 1.42 times the box's width, stays in the middle).
+            hud_k = tw / bw;
         }
     }
     if (g_debug_frame && fabsf(pass_sx - pass_sy) > 0.01f * pass_sy && st.rt.ncolor && st.rt.color[0] &&

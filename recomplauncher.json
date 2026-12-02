@@ -165,10 +165,10 @@
       "label": "Pause screen",
       "group": "Video",
       "choices": [
-        {"label": "Fill window", "set": {"pause": "fill"}},
-        {"label": "Middle 16:9", "set": {"pause": "middle"}}
+        {"label": "Middle 16:9", "set": {"pause": "middle"}},
+        {"label": "Stretched", "set": {"pause": "fill"}}
       ],
-      "defaults": {"pause": "fill"}
+      "defaults": {"pause": "middle"}
     },
     {
       "id": "crosshair",
