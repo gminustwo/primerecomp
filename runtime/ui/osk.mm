@@ -21,7 +21,7 @@ static struct {
     char *buf;                       // ... and its buffer (static in every caller: written on OK)
     size_t size;
     ImGuiInputTextFlags flags;
-    char text[1024], title[96];      // (a bug report's answers run long: the Report a bug tab)
+    char text[1024], title[96];      // (a bug report's answers run long: the Report bugs tab)
     bool appearing, nav_kbd_off;
     ImGuiID done_field;              // answered: reported by that field's next ui_input_text
     int done, done_frame;            // 1 OK, -1 cancelled; when (a field gone by then never hears of it)

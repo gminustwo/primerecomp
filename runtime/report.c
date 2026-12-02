@@ -1,4 +1,4 @@
-// Bug reports sent from PrimeRecomp to its GitHub Issues (Settings: the Report a bug tab, runtime/ui/menu.mm).
+// Bug reports sent from PrimeRecomp to its GitHub Issues (Settings: the Report bugs tab, runtime/ui/menu.mm).
 //
 // The player signs in with their own GitHub account through GitHub's device flow - a code shown in the tab, entered at
 // github.com/login/device (in the browser PrimeRecomp opens, or on a phone) - so the report is theirs: GitHub tells
@@ -631,7 +631,7 @@ static void *send_thread(void *arg) {
                "- [X] The log I attached is from the run where the problem happened, not from a later start of "
                "PrimeRecomp (if I started it again since, I attached primerecomp.previous.log)\n"
                "- [%c] I looked at the open issues, and this one isn't there yet\n\n"
-               "<sub>Sent from PrimeRecomp's Report a bug tab.</sub>\n", f->checked_issues ? 'X' : ' ');
+               "<sub>Sent from PrimeRecomp's Report bugs tab.</sub>\n", f->checked_issues ? 'X' : ' ');
     Str issue = {0};
     str_cat(&issue, "{");
     json_field(&issue, "title", f->title, false);
