@@ -226,14 +226,15 @@ static void pick_device(void) {
         LOG("[vk] driver version %s (vendor %04x, device %04x)\n", ver, vendor, g_vk.props.deviceID);
     }
     if (g_vk.api >= VK_API_VERSION_1_2 || dev_has_ext(g_vk.phys, VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
-        // (and its driver: Mesa's version for RADV, which differs per GPU generation - issue #53's map on RDNA3)
+        // (and its driver: Mesa's version for RADV, which differs per GPU generation - issue #53's map on RDNA 3 and 4)
         VkPhysicalDeviceDriverProperties dp = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
         VkPhysicalDeviceProperties2 p2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &dp};
         vkGetPhysicalDeviceProperties2(g_vk.phys, &p2);
         LOG("[vk] driver %s: %s\n", dp.driverName, dp.driverInfo);
         // (RADV names the chip: "(RADV NAVI33)", "(RADV GFX1103_R1)"; RDNA 2 is NAVI2x / VANGOGH, RDNA 4 GFX12xx)
         const char *n = g_vk.props.deviceName;
-        g_vk.radv_rdna3 = dp.driverID == VK_DRIVER_ID_MESA_RADV && (strstr(n, "NAVI3") || strstr(n, "GFX11"));
+        g_vk.radv_rdna3 = dp.driverID == VK_DRIVER_ID_MESA_RADV &&
+                          (strstr(n, "NAVI3") || strstr(n, "GFX11") || strstr(n, "NAVI4") || strstr(n, "GFX12"));
     }
 }
 
