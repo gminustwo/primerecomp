@@ -109,7 +109,11 @@ class RuntimeTests(unittest.TestCase):
             for key in ("DISPLAY", "WAYLAND_DISPLAY", "LARECOMP_LAUNCHER_SETUP", "LARECOMP_LAUNCHER_EXTRACT",
                         "RECOMPLAUNCHER_DATA"):
                 env.pop(key, None)
-            if "launcher" in args:  # RecompLauncher's {data} is the data root (runtime/main.c)
+            # the usual Linux data folder, in the temp folder: a run that ignored its data root never writes the real one
+            home = root / "home"
+            env.update(HOME=str(home), XDG_DATA_HOME=str(home / ".local/share"))
+            launcher = "launcher" in args
+            if launcher:  # RecompLauncher's {data} is the data root (runtime/main.c)
                 env["RECOMPLAUNCHER_DATA"] = env.pop("LARECOMP_DATA_ROOT")
                 args = ()
             source = root / "game files β"
@@ -135,6 +139,8 @@ class RuntimeTests(unittest.TestCase):
             self.assertTrue(all(0 <= x < 1 for x in values))
             log = data / "primerecomp-setup.log"
             self.assertTrue(log.is_file())
+            if launcher:  # (the setup log above is in RECOMPLAUNCHER_DATA) and nothing in the usual folder
+                self.assertFalse((home / ".local/share/primerecomp").exists())
             self.assertFalse((data / ".primerecomp-setup-source").exists())
             return log.read_text()
 
