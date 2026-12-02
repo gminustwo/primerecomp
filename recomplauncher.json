@@ -27,8 +27,7 @@
       "id": "main",
       "format": "ini",
       "file": [
-        { "path": "{install}/primerecomp.ini", "if": "{install}/primerecomp.exe" },
-        { "path": "{local}/primerecomp/primerecomp.ini" }
+        { "path": "{data}/primerecomp.ini" }
       ]
     }
   ],
@@ -761,19 +760,16 @@
   "groups": [
     { "id": "Cheats", "advanced": true }
   ],
-  "saves": ["{install}/save", "{local}/primerecomp/save"],
+  "saves": ["{data}/save"],
   "folders": {
     "saves": [
-      { "path": "{install}/save", "if": "{install}/primerecomp.exe" },
-      { "path": "{local}/primerecomp/save" }
+      { "path": "{data}/save" }
     ],
     "logs": [
-      { "path": "{install}", "if": "{install}/primerecomp.exe" },
-      { "path": "{local}/primerecomp" }
+      { "path": "{data}" }
     ],
     "data": [
-      { "path": "{install}", "if": "{install}/primerecomp.exe" },
-      { "path": "{local}/primerecomp" }
+      { "path": "{data}" }
     ]
   },
   "actions": [
