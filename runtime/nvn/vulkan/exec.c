@@ -5152,8 +5152,12 @@ static bool edge_overlay(uint64_t fs_hash) {
 // window. The steam that fogs the visor (CScriptSteamMP1, the canyon past the landing site's waterfalls: a 144-vertex
 // grid with two 512x512 textures) stopped at the 16:9 box's sides, the scene clear beside it (a player's report,
 // 2026-11-13). Too many vertices for edge_quad, and its inner vertices would have stayed put under the edge stretch.
+// The water running down the visor as Samus comes out of water (c32708bcac6d14f7: a 144-vertex grid too, with a
+// 512x512 texture and a half-size copy of the scene that it refracts) stayed in the box as well: at 21:9 the scene
+// beside it clear and sharp, a hard edge down each of the box's sides, and a ghost of the arm cannon where the scene's
+// copy, squeezed into the box, showed through (a playtest, 2026-12-02).
 static bool visor_film(uint64_t fs_hash) {
-    return fs_hash == 0x8ae494b9cc474760ull;
+    return fs_hash == 0x8ae494b9cc474760ull || fs_hash == 0xc32708bcac6d14f7ull;
 }
 
 // The visor's glass: draws between the scene and the HUD, depth range 5/1024 .. 10/1024 (the helmet's frame 0 ..
