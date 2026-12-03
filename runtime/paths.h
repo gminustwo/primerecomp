@@ -3,7 +3,7 @@
 // Data root: everything the app writes or the user brings - extracted/ (game files), save/,
 // cache/ (shaders / pipelines), fonts/ (imported), primerecomp.ini. rt_paths_init() picks it and makes it the
 // working directory, so the rest of the runtime opens those by their relative names. In order:
-//   1. LARECOMP_DATA_ROOT (tests, scratch installs)
+//   1. LARECOMP_DATA_ROOT (tests, scratch installs; --data-root, else RecompLauncher's RECOMPLAUNCHER_DATA: main.c)
 //   2. dev / portable mode: the starting directory already has extracted/ (a source checkout: `./build/primerecomp
 //      extracted`, the test scripts) - used as is
 //   3. macOS: ~/Library/Application Support/<RT_BUNDLE_ID> (the .app bundle itself is never written to)

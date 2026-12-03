@@ -65,18 +65,14 @@ class ManifestTests(unittest.TestCase):
             self.assertNotIn(word, text)
 
     def test_data_roots_match_the_game(self):
-        # runtime/paths.c: next to the exe on Windows, ~/.local/share/primerecomp on Linux. No --data-root is passed,
-        # so the game picks the same folder the launcher reads.
+        # runtime/main.c: started from RecompLauncher the data root is RECOMPLAUNCHER_DATA ({data}) on every system,
+        # Skip Easy Setup too. No --data-root is passed, so the game picks the same folder the launcher reads.
         m = load_manifest()
         self.assertFalse(any("--data-root" in a for a in m["start"]["args"] + m["prepare"]["args"]))
-        self.assertEqual(m["saves"], ["{install}/save", "{local}/primerecomp/save"])
-        files = m["config"][0]["file"]
-        self.assertEqual(files[0], {"path": "{install}/primerecomp.ini", "if": "{install}/primerecomp.exe"})
-        self.assertEqual(files[-1], {"path": "{local}/primerecomp/primerecomp.ini"})
-        for name in ("saves", "logs", "data"):
-            places = m["folders"][name]
-            self.assertEqual(places[0]["if"], "{install}/primerecomp.exe")
-            self.assertNotIn("if", places[-1])
+        self.assertEqual(m["saves"], ["{data}/save"])
+        self.assertEqual(m["config"][0]["file"], [{"path": "{data}/primerecomp.ini"}])
+        for name, path in (("saves", "{data}/save"), ("logs", "{data}"), ("data", "{data}")):
+            self.assertEqual(m["folders"][name], [{"path": path}])
 
     def test_options_match_real_ini_keys(self):
         text = (ROOT / "runtime/settings.c").read_text()
@@ -110,8 +106,16 @@ class RuntimeTests(unittest.TestCase):
             env = os.environ.copy()
             env.update(LARECOMP_DATA_ROOT=str(data), LARECOMP_SAVE_DIR=str(data / "save"),
                        APPIMAGE_EXTRACT_AND_RUN="1", SDL_VIDEODRIVER="invalid-driver", SDL_AUDIODRIVER="invalid-driver")
-            for key in ("DISPLAY", "WAYLAND_DISPLAY", "LARECOMP_LAUNCHER_SETUP", "LARECOMP_LAUNCHER_EXTRACT"):
+            for key in ("DISPLAY", "WAYLAND_DISPLAY", "LARECOMP_LAUNCHER_SETUP", "LARECOMP_LAUNCHER_EXTRACT",
+                        "RECOMPLAUNCHER_DATA"):
                 env.pop(key, None)
+            # the usual Linux data folder, in the temp folder: a run that ignored its data root never writes the real one
+            home = root / "home"
+            env.update(HOME=str(home), XDG_DATA_HOME=str(home / ".local/share"))
+            launcher = "launcher" in args
+            if launcher:  # RecompLauncher's {data} is the data root (runtime/main.c)
+                env["RECOMPLAUNCHER_DATA"] = env.pop("LARECOMP_DATA_ROOT")
+                args = ()
             source = root / "game files β"
             source.mkdir()
             if "package-only" in args:  # a game package, which isn't read: refused as unusable
@@ -135,11 +139,16 @@ class RuntimeTests(unittest.TestCase):
             self.assertTrue(all(0 <= x < 1 for x in values))
             log = data / "primerecomp-setup.log"
             self.assertTrue(log.is_file())
+            if launcher:  # (the setup log above is in RECOMPLAUNCHER_DATA) and nothing in the usual folder
+                self.assertFalse((home / ".local/share/primerecomp").exists())
             self.assertFalse((data / ".primerecomp-setup-source").exists())
             return log.read_text()
 
     def test_empty_folder_fails_without_window_or_save_changes(self):
         self.assertIn("No game files", self.run_cli())
+
+    def test_launcher_data_is_the_data_root(self):
+        self.assertIn("No game files", self.run_cli("launcher"))
 
     def test_wrong_game_version_fails_without_window(self):
         self.assertIn("Wrong version", self.run_cli("wrong-version"))

@@ -27,10 +27,16 @@ The extracted files are copied/linked into PrimeRecomp's data folder. Setups and
 several minutes; the launcher sets no time limit on the step. Cancelling preserves saves, and
 retrying can reuse validated staged files. An interrupted code build restarts compilation from those files.
 
-Windows uses its installation folder for settings, saves and prepared game files. Linux uses
-`$XDG_DATA_HOME/primerecomp` (normally `~/.local/share/primerecomp`). The profile doesn't pass these
-paths: the game picks the same folders itself (`runtime/paths.c`), and the profile lists both places, using
-the Windows one when `primerecomp.exe` is next to it.
+Started from RecompLauncher, PrimeRecomp keeps its settings, saves, log, caches and prepared game files
+in the launcher's folder for the game, `{data}` (`RECOMPLAUNCHER_DATA`, which the launcher always sets,
+Skip Easy Setup too), on every system. The profile doesn't pass the path: the game takes it
+from `RECOMPLAUNCHER_DATA` itself (`runtime/main.c`), and the profile lists only `{data}`. `--data-root`
+and `LARECOMP_DATA_ROOT` still win over it. Without the launcher nothing changes: Windows uses its
+installation folder, Linux `$XDG_DATA_HOME/primerecomp` (normally `~/.local/share/primerecomp`).
+Launcher players from before this keep their saves in the old place, which is left as it is: move the
+`save` folder (and `primerecomp.ini`) from there into the game's `recompdata` folder by hand. On Linux,
+a RecompLauncher backup made before this doesn't restore into the new place either: copy its `save`
+folder into `recompdata` by hand.
 Preparation creates a full default INI only when none exists, including the Steam Deck's first-run
 preset. Existing settings are retained. RecompLauncher edits the same INI that F1 edits.
 
@@ -68,8 +74,7 @@ selected folder's path and file metadata are recorded locally to identify repeat
 `--done=<file>` is for the profile's `prepare.done` (issue #113): `--prepare` writes the file once
 the game is ready, and `--play` removes it when the game isn't set up any more, so the launcher sets
 it up again instead of starting it. The profile names `{data}/primerecomp.prepared`, in the
-launcher's own folder for the game, because PrimeRecomp's files are next to the exe on Windows and
-in `~/.local/share/primerecomp` on Linux, and `prepare.done` is one list for both. With it, players
+launcher's own folder for the game, which is PrimeRecomp's data folder under the launcher. With it, players
 can delete their extracted copy once it's set up (the launcher's Free Up Space).
 
 ## Packaging and validation
@@ -100,9 +105,10 @@ hardware. No verified-dump badge or clean-content claim is supplied.
   the suit colors. The Cheats group stays under Show Advanced Options.
 - Save backups and cloud saves for the `save` folder only, on Windows and Linux.
 - The log folder, so a crash report carries the newest `primerecomp.log`, and buttons to open the save and log
-  folders and to clear the shader cache (`cache/`; it is built again on the next start). On Windows the game writes
-  `primerecomp.log` even though the launcher gives it a file for its output (`RECOMPLAUNCHER` is set): otherwise the
-  launcher's report took the newest of the code build's logs, an empty one (issues #93, #94).
+  folders and to clear the shader cache (`cache/`; it is built again on the next start). All of them are in
+  `{data}`. On Windows the game writes `primerecomp.log` even though the launcher gives it a file for its output
+  (`RECOMPLAUNCHER` is set): otherwise the launcher's report took the newest of the code build's logs, an empty one
+  (issues #93, #94).
 - Looks (ReShade filters) are told the game draws with Vulkan.
 
 To change something, edit `recomplauncher.json` and run `python tools/test_recomplauncher.py --schema <schema>`. A

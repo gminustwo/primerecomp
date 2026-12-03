@@ -264,6 +264,7 @@ problem per issue. What to have at hand:
   - Linux and Steam Deck: `~/.local/share/primerecomp`
   - macOS: `~/Library/Application Support/io.github.primerecomp`
   - Android: `Android/data/io.github.primerecomp/files`
+  - Started from RecompLauncher: the game's `recompdata` folder (the launcher's Log folder button opens it)
 
   It notes your build, your PC and graphics card, your settings and what you change, each room you enter and your
   items there, the frame rate, and how the run ended. Nothing leaves your PC unless you attach it; it shows the
