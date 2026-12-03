@@ -69,6 +69,7 @@ typedef struct {
     int hud;             // HUD_*: unlocked aspect, wider than 16:9: where the HUD's side pieces go
     int pause;           // PAUSE_*: unlocked aspect, wider than 16:9: the pause screens stretched or in the middle
     bool crosshair;      // the visor's aiming crosshair is drawn (off: lock-on and scan markers only; runtime/hle/game.c)
+    bool show_hud;       // the HUD is drawn in play (off: none of it, the helmet's frame too; runtime/nvn/vulkan/exec.c)
     bool fullscreen;
     int res_mode;        // RES_MATCH, RES_FIXED (res_lines), RES_DYNAMIC, RES_Q75/50/25 (share of the display)
     int res_lines;       // RES_FIXED: render height in lines, one of g_res_lines (2160 = 4K)
@@ -126,6 +127,7 @@ typedef struct {
     bool inf_energy;     // Cheats: damage takes no energy, and the energy stays full
     bool inf_missiles;   // Cheats: missiles stay full
     bool inf_power_bombs;  // Cheats: power bombs stay full
+    bool moon_jump;      // Cheats: holding jump (B) lifts Samus at a steady speed, however high (runtime/hle/cheats.c)
     bool unlock_hard;    // Cheats: the new-game Difficulty screen lists Hard without the game finished (issue #64;
                          // runtime/hle/cheats.c rt_frontend_think) - the game saves the unlock, as after a finish
     bool wiimote;        // a Wii Remote (+ Nunchuk) is used when one is found (runtime/hle/wiimote.c)

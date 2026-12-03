@@ -527,6 +527,11 @@ static void tab_display(void) {
     opt_toggle("Crosshair", &g_settings.crosshair, true,
                "The aiming crosshair in the middle of the Combat Visor (and the Pointer control scheme's). Off: no "
                "crosshair; the lock-on, scan and grapple markers still show what you can target.");
+    opt_toggle("HUD", &g_settings.show_hud, true,  // (runtime/nvn/vulkan/exec.c: its draws left out in play)
+               "Off: no HUD while you play - no energy, radar, map or missile readouts, no visor frame or helmet "
+               "around them - just the world, the arm cannon and the visor's glass (water, steam, reflections), for "
+               "screenshots and a clean view. The crosshair goes with it. The pause screens, the map "
+               "and this menu are shown as ever.");
     bool fs = window_fullscreen();
     if (opt_toggle("Fullscreen", &fs, false, "Fills the screen. Also: F11, Alt+Enter or Cmd+Ctrl+F.")) {
         g_settings.fullscreen = fs;
@@ -835,31 +840,6 @@ static void tab_gameplay(void) {
         if (opt_toggle("Discord status", &g_settings.discord, true, d)) settings_save();
     }
 #endif
-    opt_section("Suit");
-    {   // runtime/nvn/vulkan/suitmods.c
-        static const char *const styles[SUIT_STYLES] = {"Original", "Custom"};
-        static const char *const where =
-            "\n\nEvery suit changes: Power, Varia, Gravity and Phazon. You see it on the pause screen's Samus "
-            "(Inventory, X to look closer), in cutscenes and anywhere else she's shown. The visor, the suit's lights, "
-            "the arm cannon in your view and the morph ball keep their colors.\n\nMade from your own game files as the "
-            "suit loads: a change shows within a second.";
-        char d[900];
-        snprintf(d, sizeof d, "Samus' suit in other colors. Original: the game's. Custom: your own, below.%s", where);
-        opt_choice("Suit colors", &g_settings.suit_style, styles, SUIT_STYLES, SUIT_ORIGINAL, d, true);
-        if (g_settings.suit_style == SUIT_CUSTOM) {
-            opt_indent(1);
-            snprintf(d, sizeof d, "The helmet's color: its shell, the brow over the visor and the bulbs at its "
-                                  "sides.%s", where);
-            opt_choice("Helmet", &g_settings.suit_helmet, g_suit_color_names, N_SUIT_COLORS, SUIT_COLOR_BLUE, d, true);
-            snprintf(d, sizeof d, "The armor's color: the Power Suit's chest and shoulders (maroon), the Varia and "
-                                  "Gravity Suits' chest, the Phazon Suit's light plates.%s", where);
-            opt_choice("Armor", &g_settings.suit_armor, g_suit_color_names, N_SUIT_COLORS, SUIT_COLOR_RED, d, true);
-            snprintf(d, sizeof d, "The rest of the suit: the gold arms and legs, the Varia Suit's shoulders, the "
-                                  "Gravity Suit's purple, the Phazon Suit's dark body.%s", where);
-            opt_choice("Body", &g_settings.suit_body, g_suit_color_names, N_SUIT_COLORS, SUIT_COLOR_WHITE, d, true);
-            opt_indent(-1);
-        }
-    }
     opt_end();
 }
 
@@ -975,9 +955,49 @@ static void open_mods_folder(void) {
 
 // Mods: emulator mods (runtime/mods.c - game files and cheat files made for Ryujinx / yuzu and the Switch, a folder
 // each in mods/: switched on and off, in order) and texture mods (runtime/nvn/vulkan/texmods.c)
+// Samus' suit colors (runtime/nvn/vulkan/suitmods.c): the Mods tab's first section, a mod built in
+static void suit_rows(void) {
+    opt_section("Suit");
+    {   // runtime/nvn/vulkan/suitmods.c
+        static const char *const styles[SUIT_STYLES] = {"Original", "Custom"};
+        static const char *const where =
+            "\n\nEvery suit changes: Power, Varia, Gravity and Phazon. You see it on the pause screen's Samus "
+            "(Inventory, X to look closer), in cutscenes and anywhere else she's shown. The visor, the suit's lights, "
+            "the arm cannon in your view and the morph ball keep their colors.\n\nMade from your own game files as the "
+            "suit loads: a change shows within a second.";
+        char d[900];
+        snprintf(d, sizeof d, "Samus' suit in other colors. Original: the game's. Custom: your own, below.%s", where);
+        opt_choice("Suit colors", &g_settings.suit_style, styles, SUIT_STYLES, SUIT_ORIGINAL, d, true);
+        if (opt_button("Random colors",
+                       "Picks a helmet, armor and body color at random (Custom, each one other than before) - press "
+                       "it again for another set. Your colors so far are replaced.")) {
+            int *part[3] = {&g_settings.suit_helmet, &g_settings.suit_armor, &g_settings.suit_body};
+            for (int k = 0; k < 3; k++) {
+                int c = (int)SDL_rand(N_SUIT_COLORS - 1);  // (one of the others: the current one skipped)
+                *part[k] = c >= *part[k] ? c + 1 : c;
+            }
+            g_settings.suit_style = SUIT_CUSTOM;
+        }
+        if (g_settings.suit_style == SUIT_CUSTOM) {
+            opt_indent(1);
+            snprintf(d, sizeof d, "The helmet's color: its shell, the brow over the visor and the bulbs at its "
+                                  "sides.%s", where);
+            opt_choice("Helmet", &g_settings.suit_helmet, g_suit_color_names, N_SUIT_COLORS, SUIT_COLOR_BLUE, d, true);
+            snprintf(d, sizeof d, "The armor's color: the Power Suit's chest and shoulders (maroon), the Varia and "
+                                  "Gravity Suits' chest, the Phazon Suit's light plates.%s", where);
+            opt_choice("Armor", &g_settings.suit_armor, g_suit_color_names, N_SUIT_COLORS, SUIT_COLOR_RED, d, true);
+            snprintf(d, sizeof d, "The rest of the suit: the gold arms and legs, the Varia Suit's shoulders, the "
+                                  "Gravity Suit's purple, the Phazon Suit's dark body.%s", where);
+            opt_choice("Body", &g_settings.suit_body, g_suit_color_names, N_SUIT_COLORS, SUIT_COLOR_WHITE, d, true);
+            opt_indent(-1);
+        }
+    }
+}
+
 static void tab_mods(void) {
     if (ImGui::IsWindowAppearing()) mods_scan();  // (the folder as it is when the tab opens)
     opt_begin("##mods", ImGui::GetFontSize() / 34);
+    suit_rows();
     opt_section("Emulator mods");
     static const char *how =
         "Mods made for the Switch emulators (Ryujinx, yuzu and its successors) or a modded Switch: game file mods from "
@@ -1131,6 +1151,9 @@ static void tab_cheats(void) {
                "found room for).");
     opt_toggle("Infinite power bombs", &g_settings.inf_power_bombs, false,
                "Power bombs stay full once you have them.");
+    opt_toggle("Moon jump", &g_settings.moon_jump, false,  // (runtime/hle/cheats.c moon_jump_frame)
+               "Hold jump (B; your binding for it on a keyboard) and Samus keeps rising, however high - over walls, "
+               "up to ledges, out of pits. Let go and she falls as usual. In the Morph Ball it lifts the ball too.");
     opt_section("Unlocks");
     opt_toggle("Hard difficulty", &g_settings.unlock_hard, false,  // (runtime/hle/cheats.c rt_frontend_think; #64)
                "Hard on the new-game Difficulty screen without finishing the game first. It's the game's own Hard: "
