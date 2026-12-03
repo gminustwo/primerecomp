@@ -1,0 +1,50 @@
+# Project sync: keeps the "PrimeRecomp issues" project (github.com/orgs/gminustwo/projects/1) in step with the issues -
+# tools/project_sync.py says which statuses it sets and when (new issues added, waiting labels, reopened and closed
+# issues, fixes pushed to main); any other status set by hand is left alone. Runs every 30 minutes (GitHub may start a
+# scheduled run late), right away when an issue is opened, reopened, closed or (un)labeled, and on each push to main.
+#
+# Needs the repository secret PROJECT_TOKEN: the workflow's own token can't reach an organization's projects. A
+# fine-grained token with resource owner gminustwo, read access to this repository, and Organization permissions >
+# Projects: Read and write (or a classic token with the project scope). Without it the job only warns.
+#
+# Security: the script reads issue numbers, labels and states and the pushed commits' first lines (matched against a
+# pattern), never issue text, and changes nothing but the project's items. No pull request code is checked out.
+#
+# workflow_dispatch (Actions tab or `gh workflow run project_sync.yml`) runs it by hand; dry run (the default) only
+# prints the changes in the job's log and summary.
+name: Project sync
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the changes instead of making them
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:  # (scheduled runs one at a time; an issue or push event always gets its own run)
+  group: project-sync-${{ github.event_name == 'schedule' && 'schedule' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: tools/project_sync.py
+          sparse-checkout-cone-mode: false
+      - name: Sync the project
+        env:
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: python3 -I tools/project_sync.py
