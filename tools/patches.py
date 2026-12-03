@@ -43,6 +43,12 @@ PATCHES = {a: _step for a in STEP_SITES}
 # times 3.5) gets the same dt * 60 (runtime/hle/game.c rt_air_drag): unchanged at 60.
 PATCHES[0x7000cee3ec] = lambda gen, a: '{ extern void rt_air_drag(Cpu *); rt_air_drag(c); }'
 
+# CPlayerMP1::GetActualBallMaxVelocity(mgr, dt), the ball camera's estimate of the Morph Ball's top speed: a formula
+# for the game's 1/60 s tick, which at 120 underwater came out at 4.000001 - and the camera divides by it minus 4:
+# its distance jumped every tick (issue #105). Its `fmul s3, s2, s8` (acceleration times dt) takes 1/60 for dt
+# (runtime/hle/game.c rt_ball_top_speed): unchanged at 60.
+PATCHES[0x7000cf1a10] = lambda gen, a: '{ extern void rt_ball_top_speed(Cpu *); rt_ball_top_speed(c); }'
+
 # CStateManager::BeginFrame (every gameplay frame; it also steps a running autosave): `mov x19, x0`, then the
 # runtime's debug autosave (runtime/hle/game.c rt_debug_autosave, LARECOMP_AUTOSAVE_AT) - saving tested without
 # reaching a save station.

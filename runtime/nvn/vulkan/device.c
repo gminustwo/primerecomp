@@ -668,17 +668,34 @@ static void *pc_saver(void *arg) {
 }
 
 // ================================================================== swapchain
+// A window nobody is watching: hidden (scripted test runs), minimized or covered. There FIFO hurts: every submission
+// queued behind the one waiting for a window image, so the game's fence waits followed the presentation engine, and a
+// throttled compositor slowed the whole game (4-21 fps with the GPU mostly idle).
+static bool present_unwatched(void) {
+    static int hidden = -1;
+    if (hidden < 0) hidden = getenv("LARECOMP_HIDDEN") != NULL;
+    return hidden || (window && (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)));
+}
+
 static VkPresentModeKHR present_mode(void) {
-    // V-Sync on (Video tab, the default): MAILBOX - the game paces itself (game.c game_pace_present), and with FIFO
-    // every submission queued behind the one waiting for a window image, so the game's fence waits followed the
-    // presentation engine: a throttled / captured / busy compositor slowed the whole game (4-21 fps with the GPU
-    // mostly idle; mailbox: 60). No tearing. V-Sync off: IMMEDIATE, each frame shown when it's done (tearing), else
-    // MAILBOX. FIFO where those aren't offered (it always is). LARECOMP_VK_PRESENT=fifo|immediate|mailbox to choose.
-    const char *e = getenv("LARECOMP_VK_PRESENT");
-    VkPresentModeKHR want = VK_PRESENT_MODE_MAILBOX_KHR, then = VK_PRESENT_MODE_FIFO_KHR;
-    if (e) want = !strcmp(e, "mailbox") ? VK_PRESENT_MODE_MAILBOX_KHR : !strcmp(e, "immediate") ? VK_PRESENT_MODE_IMMEDIATE_KHR
-                                                                         : VK_PRESENT_MODE_FIFO_KHR;
-    else if (!g_settings.vsync) want = VK_PRESENT_MODE_IMMEDIATE_KHR, then = VK_PRESENT_MODE_MAILBOX_KHR;
+    // V-Sync on (Video tab, the default): FIFO, the display's own V-Sync - each frame waits for a refresh. It used to
+    // be MAILBOX (the game paces itself: game.c game_pace_present), which NVIDIA's driver doesn't take for V-Sync: on a
+    // G-Sync / VRR display, frames on time tore all the same (issues #108, #118: forcing V-Sync in NVIDIA's control
+    // panel fixed it), and against the game's own timer a frame now and then slipped a refresh (#97: judder at a
+    // steady 60). MAILBOX still where nobody watches (present_unwatched). V-Sync off: IMMEDIATE, each frame shown when
+    // it's done (tearing), else MAILBOX. FIFO where those aren't offered (it always is).
+    // LARECOMP_VK_PRESENT=fifo|immediate|mailbox to choose.
+    const char *e = getenv("LARECOMP_VK_PRESENT"), *why = "V-Sync on";
+    VkPresentModeKHR want = VK_PRESENT_MODE_FIFO_KHR, then = VK_PRESENT_MODE_FIFO_KHR;
+    if (e) {
+        want = !strcmp(e, "mailbox") ? VK_PRESENT_MODE_MAILBOX_KHR : !strcmp(e, "immediate") ? VK_PRESENT_MODE_IMMEDIATE_KHR
+                                                                     : VK_PRESENT_MODE_FIFO_KHR;
+        why = "LARECOMP_VK_PRESENT";
+    } else if (!g_settings.vsync) {
+        want = VK_PRESENT_MODE_IMMEDIATE_KHR, then = VK_PRESENT_MODE_MAILBOX_KHR, why = "V-Sync off";
+    } else if (present_unwatched()) {
+        want = VK_PRESENT_MODE_MAILBOX_KHR, why = "V-Sync on, the window hidden, minimized or covered";
+    }
     uint32_t n = 0;
     vkGetPhysicalDeviceSurfacePresentModesKHR(g_vk.phys, g_vk.surface, &n, NULL);
     VkPresentModeKHR m[16];
@@ -687,15 +704,18 @@ static VkPresentModeKHR present_mode(void) {
     bool has_want = false, has_then = false;
     for (uint32_t i = 0; i < n; i++) has_want |= m[i] == want, has_then |= m[i] == then;
     VkPresentModeKHR got = has_want ? want : has_then ? then : VK_PRESENT_MODE_FIFO_KHR;
-    static int logged = -1;  // (the log says which: FIFO makes the game's fence waits follow the display, see above)
-    if ((int)got != logged) {
+    static int logged = -1;  // (the log says which and why, and the display's refresh rate: tearing / judder reports)
+    static const char *logged_why;
+    if ((int)got != logged || why != logged_why) {
         static const char *const name[] = {"immediate", "mailbox", "fifo", "fifo relaxed"};
         char offered[128] = "";
         for (uint32_t i = 0; i < n; i++)
             snprintf(offered + strlen(offered), sizeof offered - strlen(offered), "%s%s", i ? ", " : "",
                      m[i] < 4 ? name[m[i]] : "other");
-        LOG("[vk] present mode %s (offered: %s)\n", got < 4 ? name[got] : "other", offered);
-        logged = (int)got;
+        const SDL_DisplayMode *dm = window ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : NULL;
+        LOG("[vk] present mode %s (%s; offered: %s), display %.2f Hz\n", got < 4 ? name[got] : "other", why, offered,
+            dm ? dm->refresh_rate : 0.0f);
+        logged = (int)got, logged_why = why;
     }
     return got;
 }
@@ -705,8 +725,11 @@ static VkPresentModeKHR present_mode(void) {
 static bool g_frame_wants_hdr;
 static bool hdr_wanted(void) { return g_frame_wants_hdr && g_vk.colorspace_ext; }
 
-// what create_swapchain chose from: V-Sync, HDR (a change makes a new swapchain: vk_frame_begin)
-static int present_key(void) { return g_settings.vsync | hdr_wanted() << 1; }
+// what create_swapchain chose from: V-Sync, HDR, whether anyone watches with V-Sync on (a change makes a new
+// swapchain: vk_frame_begin)
+static int present_key(void) {
+    return g_settings.vsync | hdr_wanted() << 1 | (g_settings.vsync && present_unwatched()) << 2;
+}
 static int sc_present_key = -1;
 
 static void create_swapchain(void) {

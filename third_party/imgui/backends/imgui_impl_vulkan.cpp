@@ -707,6 +707,22 @@ bool ImGui_ImplVulkan_CreateFontsTexture()
         alloc_info.allocationSize = IM_MAX(v->MinAllocationSize, req.size);
         alloc_info.memoryTypeIndex = ImGui_ImplVulkan_MemoryType(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, req.memoryTypeBits);
         err = vkAllocateMemory(v->Device, &alloc_info, v->Allocator, &backend_tex->Memory);
+        if (err != VK_SUCCESS)
+        {
+            // PrimeRecomp: video memory full (the in-game menu's font, made the first time the menu opens, possibly
+            // long into play on a small laptop GPU): system memory instead, any type the image allows that isn't
+            // device-local. Left without memory, the image's upload wrote to GPU address 0 and the device was lost
+            // (issue #143).
+            check_vk_result(err);
+            VkPhysicalDeviceMemoryProperties prop;
+            vkGetPhysicalDeviceMemoryProperties(v->PhysicalDevice, &prop);
+            for (uint32_t i = 0; i < prop.memoryTypeCount && err != VK_SUCCESS; i++)
+                if ((req.memoryTypeBits & (1u << i)) && !(prop.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
+                {
+                    alloc_info.memoryTypeIndex = i;
+                    err = vkAllocateMemory(v->Device, &alloc_info, v->Allocator, &backend_tex->Memory);
+                }
+        }
         check_vk_result(err);
         err = vkBindImageMemory(v->Device, backend_tex->Image, backend_tex->Memory, 0);
         check_vk_result(err);

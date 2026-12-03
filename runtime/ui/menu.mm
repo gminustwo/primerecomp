@@ -504,7 +504,7 @@ static void tab_display(void) {
         opt_choice("Aspect ratio", &g_settings.aspect, aspects, 2, ASPECT_UNLOCKED,
                    "Unlocked: a window wider than 16:9 - an ultrawide screen, 21:9 or 32:9 - shows more of the world "
                    "to the sides instead of black bars. The HUD keeps its shape (HUD position: where its side pieces "
-                   "go), the pause screens fill the screen (Pause screen), and the title screen stays 16:9. Original "
+                   "go), the pause screens stay in the middle 16:9 (Pause screen), and the title screen stays 16:9. Original "
                    "16:9: the game's own framing, with bars.");
     }
     {   // (runtime/nvn/vulkan/exec.c hud_side)
@@ -517,11 +517,12 @@ static void tab_display(void) {
                    "in the middle.");
     }
     {   // (runtime/nvn/vulkan/exec.c pause_fill)
-        const char *fits[] = {"Fill the screen", "Middle 16:9"};
-        opt_choice("Pause screen", &g_settings.pause, fits, 2, PAUSE_FILL,
+        const char *fits[] = {"Stretched", "Middle 16:9"};
+        opt_choice("Pause screen", &g_settings.pause, fits, 2, PAUSE_MIDDLE,
                    "On a screen wider than 16:9, with the aspect ratio unlocked: the map and the pause menu "
-                   "(inventory, log book, options). Fill the screen: stretched sideways to the screen's edges - on a "
-                   "32:9 screen, twice as wide. Middle 16:9: as the game draws them, in the middle of the screen.");
+                   "(inventory, log book, options). Middle 16:9: as the game draws them, in the middle of the screen, "
+                   "with the world dimmed at the sides. Stretched: stretched sideways to the screen's edges - on a "
+                   "32:9 screen, twice as wide.");
     }
     opt_toggle("Crosshair", &g_settings.crosshair, true,
                "The aiming crosshair in the middle of the Combat Visor (and the Pointer control scheme's). Off: no "
@@ -1115,9 +1116,10 @@ static void tab_cheats(void) {
             g_settings.hint_seconds = g_hint_waits[hi];
     }
     opt_toggle("Hint on L3", &g_settings.hint_on_l3, true,
-               "Pressing the left stick in and letting go (keyboard: H - or whatever you bind to Left stick press, "
+               "Holding the left stick in for a moment (keyboard: H - or whatever you bind to Left stick press, "
                "Controls tab) shows the next hint now: the one the game is counting down to, or the last one again if you're still "
-               "on your way. The game itself does nothing with that button.\n\nNeeds the game's own Hint System "
+               "on your way. A quick click does nothing, so clicking the stick while running doesn't bring hints "
+               "back. The game itself does nothing with that button.\n\nNeeds the game's own Hint System "
                "option on (pause menu, Options), and a hint the game has for you - early on, and right after you've "
                "found what the last one pointed to, there may be none.");
     opt_section("Samus");

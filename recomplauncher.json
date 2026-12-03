@@ -165,10 +165,10 @@
       "label": "Pause screen",
       "group": "Video",
       "choices": [
-        {"label": "Fill window", "set": {"pause": "fill"}},
-        {"label": "Middle 16:9", "set": {"pause": "middle"}}
+        {"label": "Middle 16:9", "set": {"pause": "middle"}},
+        {"label": "Stretched", "set": {"pause": "fill"}}
       ],
-      "defaults": {"pause": "fill"}
+      "defaults": {"pause": "middle"}
     },
     {
       "id": "crosshair",
@@ -561,7 +561,7 @@
     },
     {
       "id": "hint_on_l3",
-      "label": "Show hint with left stick",
+      "label": "Show hint by holding the left stick in",
       "group": "Gameplay",
       "choices": [
         {"label": "Off", "set": {"hint_on_l3": "0"}},

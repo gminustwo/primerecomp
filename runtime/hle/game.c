@@ -61,6 +61,23 @@ void rt_air_drag(Cpu *c) {
     c->v[8] = (__uint128_t)rb;
 }
 
+// CPlayerMP1::GetActualBallMaxVelocity(mgr, dt) (tools/patches.py, 0x7000cf1a10 `fmul s3, s2, s8`): the ball camera's
+// estimate of the Morph Ball's top speed (CBallCameraMP1::UpdatePlayerMovement), max + friction - friction * mass *
+// max / (acceleration * dt) - a formula for the game's 1/60 s tick. The ball's own physics scale their friction by
+// dt * 60, so its real top speed is the same at any frame rate, but the estimate fell with dt: underwater
+// (acceleration 8000, friction 0.25, max 15, mass 200) from 9.625 at 60 to 4.000001 at 120, and the camera divides the
+// ball's speed above 4 by (estimate - 4) - its distance and spring jumped every tick (issue #105: the camera shaking in
+// Morph Ball underwater, only at 120). s3 = acceleration (s2) times 1/60: bit for bit the game's at 60 (its dt is
+// 0x3c888889 there), the same estimate at any frame rate.
+void rt_ball_top_speed(Cpu *c) {
+    float a, r;
+    uint32_t ab = (uint32_t)c->v[2], rb;
+    memcpy(&a, &ab, 4);
+    r = a * (1.0f / 60.0f);
+    memcpy(&rb, &r, 4);
+    c->v[3] = (__uint128_t)rb;
+}
+
 // CGameArchitectureSupport::Update: each frame adds the elapsed time it measured (at most one tick) to an
 // accumulator and runs a simulation tick per full tick in it. (debug) LARECOMP_TICK_LOG=<from frame>:<frames>: per
 // frame, that elapsed time and the passes of its tick loop the frame before ("[tick]").
@@ -289,6 +306,24 @@ static void rt_fluid_fx(Cpu *c) {
             (unsigned long long)water, box[0], box[1], box[2], box[3], box[4], box[5], m ? m[3] : 0, m ? m[7] : 0, m ? m[11] : 0);
     }
     g_fluid_fx(c);
+}
+
+// (debug) LARECOMP_BALLCAM_LOG=1: CBallCameraMP1::Think (a virtual call: hle_override) - after each tick the ball moves,
+// its estimate of the ball's top speed (+0x3f0, rt_ball_top_speed), the ball's speed (+0x3ec), the factor its distance
+// follows (+0x40c) and that distance (+0x294), with the tick's dt ("[ballcam]", issue #105; at most 3000 lines)
+static GuestFn g_ballcam_think;
+static void rt_ballcam_think(Cpu *c) {
+    uint64_t cam = c->x[0];
+    uint32_t dtb = (uint32_t)c->v[0];  // (Think(float dt, CStateManager &): dt in s0)
+    g_ballcam_think(c);
+    static int n;
+    if (n >= 3000 || !GUEST_PTR_OK(cam)) return;
+    const float *f = (const float *)(uintptr_t)cam;
+    float dt, top = f[0x3f0 / 4], speed = f[0x3ec / 4], factor = f[0x40c / 4], dist = f[0x294 / 4];
+    memcpy(&dt, &dtb, 4);
+    if (speed < 0.5f) return;
+    n++;
+    LOG("[ballcam] dt %.5f top speed %.6f, speed %.3f, factor %.3f, distance %.3f\n", dt, top, speed, factor, dist);
 }
 
 // ... and each water in the area once, as it thinks (CScriptWaterMP1::Think: a virtual call), with its box ("[water]"):
@@ -888,6 +923,12 @@ void game_hooks_init(void) {  // (each boot, after dispatch_init)
             hle_override(b, rt_ball_trigger_think, "CScriptBallTriggerMP1::Think");
             thooked2 = true;
         }
+    }
+    if (getenv("LARECOMP_BALLCAM_LOG")) {
+        uint64_t b = guest_sym("_ZN14CBallCameraMP15ThinkEfR13CStateManager");
+        static bool bhooked;
+        g_ballcam_think = dispatch_lookup(b);
+        if (g_ballcam_think && !bhooked) hle_override(b, rt_ballcam_think, "CBallCameraMP1::Think"), bhooked = true;
     }
     if (getenv("LARECOMP_LOG_FLUID")) {
         uint64_t f = guest_sym("_ZN10CPlayerMP112FluidFXThinkEN9CActorMP111EFluidStateER15CScriptWaterMP1R13CStateManager");
