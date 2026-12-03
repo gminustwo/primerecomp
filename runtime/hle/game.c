@@ -840,7 +840,7 @@ static void rt_beam_fire(Cpu *c) {
     X(2, "_ZNK21CReticlePointerCenter4DrawERK9CMatrix3fRK13CStateManagerRKN15NGuiReticlesMP111SUpdateDataE")
 static GuestFn g_crosshair_draw[3];
 #define CROSSHAIR_FN(i, s) \
-    static void rt_crosshair_draw##i(Cpu *c) { if (g_settings.crosshair) g_crosshair_draw[i](c); }
+    static void rt_crosshair_draw##i(Cpu *c) { if (g_settings.crosshair && g_settings.show_hud) g_crosshair_draw[i](c); }
 CROSSHAIRS(CROSSHAIR_FN)
 
 void game_hooks_init(void) {  // (each boot, after dispatch_init)

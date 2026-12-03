@@ -73,10 +73,13 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
 - Any cutscene skippable
 - Discord status: your Discord profile shows the world Samus is in, your item percentage and how long you've played,
   when the Discord app is running on the same computer (F1 menu, Gameplay tab: Discord status; on by default)
-- Suit colors (F1 menu, Gameplay tab): Samus' suit - all four of them - in your own colors for the helmet, the
-  armor and the rest; recolored from your own game files as the suit loads, seen on the pause screen's Samus and in
+- Suit colors (F1 menu, Mods tab): Samus' suit - all four of them - in your own colors for the helmet, the
+  armor and the rest, or a random set at the press of a button; recolored from your own game files as the suit
+  loads, seen on the pause screen's Samus and in
   cutscenes
-- Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, a hint timer that cuts the game's
+- No HUD (F1 menu, Video tab: HUD): just the world and the arm cannon, for screenshots and a clean view
+- Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, moon jump (hold jump to keep rising),
+  a hint timer that cuts the game's
   15-40 minute wait for a hint down to as little as a second, and L3 held (keyboard: H) to show the next hint at once;
   Samus' upgrades set as you like - missiles, power bombs, energy tanks, suit, beams, visors, morph ball upgrades,
   artifacts - or all unlocked at once; Hard difficulty on the new-game Difficulty screen without finishing the game

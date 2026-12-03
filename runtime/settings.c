@@ -38,6 +38,7 @@ Settings g_settings = {
     .vsync = true,
     .hint_on_l3 = true,
     .crosshair = true,
+    .show_hud = true,
     .texture_mods = true,
     .hdr_peak = 1000,
     .hdr_paper = 200,
@@ -247,6 +248,7 @@ void settings_load(void) {
             g_settings.weapon_fov = atoi(val) < FOV_MIN ? FOV_MIN : atoi(val) > FOV_MAX ? FOV_MAX : atoi(val);
         else if (!strcmp(key, "skippable_cutscenes")) g_settings.skippable_cutscenes = atoi(val) != 0;
         else if (!strcmp(key, "crosshair")) g_settings.crosshair = atoi(val) != 0;
+        else if (!strcmp(key, "show_hud")) g_settings.show_hud = atoi(val) != 0;
         else if (!strcmp(key, "hint_on_l3")) g_settings.hint_on_l3 = atoi(val) != 0;
         else if (!strcmp(key, "hint_seconds")) g_settings.hint_seconds = g_hint_waits[settings_hint_wait_index(atoi(val))];
         else if (!strcmp(key, "hint_minutes"))  // (before 2026-10-29: whole minutes)
@@ -254,6 +256,7 @@ void settings_load(void) {
         else if (!strcmp(key, "infinite_energy")) g_settings.inf_energy = atoi(val) != 0;
         else if (!strcmp(key, "infinite_missiles")) g_settings.inf_missiles = atoi(val) != 0;
         else if (!strcmp(key, "infinite_power_bombs")) g_settings.inf_power_bombs = atoi(val) != 0;
+        else if (!strcmp(key, "moon_jump")) g_settings.moon_jump = atoi(val) != 0;
         else if (!strcmp(key, "unlock_hard")) g_settings.unlock_hard = atoi(val) != 0;
         else if (!strcmp(key, "wiimote")) g_settings.wiimote = atoi(val) != 0;
         else if (!strcmp(key, "wiimote_mid")) sscanf(val, "%f %f", &g_settings.wiimote_mid[0], &g_settings.wiimote_mid[1]);
@@ -409,7 +412,7 @@ static void write_settings(void *o) {
     put(o, "gamma = %.2f\n", g_settings.gamma);
     put(o, "fov = %d\nweapon_fov = %d\nskippable_cutscenes = %d\ngyro = %d\n", g_settings.fov, g_settings.weapon_fov,
             g_settings.skippable_cutscenes, g_settings.gyro);
-    put(o, "crosshair = %d\n", g_settings.crosshair);
+    put(o, "crosshair = %d\nshow_hud = %d\n", g_settings.crosshair, g_settings.show_hud);
     put(o, "discord_status = %d\nachievements = %d\ncompletion_hidden = %d\n", g_settings.discord, g_settings.achievements,
         g_settings.completion_hidden);
     put(o, "mouse_aim = %d\nmouse_sens = %.2f\nmouse_invert = %d\n", g_settings.mouse_aim, g_settings.mouse_sens,
@@ -422,6 +425,7 @@ static void write_settings(void *o) {
     put(o, "hint_seconds = %d\nhint_on_l3 = %d\ninfinite_energy = %d\ninfinite_missiles = %d\ninfinite_power_bombs = %d\n",
             g_settings.hint_seconds, g_settings.hint_on_l3, g_settings.inf_energy, g_settings.inf_missiles,
             g_settings.inf_power_bombs);
+    put(o, "moon_jump = %d\n", g_settings.moon_jump);
     put(o, "unlock_hard = %d\n", g_settings.unlock_hard);
     put(o, "wiimote = %d\nwiimote_mid = %.4f %.4f\nwiimote_area = %.2f\nwiimote_smooth = %.2f\n", g_settings.wiimote,
             g_settings.wiimote_mid[0], g_settings.wiimote_mid[1], g_settings.wiimote_area, g_settings.wiimote_smooth);

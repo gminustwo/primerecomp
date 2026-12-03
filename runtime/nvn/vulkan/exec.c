@@ -5677,6 +5677,20 @@ static void draw_(CmdRec *r, bool indexed) {
         if (g_debug_frame && getenv("LARECOMP_LOG_FSHASH")) LOG("[fshash] fs=%llx hash %016llx\n", (unsigned long long)fs, (unsigned long long)last_hash);
         g_cur_fs_hash = last_hash, g_cur_fs_addr = fs;
     }
+    // HUD off (Gameplay tab; after Fl4sh's Eden cheat "Toggle HUD On-Off", which patches the game's GUI camera in code
+    // a recompiled game doesn't run): in play, the HUD's own draws into the window's image are left out - its pieces
+    // and readouts, the helmet's frame: depth ranges up to 5/1024 (ui_boxed, on_glass). The visor's glass past them
+    // (its films, Samus' face), the world and the arm cannon stay; the pause screens and the map aren't play. The
+    // helmet's dark outline (helmet_outline) too, past those depths, and the helmet frame's shape that the world pass
+    // draws black first (d969b68a223c66ae, the frame's 7314 vertices: a black band along the top and bottom edges once
+    // the frame itself was gone); the crosshair goes with the HUD (game.c).
+    if (!g_settings.show_hud) {
+        bool hud = st.rt.ncolor && st.rt.color[0] && renderer_texture_presented(st.rt.color[0]) &&
+                   (st.depth_range[0][1] < 5.1f / 1024 || helmet_outline(r));
+        bool frame_shape = g_cur_fs_hash == 0xd969b68a223c66aeull && r->x[2] == 7314;
+        extern bool game_in_play(void);  // runtime/hle/game.c
+        if ((hud || frame_shape) && game_in_play()) SKIP(SKIP_LIST);
+    }
     if (g_debug_frame) debug_draw(pr, r, indexed);
     else {  // (debug) LARECOMP_LOG_RT=<w>x<h>: every draw into a target that size, every frame (the water simulation's)
         static int lw = -1, lh;

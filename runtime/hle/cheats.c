@@ -413,6 +413,46 @@ static void debug_damage(Cpu *c, uint64_t ps) {
     cur++;
 }
 
+// ---- Moon jump (after Fl4sh's Eden cheat of that name, which patches the game's code - code a recompiled game doesn't
+// run): while the game's B - jump - is held in play, Samus' upward speed is kept at MOON_SPEED or more, so she rises
+// for as long as it's held, however high; let go, she falls as ever. Her velocity through the game's own
+// CPhysicsActorMP1::GetVelocityWR (a reference) / SetVelocityWR (the upward part, y, only: steering stays hers), before
+// the player thinks each frame. LARECOMP_MOON_LOG=1: the velocity of the first frames of each hold.
+#define MOON_SPEED 9.0f  // (units a second: a jump's own start is about 10)
+static float *g_moon_vel;   // (guest memory: SetVelocityWR's vector)
+
+RT_ON_RESET(moon_reset) { g_moon_vel = NULL; }
+
+static void moon_jump_frame(Cpu *c) {
+    extern _Atomic uint64_t g_input_buttons;  // (runtime/hle/input.c: the Switch buttons the game was given; B bit 1)
+    extern uint64_t game_player(void);        // (runtime/hle/game.c: the CPlayerMP1 of the latest gameplay frame)
+    static int held, logged = -1;
+    if (logged < 0) logged = getenv("LARECOMP_MOON_LOG") ? 0 : 1000;
+    uint64_t pl = game_player(), sm = c->x[0];
+    if (!(g_input_buttons & 2) || !GUEST_PTR_OK(pl)) { held = 0; return; }
+    if (!g_moon_vel) g_moon_vel = hle_alloc(16);
+    Cpu *saved = malloc(sizeof *saved);
+    *saved = *c;
+    c->x[0] = pl, c->x[1] = sm;
+    guest_call(c, guest_sym("_ZNK16CPhysicsActorMP113GetVelocityWRERK13CStateManager"));
+    float v[3] = {0, 0, 0};  // (it returns a reference: the velocity's address in x0, a zero vector's without one)
+    uint64_t vp = c->x[0];
+    if (vp >= GUEST_LO && vp + 12 <= GUEST_HI && !(vp & 3)) memcpy(v, (const void *)(uintptr_t)vp, 12);
+    if (logged < 600 && held < 20) {
+        LOG("[cheat] moon jump: frame %d of the hold, velocity %.2f %.2f %.2f\n", held, v[0], v[1], v[2]);
+        logged++;
+    }
+    held++;
+    if (v[1] < MOON_SPEED) {
+        g_moon_vel[0] = v[0], g_moon_vel[1] = MOON_SPEED, g_moon_vel[2] = v[2];
+        *c = *saved;
+        c->x[0] = pl, c->x[1] = sm, c->x[2] = (uint64_t)(uintptr_t)g_moon_vel;
+        guest_call(c, guest_sym("_ZN16CPhysicsActorMP113SetVelocityWRER13CStateManagerRK9CVector3f"));
+    }
+    *c = *saved;
+    free(saved);
+}
+
 // Each frame, from CStateManager::BeginFrame (runtime/hle/game.c rt_debug_autosave: the state manager in x0)
 void cheats_frame(Cpu *c) {
     { extern void atmo_cheats_frame(void); atmo_cheats_frame(); }  // (the mods' Atmosphere cheat files: atmocheats.c)
@@ -443,5 +483,6 @@ void cheats_frame(Cpu *c) {
     }
     if (g_settings.inf_missiles) refill(ps, ITEM_MISSILES);
     if (g_settings.inf_power_bombs) refill(ps, ITEM_POWER_BOMBS);
+    if (g_settings.moon_jump) moon_jump_frame(c);
     hint_frame(gs);
 }
