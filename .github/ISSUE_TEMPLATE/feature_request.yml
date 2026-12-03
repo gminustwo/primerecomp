@@ -25,5 +25,5 @@ body:
     id: version
     attributes:
       label: PrimeRecomp version
-      description: In the lower right corner of the start screen, e.g. "Version 0.1.4".
-      placeholder: "0.1.4"
+      description: In the lower right corner of the start screen, e.g. "Version 0.2.0".
+      placeholder: "0.2.0"

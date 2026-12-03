@@ -16,7 +16,7 @@ On an RX 7600 XT with Linux's RADV driver, the map screen showed dark 8 x 8-pixe
 leaves out the map's edge-smoothing pass on RX 7000 cards with RADV, which made the map right for the reporter (its
 edges are a little rougher there). RX 9000 cards (RDNA 4) showed the same on the map, and in play: near-black
 stair-stepped pixels along every glowing edge - door rims, the arm cannon's stripes, holograms - from the
-edge-smoothing pass over the visor's glow. The next release leaves out the map's pass on RX 7000 and RX 9000 cards with
+edge-smoothing pass over the visor's glow. v0.2.0 leaves out the map's pass on RX 7000 and RX 9000 cards with
 RADV, and the glow's pass on RX 9000 cards. The cause in the driver is still unknown. If you still see the blocks or
 dark edges, please add your `primerecomp.log` to the issue.
 
