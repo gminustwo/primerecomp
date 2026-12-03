@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "codepatch.h"
+#include "gamebuild.h"
 #include "rt.h"
 
 Module g_modules[4];
@@ -49,6 +51,8 @@ static uint8_t *read_file(const char *path, size_t *len) {
     return p;
 }
 
+static bool g_patch_used[64];  // (a mod's code patch applied to one of the modules, or unreadable: logged)
+
 static void load_nso(Module *m, const char *path, uint64_t base) {
     size_t len;
     uint8_t *raw = read_file(path, &len);
@@ -67,6 +71,27 @@ static void load_nso(Module *m, const char *path, uint64_t base) {
             if (got != seg[i][2]) FATAL("lz4 %s seg %d: %zu != %u\n", path, i, got, seg[i][2]);
         } else {
             memcpy(dst, raw + seg[i][0], seg[i][2]);
+        }
+    }
+    {   // code patches from mods (runtime/codepatch.h), as Atmosphere applies them: on the loaded image, before it's
+        // relocated - their code changes are built into the game code too (runtime/gamebuild.c), their data's here
+        uint8_t id[32];
+        memcpy(id, raw + 0x40, 32);
+        const char *patch[64];
+        int np = gamebuild_code_patches(patch, 64);
+        for (int i = 0; i < np && i < 64; i++) {
+            int changes;
+            size_t bytes;
+            char why[160];
+            bool mine = codepatch_apply(patch[i], id, (uint8_t *)base, (size_t)size, &changes, &bytes, why, sizeof why);
+            if (mine) {
+                g_patch_used[i] = true;
+                LOG("[mods] code patch %s on %s: %d change(s), %zu bytes%s%s\n", patch[i], m->name, changes, bytes,
+                    why[0] ? "; " : "", why);
+            } else if (!strstr(why, "made for build")) {  // (another module's: said once, at the end, if none's)
+                g_patch_used[i] = true;
+                LOG("[mods] code patch %s: %s\n", patch[i], why);
+            }
         }
     }
     free(raw);
@@ -181,5 +206,11 @@ void loader_load(const char *exefs) {
         snprintf(path, sizeof path, "%s/%s", exefs, m->name);
         load_nso(m, path, mods[i].base);
     }
+    const char *patch[64];
+    int np = gamebuild_code_patches(patch, 64);
+    for (int i = 0; i < np && i < 64; i++)
+        if (!g_patch_used[i])
+            LOG("[mods] code patch %s: made for none of the game's modules (another game version's?): not used\n",
+                patch[i]);
     for (int i = 0; i < g_nmodules; i++) relocate(&g_modules[i]);
 }

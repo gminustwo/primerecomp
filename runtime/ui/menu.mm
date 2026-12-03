@@ -999,8 +999,10 @@ static void tab_mods(void) {
         }
         if (m.exefs[0]) {
             size_t l = strlen(parts);
-            snprintf(parts + l, sizeof parts - l, "Code patches (.ips, .pchtxt): %d - not used: the game's code is "
-                     "compiled ahead of time, from the game files as they are.\n", m.exefs_files);
+            snprintf(parts + l, sizeof parts - l, "Code patches (.ips, .pchtxt): %d - built into the game code, "
+                     "those made for your game's version. Switching this mod on or off builds the game code again "
+                     "the next time PrimeRecomp starts (closed and opened again): a few minutes, as at setup.\n",
+                     m.exefs_files);
         }
         snprintf(d, sizeof d, "%s\nA or click: on / off. X (PlayStation: square) or Ctrl+Up: higher; Y (triangle) or "
                  "Ctrl+Down: lower. When two mods have the same game file, the higher one's is used.\n\nChanges are "
