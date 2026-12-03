@@ -368,6 +368,7 @@ void settings_load(void) {
     if (g_settings.mouse_sens > MOUSE_SENS_MAX) g_settings.mouse_sens = MOUSE_SENS_MAX;
     if (!(g_settings.key_turn_ease >= 0)) g_settings.key_turn_ease = 0;  // (NaN too)
     if (g_settings.key_turn_ease > KEY_EASE_MAX) g_settings.key_turn_ease = KEY_EASE_MAX;
+    bind_settings_loaded();
     bind_keyboard_only_set(g_settings.keyboard_only);  // (its bindings in play: runtime/hle/bindings.c)
     if (!(g_settings.wiimote_area >= 0.2f)) g_settings.wiimote_area = 0.2f;  // (NaN too)
     if (g_settings.wiimote_area > 1) g_settings.wiimote_area = 1;

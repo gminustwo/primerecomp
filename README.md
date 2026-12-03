@@ -30,6 +30,10 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
 ## Features
 
 - Mouse aim that turns and aims directly, as in a PC shooter; full keyboard, mouse and controller rebinding
+- Next and previous beam and visor keys, as in PrimeHack: the mouse wheel steps through the beams Samus has, the
+  mouse's side buttons through her visors (F1 menu, Controls tab), in every control scheme
+- Morph Ball keys of their own (F1 menu, Controls tab): Bomb, Power Bomb, Boost Ball, Spring Ball and Spider Ball,
+  each on any key or mouse button, acting in the ball only
 - Keyboard only (F1 menu, Input tab): play without a mouse - bindings of its own with keys for what the mouse did
   (Left Shift locks on, Right Ctrl shoots and charges; Right Option on a Mac), the arrows turn and look, and they
   ease in: a tap turns a little, a held key turns at full speed

@@ -2,6 +2,7 @@
 // finishing the game. All from the runtime, on
 // the game's own data: the game code players built stays as it is (no patch, no new game code id).
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -451,6 +452,39 @@ static void moon_jump_frame(Cpu *c) {
     }
     *c = *saved;
     free(saved);
+}
+
+// ---- Next / previous beam or visor (Controls tab: keyboard and mouse bindings; issue #133, as PrimeHack has them):
+// the beam or visor `step` places on from Samus' current one (0: that one), skipping those she hasn't got, in the
+// game's own order - the d-pad's directions clockwise from up: the beams Power, Wave, Ice, Plasma; the visors Combat,
+// Scan, Thermal, X-Ray. Its place in that order (runtime/hle/input.c presses its direction); -1: none (no game in play,
+// the Morph Ball, nothing else to pick). The player state's beam +0x08 (0 Power, 1 Ice, 2 Wave, 3 Plasma) and visor
+// +0x18 (0 Combat, 1 X-Ray, 2 Scan, 3 Thermal); the items (playlog.c's names) say which she has.
+int cheats_cycle(bool visor, int step, char *name, size_t cap) {
+    static const int beam_val[4] = {0, 2, 1, 3}, beam_item[4] = {0, 2, 1, 3};
+    static const int visor_val[4] = {0, 2, 3, 1}, visor_item[4] = {17, 5, 9, 13};
+    static const char *const beam_name[4] = {"Power Beam", "Wave Beam", "Ice Beam", "Plasma Beam"};
+    static const char *const visor_name[4] = {"Combat Visor", "Scan Visor", "Thermal Visor", "X-Ray Visor"};
+    extern bool game_in_play(void);
+    extern uint64_t game_player(void);
+    uint64_t ps = player_state(), pl = game_player();
+    if (!ps || !game_in_play() || (GUEST_PTR_OK(pl) && LD32(pl + 0x4d4) != 0)) return -1;  // (+0x4d4: morphed)
+    const int *val = visor ? visor_val : beam_val, *item = visor ? visor_item : beam_item;
+    int32_t v = (int32_t)LD32(ps + (visor ? 0x18 : 0x08));
+    int cur = -1;
+    for (int i = 0; i < 4; i++) if (val[i] == v) cur = i;
+    if (cur < 0 || !step) return cur;
+    const int32_t *it = (const int32_t *)(uintptr_t)(ps + 0x2c);
+    int at = cur;
+    for (int n = 0; n < 4; n++) {
+        at = (at + (step > 0 ? 1 : 3)) % 4;
+        bool has = (visor && at == 0) || it[2 * item[at]] > 0 || it[2 * item[at] + 1] > 0;
+        if (has && at != cur) {
+            if (name) snprintf(name, cap, "%s -> %s", (visor ? visor_name : beam_name)[cur], (visor ? visor_name : beam_name)[at]);
+            return at;
+        }
+    }
+    return -1;
 }
 
 // Each frame, from CStateManager::BeginFrame (runtime/hle/game.c rt_debug_autosave: the state manager in x0)

@@ -230,13 +230,21 @@ static void items_frame(uint64_t ps) {
 static int32_t g_ctl_scheme = -2;
 static int g_ctl_swap = -2;
 
-static void controls_frame(void) {
+// the game's control scheme now (-1: no game), and in *swap its "Swap Beam and Visor" (1 on, 0 off, -1 unknown)
+int playlog_controls(int *swap) {
     uint64_t gs = LD64(guest_sym("gpGameState"));
-    if (!GUEST_PTR_OK(gs)) return;
+    *swap = -1;
+    if (!GUEST_PTR_OK(gs)) return -1;
     int32_t scheme = (int32_t)LD32(gs + 0x40 + 0x11c);
     uint64_t bits = LD64(gs + 0x40 + 0x130);
-    int sw = scheme >= 0 && scheme < 64 && bits >= GUEST_LO && bits < GUEST_HI && !(bits & 3)
-                 ? (int)((LD32(bits + 4 * (scheme / 32)) >> (scheme % 32)) & 1) : -1;
+    *swap = scheme >= 0 && scheme < 64 && bits >= GUEST_LO && bits < GUEST_HI && !(bits & 3)
+                ? (int)((LD32(bits + 4 * (scheme / 32)) >> (scheme % 32)) & 1) : -1;
+    return scheme;
+}
+
+static void controls_frame(void) {
+    int sw, scheme = playlog_controls(&sw);
+    if (scheme == -1 && sw == -1) return;
     if (scheme == g_ctl_scheme && sw == g_ctl_swap) return;
     LOG("[state] controls: scheme %d, Swap Beam and Visor %s\n", scheme,
         sw < 0 ? "?" : sw ? "on (the d-pad picks beams; the HUD's beams at the lower left, visors at the right)" : "off");

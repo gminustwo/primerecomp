@@ -24,6 +24,11 @@ enum {
     BIND_RS_UP, BIND_RS_DOWN, BIND_RS_LEFT, BIND_RS_RIGHT,
     // one key for a beam: X held (the game's beam select) and that beam's d-pad direction
     BIND_BEAM_POWER, BIND_BEAM_WAVE, BIND_BEAM_ICE, BIND_BEAM_PLASMA,
+    // the next / previous beam or visor of those Samus has, picked as above (runtime/hle/input.c cycle; issue #133)
+    BIND_BEAM_NEXT, BIND_BEAM_PREV, BIND_VISOR_NEXT, BIND_VISOR_PREV,
+    // the Morph Ball's actions, each a key of its own: in the ball, the button the game's control scheme has for it, held
+    // while the key is (runtime/hle/input.c ball_button; issue #135); nothing on foot
+    BIND_BALL_BOMB, BIND_BALL_POWER_BOMB, BIND_BALL_BOOST, BIND_BALL_SPRING, BIND_BALL_SPIDER,
     // the keyboard's menu keys - the game's menus, the in-game menu, the start screen: accept (A; Space by default) and
     // back (B; Left Alt). Not bindings in play: they don't conflict with the ones above, and take a single key. A
     // modifier (Left Alt) as back acts as it's let go by itself, so Alt+Tab / Alt+Enter aren't also back.
@@ -31,6 +36,13 @@ enum {
     BIND_KEY_COUNT                                       // keyboard: buttons + both sticks + beams + menu keys
 };
 #define BIND_PLAY_KEY_COUNT BIND_MENU_ACCEPT              // (the keyboard's bindings in play: those before the menu keys)
+#define BALL_ACTIONS 5                                    // (BIND_BALL_BOMB .. BIND_BALL_SPIDER)
+// the Switch button (BTN_*: A 0, B 1, X 2, R 7, ZL 8) the Morph Ball's action (0 Bomb .. 4 Spider Ball) is in a control
+// scheme (EControlScheme; anything else: Dual Stick's); -1: none there (runtime/hle/input.c)
+int input_ball_button(int action, int scheme);
+// the game's control scheme now (-1: no game yet) and in *swap its "Swap Beam and Visor" (1 on, 0 off, -1 unknown):
+// runtime/hle/playlog.c
+int playlog_controls(int *swap);
 enum { BIND_DEV_PAD, BIND_DEV_KEY };
 // Controller binding values: an SDL_GamepadButton, or the analog triggers as buttons
 enum { PADB_LTRIGGER = 26 /* SDL_GAMEPAD_BUTTON_COUNT */, PADB_RTRIGGER, PADB_HOST_COUNT };
@@ -83,6 +95,8 @@ int bind_last_result(int *dev, int *slot, int *other, int *serial);
 // primerecomp.ini: bind_pad_<input> / bind_key_<input>, a combo's other keys bind_keymod1_<input> / bind_keymod2_<input>
 // (only the ones that differ from the defaults are written)
 bool bind_settings_load(const char *key, const char *val);
+// (after the file: an input added later yields its default key to one the player bound already)
+void bind_settings_loaded(void);
 // (put: settings.c's writer - the file, or the log's copy of the settings)
 void bind_settings_save(void (*put)(void *ctx, const char *fmt, ...), void *ctx);
 
