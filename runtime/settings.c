@@ -52,6 +52,7 @@ Settings g_settings = {
     .weapon_fov = FOV_GAME,
     .gyro = true,
     .aniso = 16,
+    .game_memory = 4,  // (the Switch's own layout)
     .mouse_aim = true,
     .mouse_sens = 1.0f,
     .key_turn_ease = 0.2f,
@@ -93,6 +94,10 @@ int settings_hint_wait_index(int seconds) {
 
 const int g_res_lines[N_RES_LINES] = {900, 1080, 1440, 2160, 4320};
 const char *const g_res_names[N_RES_LINES] = {"900p (Switch)", "1080p", "1440p", "4K", "8K"};
+const char *const g_filter_names[FILTER_COUNT] = {"AMD FSR 1", "Bilinear", "Nearest neighbor", "Bicubic", "Zero tangent",
+                                                  "Mitchell", "B-spline", "Lanczos", "Gaussian", "Area"};
+const char *const g_filter_keys[FILTER_COUNT] = {"fsr1", "bilinear", "nearest", "bicubic", "zero_tangent", "mitchell",
+                                                 "bspline", "lanczos", "gaussian", "area"};
 
 // the offered height nearest to `lines` (a hand-edited larecomp.ini, LAS's "2x")
 static int res_snap(int lines) {
@@ -167,8 +172,11 @@ void settings_steam_deck_preset(int fps) {
     g_settings.frame_rate = fps == 30 ? 30 : 60;
     g_settings.res_mode = fps == 30 ? RES_MATCH : RES_Q75;
     g_settings.upscaler = UPSCALE_FSR1;
+    g_settings.scale_filter = FILTER_FSR1;
+    g_settings.sharpness = 0;
     g_settings.antialias = AA_OFF;
     g_settings.aniso = fps == 30 ? 4 : 2;
+    g_settings.model_detail = DETAIL_ORIGINAL;
     LOG("[settings] Steam Deck preset: %d fps\n", g_settings.frame_rate);
 }
 
@@ -228,7 +236,7 @@ void settings_load(void) {
         else if (!strcmp(key, "show_fps")) g_settings.show_fps = atoi(val) != 0;
         else if (!strcmp(key, "frame_rate")) {
             int r = atoi(val);
-            g_settings.frame_rate = r == 120 || r == 90 || r == 30 ? r : r == 0 ? 120 : 60;  // (0: Uncapped, gone since 2026-10-27)
+            g_settings.frame_rate = r == 240 || r == 144 || r == 120 || r == 90 || r == 30 ? r : r == 0 ? 120 : 60;  // (0: Uncapped, gone since 2026-10-27)
         }
         else if (!strcmp(key, "vsync")) g_settings.vsync = atoi(val) != 0;
         else if (!strcmp(key, "preload_shaders")) g_settings.preload_shaders = atoi(val) != 0;
@@ -275,12 +283,13 @@ void settings_load(void) {
         else if (!strcmp(key, "invert_map_x")) g_settings.invert_map_x = atoi(val) != 0;
         else if (!strcmp(key, "invert_map_y")) g_settings.invert_map_y = atoi(val) != 0;
         else if (!strcmp(key, "steam_controller_direct")) g_settings.steam_controller_direct = atoi(val) != 0;
-        else if (!strcmp(key, "resolution")) {  // match / dynamic / 75% / 50% / 25% / <lines>p / 4k / 8k (LAS: 1x-8x)
+        else if (!strcmp(key, "resolution")) {  // match / dynamic / 200% / 150% / 75% / 50% / 25% / <lines>p / 4k / 8k (LAS: 1x-8x)
             int n = atoi(val);
             size_t l = strlen(val);
             char unit = l ? (char)(val[l - 1] | 0x20) : 0;
             g_settings.res_mode = !strcmp(val, "dynamic") ? RES_DYNAMIC : (!strcmp(val, "75%") || !strcmp(val, "67%")) ? RES_Q75 :
                                   !strcmp(val, "50%") ? RES_Q50 : !strcmp(val, "25%") ? RES_Q25 :
+                                  !strcmp(val, "150%") ? RES_Q150 : !strcmp(val, "200%") ? RES_Q200 :
                                   n > 0 && (unit == 'p' || unit == 'k' || unit == 'x') ? RES_FIXED : RES_MATCH;
             if (g_settings.res_mode == RES_FIXED)
                 g_settings.res_lines = res_snap(unit == 'p' ? n : unit == 'k' ? n * 540 : n * 1080);
@@ -289,11 +298,20 @@ void settings_load(void) {
             g_settings.upscaler = !strcmp(val, "bilinear") ? UPSCALE_BILINEAR : !strcmp(val, "fsr3") ? UPSCALE_FSR3
                                 : !strcmp(val, "fsr4") ? UPSCALE_FSR4 : UPSCALE_FSR1;
             if (!strcmp(val, "dlss")) g_settings.dlss = true;
+            if (!strcmp(val, "bilinear")) g_settings.scale_filter = FILTER_BILINEAR;  // (before scale_filter: its own)
         }
+        else if (!strcmp(key, "scale_filter")) {
+            for (int i = 0; i < FILTER_COUNT; i++) if (!strcmp(val, g_filter_keys[i])) g_settings.scale_filter = i;
+        }
+        else if (!strcmp(key, "sharpness"))
+            g_settings.sharpness = atoi(val) < 0 ? 0 : atoi(val) > SHARPNESS_MAX ? SHARPNESS_MAX : atoi(val);
         else if (!strcmp(key, "dlss")) g_settings.dlss = atoi(val) != 0;
         else if (!strcmp(key, "renderer"))
             g_settings.renderer = !strcmp(val, "vulkan") ? RENDERER_VULKAN : !strcmp(val, "opengl") ? RENDERER_OPENGL : RENDERER_AUTO;
         else if (!strcmp(key, "aniso")) { int a = atoi(val); g_settings.aniso = a >= 16 ? 16 : a >= 8 ? 8 : a >= 4 ? 4 : a >= 2 ? 2 : 0; }
+        else if (!strcmp(key, "game_memory")) g_settings.game_memory = atoi(val) >= 8 ? 8 : atoi(val) >= 6 ? 6 : 4;
+        else if (!strcmp(key, "model_detail"))
+            g_settings.model_detail = !strcmp(val, "highest") ? DETAIL_HIGHEST : !strcmp(val, "high") ? DETAIL_HIGH : DETAIL_ORIGINAL;
         else if (!strcmp(key, "antialias")) g_settings.antialias = !strcmp(val, "off") ? AA_OFF : AA_SMAA;  // ("fxaa": SMAA now)
         // (before the bind_pad_* lines, which settings_save writes last: they're the differences from its defaults)
         else if (!strcmp(key, "face_buttons")) {  // (anything else: labels)
@@ -432,14 +450,22 @@ static void write_settings(void *o) {
     if (g_settings.steam_controller_direct) put(o, "steam_controller_direct = 1\n");  // (written only when set)
     put(o, "upscaler = %s\n", g_settings.upscaler == UPSCALE_BILINEAR ? "bilinear" : g_settings.upscaler == UPSCALE_FSR3 ? "fsr3"
                              : g_settings.upscaler == UPSCALE_FSR4 ? "fsr4" : "fsr1");
+    put(o, "scale_filter = %s\n", g_filter_keys[g_settings.scale_filter >= 0 && g_settings.scale_filter < FILTER_COUNT
+                                                    ? g_settings.scale_filter : FILTER_FSR1]);
+    put(o, "sharpness = %d\n", g_settings.sharpness);
     put(o, "dlss = %d\n", g_settings.dlss);
     put(o, "renderer = %s\n", g_settings.renderer == RENDERER_VULKAN ? "vulkan" : g_settings.renderer == RENDERER_OPENGL ? "opengl" : "auto");
     put(o, "antialias = %s\n", g_settings.antialias == AA_SMAA ? "smaa" : "off");
     put(o, "aniso = %d\n", g_settings.aniso);
+    put(o, "game_memory = %d\n", g_settings.game_memory >= 8 ? 8 : g_settings.game_memory >= 6 ? 6 : 4);
+    put(o, "model_detail = %s\n", g_settings.model_detail == DETAIL_HIGHEST ? "highest" :
+                                  g_settings.model_detail == DETAIL_HIGH ? "high" : "original");
     if (g_settings.res_mode == RES_DYNAMIC) put(o, "resolution = dynamic\n");
     else if (g_settings.res_mode == RES_Q75) put(o, "resolution = 75%%\n");
     else if (g_settings.res_mode == RES_Q25) put(o, "resolution = 25%%\n");
     else if (g_settings.res_mode == RES_Q50) put(o, "resolution = 50%%\n");
+    else if (g_settings.res_mode == RES_Q150) put(o, "resolution = 150%%\n");
+    else if (g_settings.res_mode == RES_Q200) put(o, "resolution = 200%%\n");
     else if (g_settings.res_mode == RES_FIXED) put(o, "resolution = %dp\n", g_settings.res_lines);
     else put(o, "resolution = match\n");
     put(o, "face_buttons = %s\n", g_face_names[g_settings.face_buttons >= 0 && g_settings.face_buttons < FACE_COUNT

@@ -42,7 +42,7 @@ with `extracted/` in the starting folder keeps using that folder instead.
   inline-asm passthrough.
 - Renderer: the same on both, Vulkan (runtime/nvn/vulkan; macOS through MoltenVK, docs/macos.md); shaders are
   translated to GLSL and compiled with shaderc. On Windows the Vulkan functions are loaded at startup (`VKGL=1`, the
-  default: runtime/nvn/vulkan/vkfn.h), from the system's loader or - for a GPU or driver without Vulkan, or Video >
+  default: runtime/nvn/vulkan/vkfn.h), from the system's loader or - for a GPU or driver without Vulkan, or Graphics >
   Graphics API: OpenGL - from runtime/nvn/gl, the part of Vulkan the renderer uses implemented on OpenGL 4.5 (SPIR-V to
   GLSL through SPIRV-Cross, MSYS2's static library). Drivers with Vulkan 1.1 / 1.2 only: runtime/nvn/vulkan/compat.c.
   `make VKGL=0` links the Vulkan loader as before, without the OpenGL renderer.

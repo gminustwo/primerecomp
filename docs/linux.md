@@ -35,11 +35,11 @@ desktop file dialog, which is why the setup is done in Desktop Mode. The log is
 
 ### Performance on the Deck
 On its first start on a Deck (no `primerecomp.ini` yet) PrimeRecomp picks its **steady 30 fps** preset: 30 fps at
-full game speed, rendered at 1280 x 720, 4x texture filtering, no anti-aliasing. The Video tab has both presets
+full game speed, rendered at 1280 x 720, 4x texture filtering, no anti-aliasing. The Graphics tab has both presets
 under "Steam Deck": **Preset: steady 30 fps** and **Preset: 60 fps** (960 x 540 scaled up with AMD FSR 1, 2x
 filtering). Either can be changed afterwards like any option.
 
-Video -> **Show FPS** shows the frame rate and, below it, what a frame takes in milliseconds: GAME (the game's world
+Display -> **Show FPS** shows the frame rate and, below it, what a frame takes in milliseconds: GAME (the game's world
 update), RENDER (the game's drawing and PrimeRecomp's translation of it to Vulkan, on the CPU) and GPU. The largest is
 the limit: a lower internal resolution helps only when GPU is the largest. The log has the same figures every two
 seconds (`per frame: game ... render ... gpu ... ms` on the `[vk] t=` lines).

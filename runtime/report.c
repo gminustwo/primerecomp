@@ -491,10 +491,13 @@ void report_setup_text(char *buf, size_t n) {
     const SDL_DisplayMode *dm = w ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(w)) : NULL;
     if (dm) str_printf(&b, "; display %dx%d at %.0f Hz%s", dm->w, dm->h, dm->refresh_rate,
                        w && (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) ? ", fullscreen" : ", windowed");
-    static const char *const ups[] = {"bilinear", "?", "FSR 1", "FSR 3", "FSR 4"};
-    int u = g_settings.upscaler >= 0 && g_settings.upscaler <= 4 ? g_settings.upscaler : 1;
-    str_printf(&b, "; %d FPS, V-Sync %s, HDR %s, upscaler %s", g_settings.frame_rate, g_settings.vsync ? "on" : "off",
-               g_settings.hdr ? "on" : "off", ups[u]);
+    const char *up = g_settings.dlss ? "DLSS" : g_settings.upscaler == UPSCALE_FSR4 ? "FSR 4" :
+                     g_settings.upscaler == UPSCALE_FSR3 ? "FSR 3" : "none";
+    int sf = g_settings.scale_filter >= 0 && g_settings.scale_filter < FILTER_COUNT ? g_settings.scale_filter : 0;
+    str_printf(&b, "; %d FPS, V-Sync %s, HDR %s, upscaler %s, scaling filter %s, sharpening %d%%, model detail %s",
+               g_settings.frame_rate, g_settings.vsync ? "on" : "off", g_settings.hdr ? "on" : "off", up,
+               g_filter_names[sf], g_settings.sharpness,
+               g_settings.model_detail == DETAIL_HIGHEST ? "highest" : g_settings.model_detail == DETAIL_HIGH ? "high" : "original");
     int mods = mods_count(), tex = texmods_count();
     if (mods || tex) str_printf(&b, "; %d mods, %d replacement textures", mods, tex);
     else str_cat(&b, "; no mods");

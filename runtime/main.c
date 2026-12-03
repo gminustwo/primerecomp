@@ -49,7 +49,8 @@ static void rtld_fini(Cpu *c) { (void)c; }  // after nnMain returns: the process
 // range is claimed as this library loads, and a collision is reported by main (what holds the range: the log).
 static bool g_guest_reserved __attribute__((unused));  // (read on Android only)
 __attribute__((constructor(101))) static void reserve_guest_space(void) {
-    if (plat_reserve_guest(GUEST_LO, GUEST_HI)) { g_guest_reserved = true; plat_guest_shared(HEAP_BASE, HEAP_BASE + HEAP_MAX); return; }
+    // (the heap's shared mapping for the largest layout: before the settings say which - sparse until written)
+    if (plat_reserve_guest(GUEST_LO, GUEST_HI)) { g_guest_reserved = true; plat_guest_shared(HEAP_BASE, HEAP_BASE + HEAP_MAX_LIMIT); return; }
 #ifdef __ANDROID__
     return;
 #endif
@@ -128,7 +129,7 @@ static void teardown(void) {
         if (*p) { (*p)(); n++; }
     kernel_reset();
     if (!plat_reset_guest(GUEST_LO, GUEST_HI)) FATAL("cannot reset guest memory\n");
-    plat_guest_shared(HEAP_BASE, HEAP_BASE + HEAP_MAX);  // (the heap as dma-bufs again: platform.h)
+    plat_guest_shared(HEAP_BASE, HEAP_BASE + HEAP_MAX_LIMIT);  // (the heap as dma-bufs again: platform.h)
     backend_guest_memory_reset();
     g_nmodules = 0;
     g_reboot = RT_REBOOT_NONE;
@@ -146,6 +147,10 @@ static void boot(const char *root) {
     if (!gamelib_load(root, why, sizeof why)) FATAL("%s\n", why);
     loader_load(exefs);
     { extern void settings_load(void); settings_load(); }
+    {   // the game's memory layout (Graphics tab "Game memory"): from this start on (runtime/kernel.c)
+        extern void kernel_set_memory_layout(int gb);
+        kernel_set_memory_layout(g_settings.game_memory);
+    }
     kernel_init();
     dispatch_init();
     { extern void game_hooks_init(void); game_hooks_init(); }

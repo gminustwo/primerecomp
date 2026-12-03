@@ -28,7 +28,7 @@ void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 #endif
 #endif
 #define GUEST_LO     GUEST_WINDOW
-#define GUEST_HI     (GUEST_WINDOW + 0x320000000ull)
+#define GUEST_HI     (GUEST_WINDOW + 0x410000000ull)  // (room for the largest heap, HEAP_MAX_LIMIT: address space only)
 #define MAIN_BASE    GUEST_WINDOW
 #define SDK_BASE     (GUEST_WINDOW + 0x6000000ull)   // (main is ~75 MB in memory: past LA's sdk at main + 0x4000000)
 // The code modules, in Horizon's load (and symbol lookup) order. subsdk0 (nnMedia, the movie:: library) is not
@@ -44,7 +44,12 @@ void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 #define ALIAS_BASE   (GUEST_WINDOW + 0x100000000ull)  // alias region (svcMapMemory targets)
 #define ALIAS_SIZE   0x0100000000ull
 #define HEAP_BASE    (GUEST_WINDOW + 0x240000000ull)
-#define HEAP_MAX     0x00D0000000ull   // 3.25 GB
+// The game's largest heap (its startup takes as much as it can get): 3.25 GB in the Switch's 4 GB memory layout, 5 / 7
+// GB in the 6 / 8 GB ones (Graphics tab "Game memory", runtime/kernel.c kernel_set_memory_layout: from the start).
+// HEAP_MAX_LIMIT: the 8 GB layout's, for what is sized before the setting is read.
+#define HEAP_MAX_LIMIT 0x01C0000000ull
+extern uint64_t g_heap_max;
+#define HEAP_MAX     g_heap_max
 
 // ---- loader.c
 typedef struct Module {

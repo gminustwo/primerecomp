@@ -5,7 +5,9 @@
 //   Match display  render at the window's own pixel size (default): a 4K window renders 3840 x 2160
 //   900p .. 8K     that many lines (RES_FIXED, g_settings.res_lines; wide windows keep their shape); more than the
 //                  window is drawn into it smaller (supersampling); capped to the GPU's 16384-pixel texture limit
-//   .75x / .50x / .25x  of Match display (scaled up to the window - with AMD FSR 1 when chosen)
+//   200% / 150%    of Match display (supersampling: drawn into the window smaller, by the Scaling filter - Area for
+//                  AMD FSR 1, which only scales up)
+//   .75x / .50x / .25x  of Match display (scaled up to the window by the Scaling filter)
 //   Dynamic        Match display, lowered in steps while the GPU can't hold 60 fps and raised again when it can
 //                  (each change reallocates the render targets: a short hitch, so it changes rarely, with hysteresis)
 // Test overrides: LARECOMP_SCALE=<f> (render height = the game's x f), LARECOMP_WIDE_TEST=<f> (forced shape).
@@ -85,6 +87,8 @@ void output_scale(double dw, double dh, double bw, double bh, bool reshape_allow
         else if (mode == RES_Q75) h *= 0.75;
         else if (mode == RES_Q25) h *= 0.25;
         else if (mode == RES_Q50) h *= 0.5;
+        else if (mode == RES_Q150) h *= 1.5;
+        else if (mode == RES_Q200) h *= 2.0;
     }
     h = fmax(h, 0.1);  // (.25x of a small window)
     double sx = h * shape, sy = h;

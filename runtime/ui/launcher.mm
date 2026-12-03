@@ -41,7 +41,6 @@ extern "C" {
 #include "update.h"
 #include "game_art.h"
 #include "input_bind.h"
-void controls_bindings_draw(float scale);  // ui/controls_ui.mm
 void ui_window_init(void);
 SDL_Window *ui_window(void);
 // runtime/nvn/vulkan: window frames and ImGui plumbing
@@ -52,7 +51,7 @@ bool vk_imgui_backend_init(void);
 void vk_imgui_backend_shutdown(void);
 uint64_t vk_imgui_texture_rgba(const void *rgba, int w, int h);
 void vk_imgui_texture_update(uint64_t id, const void *rgba, int w, int h);
-void vk_preload_start(void);  // runtime/nvn/vulkan/exec.c: Video > Pre-load shaders
+void vk_preload_start(void);  // runtime/nvn/vulkan/exec.c: Graphics > Pre-load shaders
 bool vk_preload_progress(int *done, int *total);
 void vk_preload_seed_progress(int *done, int *total);  // (its first step: the shipped shader list's programs found)
 }
@@ -1607,7 +1606,7 @@ extern "C" void launcher_run(const char *root) {
         if (pg && !strcmp(pg + 1, "tip")) g_settings.menu_tip_seen = false, g_tip_test = true;
         if (pg && !strcmp(pg + 1, "update")) g_update_test = true;  // (the UPDATE dialog, once the check has found one)
     }
-    // PLAY chosen while the shader pre-load runs (Video > Pre-load shaders): its progress until it's done, then the game
+    // PLAY chosen while the shader pre-load runs (Graphics > Pre-load shaders): its progress until it's done, then the game
     bool wait_shaders = false;
     bool wait_test = shot_at && strstr(getenv("LARECOMP_LAUNCHER_SHOT"), ":shaders");  // (test: that panel)
 
@@ -1645,7 +1644,7 @@ extern "C" void launcher_run(const char *root) {
         if (!status.empty()) { bg_close(); g_bg = 0; page = SETUP; }
     }
     while (!play) {
-        menu_apply_window_requests(win);  // (the Video tab's Fullscreen)
+        menu_apply_window_requests(win);  // (the Display tab's Fullscreen)
         vk_preload_start();  // (on from the start, or just turned on in Settings: starts now, once)
         if (g_files_deleted) {  // (Settings > Prelaunch deleted them)
             g_files_deleted = false;

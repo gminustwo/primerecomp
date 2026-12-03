@@ -1277,14 +1277,14 @@ static void choose_api(void) {
             else if (!ok) snprintf(why, sizeof why, n ? "the GPU's Vulkan driver is older than 1.1" : "no Vulkan GPU");
         }
         if (ok || want == RENDERER_VULKAN) {
-            LOG("[vk] graphics API: Vulkan%s%s\n", ok ? "" : " (chosen in Video > Graphics API, though: ", ok ? "" : why);
+            LOG("[vk] graphics API: Vulkan%s%s\n", ok ? "" : " (chosen in Graphics > Graphics API, though: ", ok ? "" : why);
             if (!ok) LOG(")\n");
             return;
         }
     }
     g_vk.gl = true;
     vkfn_load_gl();
-    LOG("[vk] graphics API: OpenGL (%s)\n", want == RENDERER_OPENGL ? (e ? "LARECOMP_RENDERER" : "chosen in Video > Graphics API") : why);
+    LOG("[vk] graphics API: OpenGL (%s)\n", want == RENDERER_OPENGL ? (e ? "LARECOMP_RENDERER" : "chosen in Graphics > Graphics API") : why);
 }
 #endif
 
@@ -1293,6 +1293,7 @@ void ui_window_init(void) {
     atexit(quick_exit_handler);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     settings_load();
+    { extern void kernel_set_memory_layout(int gb); kernel_set_memory_layout(g_settings.game_memory); }  // (once)
     { extern void discord_start(void); discord_start(); }  // (the Discord status: runtime/discord.c)
     // primerecomp.ini steam_controller_direct = 1: SDL drives a Steam Controller itself (its gyro too: Steam Input's
     // virtual pad has none) - for Steam Input turned off for this game (runtime/hle/motion.c)
