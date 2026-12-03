@@ -357,7 +357,7 @@ void rt_copy_saves(const char *from, bool settings) {
     snprintf(p, sizeof p, "%s" SEP "save", from);
     if (is_dir(p) && !empty_dir(p) && empty_dir("save"))
         fprintf(stderr, "[paths] saves from %s: %s\n", from, copy_plain(p, "save") ? "copied" : "not all copied");
-    // the shaders it has seen (an update: Video > Pre-load shaders replays them from the record; the SPIR-V and the
+    // the shaders it has seen (an update: Graphics > Pre-load shaders replays them from the record; the SPIR-V and the
     // driver's pipeline cache keep what this version translates the same way from being built again)
     static const char *const caches[] = {"cache/shaders.bin", "cache/spirv", "cache/vk_pipelines.bin"};
     for (int i = 0; settings && i < 3; i++) {

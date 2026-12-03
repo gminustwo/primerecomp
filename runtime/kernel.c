@@ -116,6 +116,26 @@ static int nregions;
 static uint64_t heap_size;
 static uint64_t tls_next = TLS_BASE;
 uint64_t kernel_heap_size(void) { return heap_size; }  // bytes from HEAP_BASE set by SetHeapSize
+
+// The Switch's memory layout the game is told (Graphics tab "Game memory", primerecomp.ini game_memory): its application
+// memory (GetInfo 6 / 21) and the largest heap SetHeapSize grants (rt.h HEAP_MAX) - 4 GB: the Switch's own, 3285 MiB
+// and 3.25 GB (the game's startup probes up to 4.5 GB and settles on what it gets); 6 / 8 GB: the larger layouts of
+// development units (as emulators offer), 4916 / 6964 MiB and 5 / 7 GB - room for mods that need more. Set once per run,
+// at the first settings load (device.c, before the renderer sizes anything by it; main.c boot for runs without one): a
+// change applies from the next start. The address range reserved covers the largest.
+uint64_t g_heap_max = 0xD0000000ull;
+static uint64_t g_app_memory = 0xCD500000ull;
+void kernel_set_memory_layout(int gb) {
+    static bool set;
+    if (set) return;
+    set = true;
+    if (gb >= 8) g_app_memory = 6964ull << 20, g_heap_max = 0x1C0000000ull;
+    else if (gb >= 6) g_app_memory = 4916ull << 20, g_heap_max = 0x140000000ull;
+    else g_app_memory = 0xCD500000ull, g_heap_max = 0xD0000000ull;
+    if (g_heap_max > HEAP_MAX_LIMIT || HEAP_BASE + g_heap_max + 0x10000000ull > GUEST_HI) g_heap_max = HEAP_MAX_LIMIT;
+    LOG("[kernel] memory layout %d GB: application memory %llu MiB, heap up to %llu MiB\n", gb >= 8 ? 8 : gb >= 6 ? 6 : 4,
+        (unsigned long long)(g_app_memory >> 20), (unsigned long long)(g_heap_max >> 20));
+}
 // Writable guest data regions (heap, mapped/physical memory, module .data): for debug/runtime memory scans.
 int kernel_data_regions(uint64_t *addr, uint64_t *size, int max) {
     int n = 0;
@@ -768,13 +788,13 @@ static void svc_impl(Cpu *c, uint32_t imm, uint64_t pc) {
         case 3: v = ALIAS_SIZE; break;
         case 4: v = HEAP_BASE; break;
         case 5: v = HEAP_MAX; break;
-        case 6: case 21: v = 0xCD500000ull; break;  // application memory (3.2 GB, as on hardware)
+        case 6: case 21: v = g_app_memory; break;  // application memory (3.2 GB, as on hardware; kernel_set_memory_layout)
         case 7: case 22: v = heap_size + 0x4000000; break;
         case 8: v = 0; break;
         case 9: v = 0; break;
         case 11: v = ((uint64_t)arc4random() << 32) | arc4random(); break;
         case 12: v = GUEST_LO; break;
-        case 13: v = GUEST_HI - GUEST_LO; break;
+        case 13: v = HEAP_BASE + HEAP_MAX + 0x10000000ull - GUEST_LO; break;  // (4 GB layout: 0x320000000, as before)
         case 14: v = STACK_BASE; break;
         case 15: v = STACK_SIZE; break;
         case 16: case 17: v = 0; break;

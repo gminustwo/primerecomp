@@ -15,7 +15,7 @@
 // behind it - DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Controller, the Steam Deck's own - read
 // directly (direct_thread below).
 //
-// Setting: Gameplay tab "Gyro aiming" (g_settings.gyro); off, or no gyro on the controller: the sensor reads
+// Setting: Input tab "Gyro aiming" (g_settings.gyro); off, or no gyro on the controller: the sensor reads
 // disconnected. Tests (no controller needed): LARECOMP_GYRO_TEST="frame:x:y:z:frames,..." turns the controller at x,
 // y, z degrees per second (Switch frame: x = pitch up, z = yaw left) for that many frames, straight into the
 // integration; LARECOMP_GYRO_SDL_TEST (below) feeds raw SDL samples instead; LARECOMP_GYRO_REST=0/1 forces "at rest";

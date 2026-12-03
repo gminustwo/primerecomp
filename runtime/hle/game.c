@@ -19,23 +19,24 @@ const char *game_level_name(void) { return "-"; }
 
 // Frame rate (Video tab "Frame rate", LARECOMP_FPS): the frames presented per second and the game's simulation rate.
 // The game steps a fixed 1/60 s per simulation tick (CGameArchitectureSupport::Update; rt_frame_step below says how
-// much time a frame adds); at 90 or 120 every place that builds that 1/60 builds 1/90 or 1/120 instead
-// (tools/patches.py STEP_SITES), so the game runs at the same speed with 1.5 or 2 times the steps (90: for 90 Hz
+// much time a frame adds); at 90, 120, 144 or 240 every place that builds that 1/60 builds 1/90 ... 1/240 instead
+// (tools/patches.py STEP_SITES), so the game runs at the same speed with 1.5 to 4 times the steps (90: for 90 Hz
 // screens - a Steam Deck OLED's - and 180 Hz ones). 30: a frame every 1/30 s, two ticks each
 // (slower machines: a steady 30 at full speed). (No uncapped rate since 2026-10-27, at the user's request: the game
 // runs a tick every frame however short the frame was, so one needed a tick of each frame's own time.)
+static bool frame_rate_ok(int r) { return r == 30 || r == 60 || r == 90 || r == 120 || r == 144 || r == 240; }
 int game_frame_rate(void) {
     static int env = -2;
     if (env == -2) {
         int e = getenv("LARECOMP_FPS") ? atoi(getenv("LARECOMP_FPS")) : -1;
-        env = e == 30 || e == 60 || e == 90 || e == 120 ? e : -1;
+        env = frame_rate_ok(e) ? e : -1;
     }
     return env > 0 ? env : g_settings.frame_rate;
 }
 
 uint32_t rt_sim_step_bits(int negative) {
     int fps = game_frame_rate();
-    float step = 1.0f / (fps == 90 || fps == 120 ? fps : 60);
+    float step = 1.0f / (fps > 60 ? fps : 60);
     uint32_t b;
     memcpy(&b, &step, 4);
     return negative ? b | 0x80000000u : b;
@@ -51,7 +52,7 @@ void rt_air_drag(Cpu *c) {
     memcpy(&a, &ab, 4);
     memcpy(&b, &bb, 4);
     r = a * b;
-    if (sb != 0x3c888889u) {  // (not 1/60: the 90 or 120 fps step)
+    if (sb != 0x3c888889u) {  // (not 1/60: the 90 to 240 fps step)
         float step;
         memcpy(&step, &sb, 4);
         r *= step * 60.0f;
@@ -59,6 +60,46 @@ void rt_air_drag(Cpu *c) {
     uint32_t rb;
     memcpy(&rb, &r, 4);
     c->v[8] = (__uint128_t)rb;
+}
+
+// Model detail (Video tab "Model detail", LARECOMP_MODEL_DETAIL=0/1/2; issue #126). The game draws each model at one
+// of up to four levels of detail, 0 the most detailed, picked as it's drawn (CRenderModel::PickLodLevel / -Levels and
+// their callers) from the NModelLod::CPickParams of the render pass's CSceneRenderContext (+0x91c) - the main view, the
+// shadow maps, the HUD's and map's views, each built fresh (NModelLod::BuildParamsFrom*). By the model's rule: by its
+// size on the screen - level n while its distance squared is under thresholds[n] (+0x34; +0x30 of them: the game's
+// 450, 300 and 150 pixels of a 900-line screen) times its bounding radius squared - or by its distance from the
+// camera, times a scale (+0x48: the camera's field of view over the default one, set by the pass). The level then gets
+// a bias (+0x40, 0) and a floor (+0x44, 0 when docked). The context's constructor hands its copy here once it's made
+// (tools/patches.py): High has every swap happen at twice the distance (thresholds times 4, the scale halved),
+// Highest keeps level 0 (thresholds infinite, the scale 0: as if each model were right in front of the camera).
+// Original leaves the game's own. (Fl4sh's "Improved LODBIAS" Switch mod patches CRenderModel::GetBiasedLodLevel,
+// which the game never calls.)
+static float ldf(uint64_t a);
+int rt_model_detail(void) {
+    static int env = -2;
+    if (env == -2) env = getenv("LARECOMP_MODEL_DETAIL") ? atoi(getenv("LARECOMP_MODEL_DETAIL")) : -1;
+    int d = env >= 0 ? env : g_settings.model_detail;
+    return d < DETAIL_ORIGINAL || d >= DETAIL_COUNT ? DETAIL_ORIGINAL : d;
+}
+
+void rt_lod_params(Cpu *c) {
+    uint64_t p = c->x[19] + 0x91c;
+    int d = rt_model_detail();
+    uint32_t n = LD32(p + 0x30);
+    float was[4] = {ldf(p + 0x34), ldf(p + 0x38), ldf(p + 0x3c), ldf(p + 0x48)}, f;
+    if (d != DETAIL_ORIGINAL) {
+        for (uint32_t i = 0; i < n && i < 3; i++) {
+            f = d == DETAIL_HIGHEST ? INFINITY : was[i] * 4.0f;
+            memcpy((void *)(uintptr_t)(p + 0x34 + 4 * i), &f, 4);
+        }
+        f = d == DETAIL_HIGHEST ? 0.0f : was[3] * 0.5f;
+        memcpy((void *)(uintptr_t)(p + 0x48), &f, 4);
+    }
+    static _Atomic int last = -1;  // (a main view's, once per setting: its three thresholds)
+    if (n == 3 && atomic_exchange(&last, d) != d)
+        LOG("[lod] model detail %s: thresholds %.4g %.4g %.4g -> %.4g %.4g %.4g, distance scale %.4g -> %.4g\n",
+            d == DETAIL_HIGHEST ? "highest" : d == DETAIL_HIGH ? "high" : "original", was[0], was[1], was[2],
+            ldf(p + 0x34), ldf(p + 0x38), ldf(p + 0x3c), was[3], ldf(p + 0x48));
 }
 
 // CGameArchitectureSupport::Update: each frame adds the elapsed time it measured (at most one tick) to an
@@ -83,24 +124,29 @@ unsigned rt_tick_pass(void) {
 
 // CGameArchitectureSupport::Update adds the time its frame took, but at most what this returns, then runs one tick
 // per whole tick of time it has (0x70003c8234). The game's own limit is one tick: a frame slower than 1/60 s put the
-// game in slow motion (25 fps: 42% speed). Now up to 3 ticks (full speed down to 20 fps), and the time is snapped to
-// whole ticks when it's within a quarter tick of them: a steady 60 (or 30) keeps exactly one (two) ticks a frame
-// through the usual jitter instead of now and then none or two. (s8 is the time measured; set to the result too, as
-// the game takes the smaller of the two.) LARECOMP_MAX_TICKS=1: the game's own limit.
-static int g_frame_ticks_max = -1;
+// game in slow motion (25 fps: 42% speed). Now up to 1/20 s of ticks (3 at 60, 6 at 120, 12 at 240: full speed down
+// to 20 fps), and the time is snapped to whole ticks when it's within a quarter tick of them: a steady 60 (or 30)
+// keeps exactly one (two) ticks a frame through the usual jitter instead of now and then none or two. What snapping
+// takes off or adds is carried to the next frame, so a frame rate a little under the one picked (200 at 240) still
+// runs at full speed - before, each frame lost its extra time (200 at 240: 83% speed). (s8 is the time measured; set
+// to the result too, as the game takes the smaller of the two.) LARECOMP_MAX_TICKS=1: the game's own limit.
 static unsigned frame_time(Cpu *c) {
-    if (g_frame_ticks_max < 0) {
+    static int env_max = -1;
+    static float carry;  // the time snapping left out (or put in) so far
+    if (env_max < 0) {
         const char *e = getenv("LARECOMP_MAX_TICKS");
-        g_frame_ticks_max = e && atoi(e) >= 1 ? atoi(e) : 3;
+        env_max = e && atoi(e) >= 1 ? atoi(e) : 0;
     }
+    int fps = game_frame_rate(), max_ticks = env_max ? env_max : fps > 60 ? 3 * fps / 60 : 3;
     float tick, el, t;
     memcpy(&el, &c->v[8], 4);
     uint32_t tb = rt_sim_step_bits(0);
     memcpy(&tick, &tb, 4);
-    if (!(el >= 0)) el = tick;  // (NaN, a clock going back)
-    float n = roundf(el / tick);
-    t = n >= 1 && fabsf(el - n * tick) < 0.25f * tick ? n * tick : el;
-    if (t > g_frame_ticks_max * tick) t = g_frame_ticks_max * tick;
+    if (!(el >= 0)) el = tick, carry = 0;  // (NaN, a clock going back)
+    float x = el + carry, n = roundf(x / tick);
+    t = n >= 1 && fabsf(x - n * tick) < 0.25f * tick ? n * tick : x > 0 ? x : 0;
+    carry = x - t;
+    if (t > max_ticks * tick) t = max_ticks * tick, carry = 0;
     uint32_t b;
     memcpy(&b, &t, 4);
     c->v[8] = (__uint128_t)b;
@@ -794,6 +840,83 @@ static void rt_beam_fire(Cpu *c) {
     g_beam_fire(c);
 }
 
+// ---- Menu, map and HUD animations at 30, 90, 120, 144 and 240 fps
+// NRenderUtilMPT::TickRenderTimings (from CGameIOWinMP1::UpdateRenderState, once a frame) counts frames - a whole
+// 1/60 s each, wrapping at 54000 (the counter at 0x700459cc10) - and keeps their time in seconds next to it (+4,
+// GetSecondsMod900): the clock of the pause screen, the map (its Samus icon, refreshing it), the inventory's Samus,
+// the Chozo artifact and message screens, the missile display on the HUD and the options console. So at 120 those
+// animations ran twice as fast (four times at 240, half at 30). CGameIOWinMP1::UpdateRenderState (a virtual call:
+// hle_override) now has that clock advance by the game time the frame ran: the counter is set so the game's tick
+// lands on the whole 1/60 s at or below it, and the seconds are put exactly afterwards (what reads them later in the
+// frame, the draws on the render thread too, gets the smooth value). At 60 nothing changes. (Fl4sh's "FPS Dynamic"
+// Switch mods do the same.) LARECOMP_RENDER_CLOCK=0: the game's own; (debug) LARECOMP_RENDER_CLOCK_LOG=1: that clock
+// and the time since the first frame, every 2 s ("[clock]").
+#define RENDER_TIMINGS (MAIN_BASE + 0x459cc10)
+static GuestFn g_update_render_state;
+static void render_clock_log(void) {
+    static int log = -1;
+    static uint64_t t0, next;
+    if (log < 0) log = getenv("LARECOMP_RENDER_CLOCK_LOG") != NULL;
+    if (!log) return;
+    uint64_t now = plat_now_ns();
+    if (!t0) t0 = next = now;
+    if (now < next) return;
+    next += 2000000000ull;
+    LOG("[clock] render clock %.3f s, %.3f s since the first frame, game time %.3f s, %d fps\n",
+        ldf(RENDER_TIMINGS + 4), (now - t0) / 1e9, game_sim_ns() / 1e9, game_frame_rate());
+}
+static void rt_update_render_state(Cpu *c) {
+    static int on = -1;
+    if (on < 0) on = !getenv("LARECOMP_RENDER_CLOCK") || atoi(getenv("LARECOMP_RENDER_CLOCK")) != 0;
+    int fps = game_frame_rate();
+    if (!on || fps == 60) {
+        g_update_render_state(c);
+        render_clock_log();
+        return;
+    }
+    static double clk;
+    static float put;
+    static bool have;
+    static uint64_t sim_was;
+    float now = ldf(RENDER_TIMINGS + 4);
+    uint64_t sim = game_sim_ns();
+    double d = (double)(sim - sim_was) / 1e9;  // (the game time this frame ran: a frame below the rate picked runs more)
+    if (!have || now != put) clk = now, d = 1.0 / fps;  // (the game's own: the first frame, or back from 60 fps)
+    if (!(d >= 0 && d < 0.25)) d = 1.0 / fps;
+    sim_was = sim;
+    clk += d;
+    if (clk >= 900) clk -= 900;
+    uint32_t k = (uint32_t)(clk * 60);
+    if (k >= 54000) k = 53999;
+    ST32(RENDER_TIMINGS, k ? k - 1 : 53999);  // (the game's tick adds one)
+    g_update_render_state(c);
+    put = (float)clk;
+    memcpy((void *)(uintptr_t)(RENDER_TIMINGS + 4), &put, 4);
+    have = true;
+    render_clock_log();
+}
+
+// (debug) LARECOMP_LOD_LOG=1: the levels of detail the models were drawn at (rt_lod_params), every 2 s ("[lod]").
+// CModelSceneNodeMP1::PreRenderForContextConcurrent (a virtual call: hle_override) keeps the level it picked for its
+// model at +0x2eb.
+static GuestFn g_model_prerender;
+static _Atomic uint64_t g_lod_seen[4];
+static void rt_model_prerender(Cpu *c) {
+    uint64_t node = c->x[0];
+    g_model_prerender(c);
+    uint8_t l = LD8(node + 0x2eb);
+    g_lod_seen[l < 4 ? l : 3]++;
+    static _Atomic uint64_t next;
+    uint64_t now = plat_now_ns(), n = next;
+    if (now >= n && atomic_compare_exchange_strong(&next, &n, now + 2000000000ull) && n) {
+        uint64_t s[4];
+        for (int i = 0; i < 4; i++) s[i] = atomic_exchange(&g_lod_seen[i], 0);
+        uint64_t t = s[0] + s[1] + s[2] + s[3];
+        LOG("[lod] models drawn at level 0: %.1f%%, 1: %.1f%%, 2: %.1f%%, 3: %.1f%% (%llu)\n", t ? 100.0 * s[0] / t : 0,
+            t ? 100.0 * s[1] / t : 0, t ? 100.0 * s[2] / t : 0, t ? 100.0 * s[3] / t : 0, (unsigned long long)t);
+    }
+}
+
 // ---- The crosshair (Display tab: Crosshair; issue #63)
 // The targeting manager (CTargetingManagerMP1::Draw) draws each of the visor's reticles through its virtual Draw, so
 // the runtime steps in there (hle_override): with the crosshair off, the aiming ones aren't drawn - the Combat Visor's
@@ -829,6 +952,20 @@ void game_hooks_init(void) {  // (each boot, after dispatch_init)
     static bool hooked;
     g_frame_begin = dispatch_lookup(a);
     if (g_frame_begin && !hooked) hle_override(a, rt_frame_begin, "CGameIOWinMP1::FrameBegin"), hooked = true;
+    if (getenv("LARECOMP_LOD_LOG")) {
+        uint64_t m = guest_sym("_ZN18CModelSceneNodeMP129PreRenderForContextConcurrentERK6CSceneR22CGraphicsDeviceContextRK19CSceneRenderContextR16CSceneRenderBins");
+        static bool mhooked;
+        g_model_prerender = dispatch_lookup(m);
+        if (g_model_prerender && !mhooked)
+            hle_override(m, rt_model_prerender, "CModelSceneNodeMP1::PreRenderForContextConcurrent"), mhooked = true;
+    }
+    {   // the menus' and HUD's clock at rates other than 60
+        uint64_t r = guest_sym("_ZN13CGameIOWinMP117UpdateRenderStateEfR18CArchitectureQueue");
+        static bool rhooked;
+        g_update_render_state = dispatch_lookup(r);
+        if (g_update_render_state && !rhooked)
+            hle_override(r, rt_update_render_state, "CGameIOWinMP1::UpdateRenderState"), rhooked = true;
+    }
     {   // the inventory screen's Samus in a wider window (issue #129)
         uint64_t d = guest_sym("_ZNK19CInventoryScreenMP14DrawER22CGuiRenderCommandStateR23CGameRenderCommandStatefff");
         static bool ihooked;

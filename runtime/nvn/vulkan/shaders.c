@@ -504,7 +504,55 @@ static const char *builtin_src(const char *name, int *stage) {
                "  o = vec4(min(mx, max(mn, ac / aw)), 1.0);\n"
                "}\n";
     }
-    // FSR 1 RCAS: contrast-adaptive sharpening of the EASU output (same size). a.x = sharpness (exp2(-stops)),
+    // Video tab "Scaling filter" (exec.c post_process): the game image to its size in the window by a filter, one axis
+    // per pass. a.xy = the input's size, a.z = the output's length along the axis, a.w = the axis (0 x, 1 y); b.x = the
+    // filter (exec.c FILTER_*: 2 nearest, 3 cubic with b.y = B, b.z = C - Mitchell-Netravali: Catmull-Rom 0 / 0.5,
+    // Mitchell 1/3 / 1/3, B-spline 1 / 0, zero tangent 0 / 0 - 4 Lanczos 3, 5 Gaussian, 6 area). Smaller than the input
+    // (supersampling) the kernel widens to the pixel's footprint, so it averages instead of skipping texels; area takes
+    // each texel by how much of the pixel it covers. The negative lobes' overshoot is clamped.
+    if (!strcmp(name, "resample.frag")) {
+        *stage = STAGE_FRAGMENT;
+        return "#version 450\n"
+               "layout(set = 0, binding = 0) uniform sampler2D t;\n"
+               "layout(push_constant) uniform P { vec4 a; vec4 b; } pc;\n"
+               "layout(location = 0) out vec4 o;\n"
+               "float cubic(float x, float B, float C) {\n"
+               "  x = abs(x);\n"
+               "  if (x < 1.0) return ((12.0 - 9.0 * B - 6.0 * C) * x * x * x + (-18.0 + 12.0 * B + 6.0 * C) * x * x + 6.0 - 2.0 * B) / 6.0;\n"
+               "  if (x < 2.0) return ((-B - 6.0 * C) * x * x * x + (6.0 * B + 30.0 * C) * x * x + (-12.0 * B - 48.0 * C) * x + 8.0 * B + 24.0 * C) / 6.0;\n"
+               "  return 0.0;\n"
+               "}\n"
+               "float sinc(float x) { return abs(x) < 1e-4 ? 1.0 : sin(3.14159265 * x) / (3.14159265 * x); }\n"
+               "void main() {\n"
+               "  int axis = int(pc.a.w), f = int(pc.b.x);\n"
+               "  ivec2 op = ivec2(gl_FragCoord.xy), lim = ivec2(pc.a.xy) - 1;\n"
+               "  float scale = (axis == 0 ? pc.a.x : pc.a.y) / pc.a.z;\n"
+               "  float c = (float(axis == 0 ? op.x : op.y) + 0.5) * scale - 0.5;\n"
+               "  int other = axis == 0 ? op.y : op.x;\n"
+               "  if (f == 2) {\n"
+               "    int i = int(floor(c + 0.5));\n"
+               "    o = texelFetch(t, axis == 0 ? ivec2(clamp(i, 0, lim.x), other) : ivec2(other, clamp(i, 0, lim.y)), 0);\n"
+               "    return;\n"
+               "  }\n"
+               "  float st = max(scale, 1.0), h = 0.5 * scale;\n"
+               "  float r = f == 6 ? h + 0.5 : (f == 4 ? 3.0 : 2.0) * st;\n"
+               "  int i0 = int(floor(c - r)) + 1, i1 = min(int(floor(c + r)), i0 + 63);\n"
+               "  vec4 acc = vec4(0.0);\n"
+               "  float ws = 0.0;\n"
+               "  for (int i = i0; i <= i1; i++) {\n"
+               "    float x = (float(i) - c) / st, w;\n"
+               "    if (f == 6) w = max(0.0, min(float(i) + 0.5, c + h) - max(float(i) - 0.5, c - h));\n"
+               "    else if (f == 4) w = abs(x) < 3.0 ? sinc(x) * sinc(x / 3.0) : 0.0;\n"
+               "    else if (f == 5) w = exp(-2.0 * x * x);\n"
+               "    else w = cubic(x, pc.b.y, pc.b.z);\n"
+               "    acc += w * texelFetch(t, axis == 0 ? ivec2(clamp(i, 0, lim.x), other) : ivec2(other, clamp(i, 0, lim.y)), 0);\n"
+               "    ws += w;\n"
+               "  }\n"
+               "  o = vec4(clamp(acc.rgb / ws, 0.0, 1.0), 1.0);\n"
+               "}\n";
+    }
+    // FSR 1 RCAS: contrast-adaptive sharpening of the EASU output, or of the image at any size (Video tab
+    // "Sharpening"), same size out. a.x = sharpness (exp2(-stops)),
     // b.xy = image size. The lobe is limited so the result stays inside the neighbours' range; noise is damped.
     if (!strcmp(name, "rcas.frag")) {
         *stage = STAGE_FRAGMENT;

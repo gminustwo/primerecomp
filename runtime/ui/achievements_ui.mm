@@ -1,4 +1,4 @@
-// The Achievements tab (F1 menu; the start screen's Settings) and the popup when one is earned, in the pause screens'
+// The Progress tab (F1 menu; the start screen's Settings) and the popup when one is earned, in the pause screens'
 // style (theme.h) - runtime/achievements.h. The popup's pictures and its timing started from kryptalivian's pull
 // request #100.
 #include <float.h>
@@ -95,8 +95,8 @@ static std::string when_text(int64_t t) {
     return buf;
 }
 
-void achievements_tab(float scale) {
-    opt_begin("##achievements", scale);
+static void achievements_rows(void) {
+    opt_section("Achievements");
     int n = ach_count(), earned = 0;
     for (int i = 0; i < n; i++) earned += ach_earned(i) != 0;
     char sum[48];
@@ -151,15 +151,14 @@ void achievements_tab(float scale) {
         opt_action(filter == 1 ? "None earned yet" : "All earned", "", filter == 1 ? "Play on: each one shows up here "
                    "as it's earned." : "Every achievement is earned.");
     }
-    opt_end();
 }
 
-// ------------------------------------------------------------------ the Completion tab (runtime/completion.h)
+// ------------------------------------------------------------------ the Progress tab's completion rows (runtime/completion.h)
 // The latest play's counts, as Metroid Fusion shows them after its ending: the items by kind (as the game's Item
 // percentage counts them: 99 pickups), the Log Book's scans, each area's rooms explored. "Hide the counts" (a setting)
 // for players who'd rather not see what's left.
-void completion_tab(float scale) {
-    opt_begin("##completion", scale);
+static void completion_rows(void) {
+    opt_section("Completion");
     if (opt_toggle("Hide the counts", &g_settings.completion_hidden, false,
                    "Hides how much of the game you've found, for when you'd rather not see what's left.\n\nOff: the "
                    "items, scans and rooms explored of your latest play show below."))
@@ -171,7 +170,6 @@ void completion_tab(float scale) {
         opt_action(g_settings.completion_hidden ? "Counts hidden" : "Nothing played yet", "",
                    g_settings.completion_hidden ? "Turn off \"Hide the counts\" above to see them."
                                                 : "Play: what you find shows up here, from your latest play.");
-        opt_end();
         return;
     }
     char v[48], d[900];
@@ -249,6 +247,13 @@ void completion_tab(float scale) {
                  c.mapped[a] ? " Its map station: used." : "");
         opt_check(completion_area_name(a), c.rooms_visited[a] >= c.rooms_total[a], v, d);
     }
+}
+
+// The Progress tab: the latest play's completion, then the achievements (one page since 2026-11-29: fewer tabs)
+void progress_tab(float scale) {
+    opt_begin("##progress", scale);
+    completion_rows();
+    achievements_rows();
     opt_end();
 }
 

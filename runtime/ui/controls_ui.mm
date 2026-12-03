@@ -1,5 +1,5 @@
-// Control remapping editor (runtime/input_bind.h), shared by the in-game menu's Controls tab (menu.mm) and the start
-// screen's Controls page (launcher.mm): a table of Switch inputs with the controller button and the keys bound to
+// Control remapping editor (runtime/input_bind.h), the Controls tab of the in-game menu and the start screen's
+// Settings (menu.mm): a table of Switch inputs with the controller button and the keys bound to
 // each. Select a binding, then press the new button (5 s without one cancels), or hold the new key or keys (a combo:
 // E + 1) until the 5 s countdown ends; Esc cancels; a button / keys already in use swap over; right-click puts one
 // back to its default. Drawn in whichever ImGui context is current.
@@ -156,7 +156,7 @@ extern "C" void controls_bindings_draw(float scale) {
                         "GameCube controller (most GameCube controller adapters, Switch 2's GameCube controller); On: "
                         "whatever the controller - for an adapter that shows up as an ordinary controller. The game's "
                         "control scheme goes back to what it was when the layout turns off. Left stick straight ahead "
-                        "(below) at 8 to 10 degrees suits a GameCube stick's notches.", bind_gamecube_active() ? " (on now)" : "");
+                        "(Input tab) at 8 to 10 degrees suits a GameCube stick's notches.", bind_gamecube_active() ? " (on now)" : "");
     ImGui::TextDisabled("Face buttons: Labels (the default) - in menus the button marked A (Cross) confirms and B "
                         "(Circle) goes back, on any controller; in play they're the bindings below, by position as on "
                         "a Switch controller: the bottom button jumps, the right one shoots. Nintendo - by position "

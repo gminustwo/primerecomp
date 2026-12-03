@@ -30,21 +30,26 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
 ## Features
 
 - Mouse aim that turns and aims directly, as in a PC shooter; full keyboard, mouse and controller rebinding
-- Keyboard only (F1 menu, Controls tab): play without a mouse - bindings of its own with keys for what the mouse did
+- Keyboard only (F1 menu, Input tab): play without a mouse - bindings of its own with keys for what the mouse did
   (Left Shift locks on, Right Ctrl shoots and charges; Right Option on a Mac), the arrows turn and look, and they
   ease in: a tap turns a little, a held key turns at full speed
-- Any resolution up to 8K, AMD FSR 1 upscaling, SMAA anti-aliasing, anisotropic texture filtering; on Windows also
-  AMD FSR 3 (any graphics card) and AMD FSR 4 (AMD Radeon RX 6000 and newer), which build each frame from several
-  rendered ones (F1 menu, Video tab: Upscaler); at Match display they anti-alias only, smoother than SMAA, also in
-  motion
+- Any resolution up to 8K, or 150% / 200% of your display (supersampling); the image scaled to the window by the
+  filter you pick - AMD FSR 1, bilinear, nearest neighbor, bicubic, zero tangent, Mitchell, B-spline, Lanczos,
+  Gaussian or area (the best for supersampling) - and sharpened at any resolution with AMD's RCAS (F1 menu, Graphics
+  tab: Scaling filter, Sharpening); SMAA anti-aliasing, anisotropic texture filtering; on Windows also AMD FSR 3 (any
+  graphics card) and AMD FSR 4 (AMD Radeon RX 6000 and newer), which build each frame from several rendered ones (F1
+  menu, Graphics tab: Upscaler); at Match display they anti-alias only, smoother than SMAA, also in motion
 - HDR on HDR displays (scRGB or HDR10): the sun on the snow, lights, beam shots and explosions go past the
   brightness of white, up to your display's peak, while the rest of the picture looks as it always has (F1 menu,
-  Video tab: HDR, peak brightness, paper white, HUD brightness); Wide color takes the world's colors out past what an
+  Display tab: HDR, peak brightness, paper white, HUD brightness); Wide color takes the world's colors out past what an
   SDR screen can show, up to BT.2020 (off by default: the game's own colors)
 - Ultrawide and any aspect ratio, the HUD out at the screen's sides (or a 21:9 frame's, or the 16:9 middle);
   adjustable field of view, and the arm cannon's apart from it (it keeps its size at a wide view)
-- 30, 60, 90 or 120 frames per second, at full game speed even when the frame rate drops; V-Sync on or off
-- Vulkan, or OpenGL 4.5 on Windows for graphics cards and drivers without Vulkan (F1 menu, Video tab: Graphics API;
+- 30, 60, 90, 120, 144 or 240 frames per second - the game's simulation runs that often too, with menus, map and
+  HUD animations at their own speed - at full game speed even when the frame rate drops; V-Sync on or off
+- Model detail: things far away keep their full detail (F1 menu, Graphics tab: Model detail - High swaps models for
+  their simpler versions at twice the distance, Highest never does)
+- Vulkan, or OpenGL 4.5 on Windows for graphics cards and drivers without Vulkan (F1 menu, Graphics tab: Graphics API;
   Auto uses Vulkan where it works, else OpenGL). OpenGL runs the same game without HDR, NVIDIA DLSS or AMD FSR 3 / 4
 - Steam Deck presets
 - 5.1 and 7.1 surround sound: the game's own 5.1 mix, as a Switch plays it to a surround TV, on as many speakers as
@@ -54,17 +59,17 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   Steam Input, whose stand-in controller has none: the real controller's gyro is read directly, and Steam keeps the
   buttons and sticks
 - Wii Remote + Nunchuk: point at the screen to aim, with the buttons laid out like Metroid Prime: Trilogy (a Mayflash
-  DolphinBar or the PC's Bluetooth; F1 menu, Controls tab: Wii Remote)
+  DolphinBar or the PC's Bluetooth; F1 menu, Input tab: Wii Remote)
 - GameCube controllers (through an adapter, or Switch 2's GameCube controller) play as Metroid Prime did on the
   GameCube: the stick walks and turns, R looks around, L locks on, the C-stick picks beams, the d-pad visors, Z the
   map - the game's Classic controls with the GameCube's buttons and button icons (F1 menu, Controls tab: GameCube
   layout; on by itself for a controller SDL knows as a GameCube controller, or set it On; Start + Z opens the menu)
 - Rumble with a strength setting, and HD rumble: the game's own two-tone vibration, as a Switch plays it, on a
-  Switch Pro Controller or a single Joy-Con, and on a DualSense's haptics over USB (F1 menu, Audio tab)
+  Switch Pro Controller or a single Joy-Con, and on a DualSense's haptics over USB (F1 menu, Input tab)
 - Stick dead zones, with a picture of where each stick rests, flick stick (push the right stick out to face that
   way, turn it round to turn with it), Legacy sticks (the left stick turns, the right one strafes), Swap map sticks
   (the left stick moves the map, the right one turns it) and Invert map turning (left and right, up and down)
-  (F1 menu, Controls tab)
+  (F1 menu, Input tab)
 - The game's button prompts drawn for your controller - Xbox, PlayStation, Switch, GameCube, keyboard and mouse or Wii Remote,
   following your bindings - in the game's own style (F1 menu, Controls tab: Button icons; Auto follows what you used
   last)
@@ -79,16 +84,16 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   Samus' upgrades set as you like - missiles, power bombs, energy tanks, suit, beams, visors, morph ball upgrades,
   artifacts - or all unlocked at once; Hard difficulty on the new-game Difficulty screen without finishing the game
   first
-- Achievements (F1 menu, or Settings on the start screen: Achievements tab; off by default, turned on there): 57 of
+- Achievements (F1 menu, or Settings on the start screen: Progress tab; off by default, turned on there): 57 of
   Metroid Prime's milestones - bosses, upgrades, map stations and every room of each world, the Log Book's scans, Hard
   mode, a frigate escape with time to spare, a run under 3:30 - earned as they happen in play, with a popup, and kept
   in `achievements.txt` next to the `save` folder. While they're off, nothing is earned and nothing pops up. They follow RetroAchievements' Metroid Prime set for the GameCube (by TheMysticalOne and
   Ghal416), in our own words; what a save already holds when it's loaded doesn't count, cheats don't stop them.
   Started by kryptalivian
-- Completion (F1 menu, or Settings on the start screen: Completion tab): your latest play's item collection as the
+- Completion (F1 menu, or Settings on the start screen: Progress tab): your latest play's item collection as the
   game counts it, with missiles, Energy Tanks, Power Bombs, upgrades and Chozo Artifacts found of each, the Log Book's
   scans, and each area's rooms explored; "Hide the counts" at the top keeps them out of sight
-- Shader pre-load (F1 menu, Video tab; on by default): the game's shaders built on the start screen - everything
+- Shader pre-load (F1 menu, Graphics tab; on by default): the game's shaders built on the start screen - everything
   you've seen, and the shaders of the rest of the game that come with PrimeRecomp as a list (hashes and render
   settings only: their code is read from your own game files) - so nothing pops in or hitches the first time it's
   drawn, on a first visit too. The first start takes longer (B / Esc plays at once; the rest loads while you play)
@@ -98,6 +103,8 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   mod's file is used when two have the same one). Atmosphere cheat files in a mod's `cheats` folder
   (`67C9CA1428222752.txt`) are switched one by one in the Cheats tab; cheats that change memory work, those that
   change the game's code (compiled ahead of time here) can't, and code patches (`.ips`, `.pchtxt`) aren't used
+- Game memory (F1 menu, Graphics tab): the 6 GB or 8 GB memory layout emulators offer, for mods that load large files
+  into the game (it otherwise plays the same with the Switch's 4 GB)
 - Texture mods (F1 menu, Mods tab): image files in the `mods` folder drawn in place of the game's textures -
   PNG of any size, or DDS (BC1-BC7) for big packs. Turn on Dump textures to get the game's textures, named the way
   `mods` wants them (`dump\textures\tex_<size>_<name>.png`): edit one and put it in `mods`. Made for Remastered's own
@@ -193,7 +200,7 @@ your distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
 3. Add it to Steam: Games -> Add a Non-Steam Game to My Library -> Browse (set the file type to "All Files") -> the
    AppImage. It then starts from Game Mode.
 4. The first start on a Deck picks PrimeRecomp's **steady 30 fps** preset (1280 x 720, full game speed). PrimeRecomp's
-   menu (press both sticks in) has it on the Video tab and a **60 fps** preset (960 x 540 scaled up with AMD FSR 1)
+   menu (press both sticks in) has it on the Graphics tab and a **60 fps** preset (960 x 540 scaled up with AMD FSR 1)
    under "Steam Deck" (pick one there after updating from v0.0.2); turn on **Show FPS** to see which one holds where
    you play.
 
@@ -226,7 +233,7 @@ and headless setup options. Linux keeps its standalone AppImage.
 Two arguments start PrimeRecomp without its start screen, for a game launcher's shortcut (Playnite: the game's
 Actions; Steam: Properties -> Launch Options; the AppImage takes them too):
 
-- `--play` goes straight into the game. With **Pre-load shaders** on (Video tab), the shaders load beside the game
+- `--play` goes straight into the game. With **Pre-load shaders** on (Graphics tab), the shaders load beside the game
   instead of before it.
 - `--preload-shaders` builds the game's shaders first, with a progress bar (B / Esc: play at once), then starts the
   game - whether Pre-load shaders is on or not. Use it instead of `--play` for a first visit anywhere without

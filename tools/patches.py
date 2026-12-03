@@ -77,3 +77,10 @@ PATCHES[0x70003c8328] = lambda gen, a: ('{ extern void rt_tick_body(void); rt_ti
 
 # CMovieList::Update(float dt) (the movies' clock): `mov x29, sp` after the runtime logs dt (s0; LARECOMP_TICK_LOG)
 PATCHES[0x70003669f4] = lambda gen, a: '{ c->x[29] = c->sp; extern void rt_movie_dt(Cpu *); rt_movie_dt(c); }'
+
+# CSceneRenderContext::CSceneRenderContext (each render pass's context - the main view, shadow maps, the HUD's and map's
+# views): its copy of the pass's level-of-detail parameters (NModelLod::CPickParams, at +0x91c) ends with the distance
+# scale, `str w10, [x19, #0x964]`; then the runtime's Model detail setting changes the copy (runtime/hle/game.c
+# rt_lod_params; Original leaves it).
+PATCHES[0x700020f2e0] = lambda gen, a: ('{ ST32(c->x[19] + 0x964, c->x[10]); extern void rt_lod_params(Cpu *); '
+                                        'rt_lod_params(c); }')

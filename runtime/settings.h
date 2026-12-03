@@ -10,7 +10,7 @@ enum { HUD_EDGES = 0, HUD_21_9 = 1, HUD_MIDDLE = 2 };
 // pause_fill): stretched across it, or in the middle 16:9
 enum { PAUSE_FILL = 0, PAUSE_MIDDLE = 1 };
 enum { RES_MATCH = 0, /* 1..8: LAS's 1x..8x, now RES_FIXED */ RES_DYNAMIC = 9, RES_Q75 = 10, RES_Q25 = 11, RES_Q50 = 12,
-       RES_FIXED = 13 /* g_settings.res_lines lines */ };
+       RES_FIXED = 13 /* g_settings.res_lines lines */, RES_Q150 = 14, RES_Q200 = 15 /* supersampling */ };
 // (11 was 67% of the display: "67%" in the settings file now loads as RES_Q75)
 // The fixed render heights the Video tab offers (lines; 900 = the Switch's docked image) and their names
 enum { N_RES_LINES = 5 };
@@ -18,9 +18,21 @@ extern const int g_res_lines[N_RES_LINES];
 extern const char *const g_res_names[N_RES_LINES];
 // (1: LAS Recomp's MetalFX.) AMD FSR 3 / FSR 4 (runtime/nvn/fsr.h): temporal, where AMD's runtime runs them (else FSR 4
 // -> FSR 3 -> FSR 1); FSR 1 also scales the frames they can't take (menus, movies)
+// (UPSCALE_BILINEAR and UPSCALE_FSR1: no temporal upscaler; Scaling filter below says how the image is scaled)
 enum { UPSCALE_BILINEAR = 0, UPSCALE_FSR1 = 2 /* AMD FSR 1 */, UPSCALE_FSR3 = 3, UPSCALE_FSR4 = 4 };
+// Video tab "Scaling filter" (runtime/nvn/vulkan/exec.c post_process, shaders.c resample.frag): how the game image
+// reaches its size in the window when the two differ and no temporal upscaler does it (also menus and movies). AMD
+// FSR 1 only scales up: an image bigger than its place (supersampling) is scaled down by Area then.
+enum { FILTER_FSR1 = 0, FILTER_BILINEAR = 1, FILTER_NEAREST = 2, FILTER_BICUBIC = 3, FILTER_ZERO_TANGENT = 4,
+       FILTER_MITCHELL = 5, FILTER_BSPLINE = 6, FILTER_LANCZOS = 7, FILTER_GAUSSIAN = 8, FILTER_AREA = 9, FILTER_COUNT };
+extern const char *const g_filter_names[FILTER_COUNT];  // (the menu's)
+extern const char *const g_filter_keys[FILTER_COUNT];   // (primerecomp.ini's)
+#define SHARPNESS_MAX 100  // (Video tab "Sharpening", percent: AMD's RCAS at any size; 0 = only FSR 1's own)
 enum { AA_OFF = 0, AA_SMAA = 1 };
 enum { RENDERER_AUTO = 0, RENDERER_VULKAN = 1, RENDERER_OPENGL = 2 };
+// Video tab "Model detail" (runtime/hle/game.c rt_lod_params): when the game swaps models for their simpler versions -
+// as it does (Original), at twice the distance (High), or never (Highest: always the most detailed one)
+enum { DETAIL_ORIGINAL = 0, DETAIL_HIGH = 1, DETAIL_HIGHEST = 2, DETAIL_COUNT };
 // Face buttons (runtime/input_bind.h): Labels = menus by the controller's labels (A confirms on any controller), play
 // by the bindings (by position); Nintendo = by position everywhere, as on a Switch; Xbox = A at the bottom everywhere
 // (the bindings swapped: runtime/hle/bindings.c)
@@ -70,12 +82,16 @@ typedef struct {
     bool fullscreen;
     int res_mode;        // RES_MATCH, RES_FIXED (res_lines), RES_DYNAMIC, RES_Q75/50/25 (share of the display)
     int res_lines;       // RES_FIXED: render height in lines, one of g_res_lines (2160 = 4K)
-    int upscaler;        // UPSCALE_*: how a lower internal resolution reaches the window (AMD FSR 1, 3 or 4)
+    int upscaler;        // UPSCALE_*: AMD FSR 3 or 4 takes the frames (the others: none, the scaling filter does it)
+    int scale_filter;    // FILTER_*: how the image is scaled to the window otherwise
+    int sharpness;       // 0..SHARPNESS_MAX: sharpening of the final image, at any size (0: FSR 1's own only)
     bool dlss;           // NVIDIA DLSS in place of the upscaler and anti-aliasing where it runs (runtime/nvn/dlss.h);
                          // elsewhere, or when it can't, the upscaler and anti-aliasing above
     int antialias;       // AA_*: anti-aliasing of the game image before it is scaled to the window
     int aniso;           // texture filtering: anisotropic level forced on the game's mipmapped samplers (2..16), 0 =
                          // the game's own (runtime/nvn/vulkan/textures.c vk_sampler)
+    int model_detail;    // DETAIL_*: the models' level of detail (runtime/hle/game.c rt_lod_params)
+    int game_memory;     // 4, 6 or 8: the Switch memory layout (GB) the game is told, from the next start (runtime/kernel.c)
     float volume;        // master volume, 1 = 100%
     bool reverb;         // room reverb effect
     int speakers;        // SPEAKERS_*: the output's channels (runtime/services/audio.c), applied live
@@ -88,7 +104,7 @@ typedef struct {
                          // 0 off): walking straight in the Classic scheme, where sideways turns (issue #59)
     bool movie_audio;
     bool show_fps;
-    int frame_rate;      // frames per second: 60 (the Switch's), 90 or 120 (the simulation too) or 30 (two 60 Hz steps a
+    int frame_rate;      // frames per second: 60 (the Switch's), 90, 120, 144 or 240 (the simulation too) or 30 (two 60 Hz steps a
                          // frame)
                          // (runtime/hle/game.c); LARECOMP_FPS overrides it
     bool vsync;          // no tearing (runtime/nvn/vulkan/device.c present_mode)
@@ -160,7 +176,7 @@ typedef struct {
                          // percentage, the time played (runtime/discord.c; Gameplay tab "Discord status", issue #96)
     bool achievements;   // achievements are earned in play, each with its popup (runtime/hle/achievements.c; the
                          // Achievements tab). Off by default: nothing pops up over the game until it's turned on
-    bool completion_hidden;  // the Completion tab's counts hidden, for players who'd rather not see them (issue #101)
+    bool completion_hidden;  // the Progress tab's completion counts hidden, for players who'd rather not see them (issue #101)
 } Settings;
 
 extern Settings g_settings;

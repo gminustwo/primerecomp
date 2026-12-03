@@ -1,4 +1,4 @@
-// Rumble: the game's vibration -> the controller (Audio tab: Rumble, Rumble strength, HD rumble).
+// Rumble: the game's vibration -> the controller (Input tab: Rumble, Rumble strength, HD rumble).
 //
 // The game describes its vibration as the Switch's HD rumble plays it: per device (the left and the right Joy-Con, a
 // Pro Controller's two grips) a low band and a high band, each an amplitude (0..1) and a frequency (Hz). The SDK's
@@ -274,7 +274,7 @@ void rumble_pump(SDL_Gamepad *pad, bool off) {
     g_motor_sent[0] = l, g_motor_sent[1] = r, g_sent_ns = now;
 }
 
-// What the controller's rumble is played as (the Audio tab): "motors", "Switch HD rumble", "DualSense haptics",
+// What the controller's rumble is played as (the Input tab): "motors", "Switch HD rumble", "DualSense haptics",
 // NULL with no controller
 const char *rumble_output_name(void) {
     int o = g_out;

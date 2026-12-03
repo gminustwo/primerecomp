@@ -10,7 +10,7 @@
 // UpdateCursor), and wiimote_pin_cursor keeps the game's reference on the screen's middle so the cursor goes where the
 // remote points - the accelerometer as the controller's.
 //
-// Settings: Controls tab "Wii Remote" (g_settings.wiimote*): on / off, the pointer's middle (calibrated by pointing at
+// Settings: Input tab "Wii Remote" (g_settings.wiimote*): on / off, the pointer's middle (calibrated by pointing at
 // the screen's middle), its area, smoothing. Logs "[wiimote]". Tests: LARECOMP_WIIMOTE_TEST="frame:x:y:frames,..."
 // stands in a remote pointing at x, y (-1..1, the screen's edges; y up; x = "off": the sensor bar out of sight, lying
 // still) from that frame, LARECOMP_LOG_WIIMOTE=1 logs
