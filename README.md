@@ -41,6 +41,8 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   brightness of white, up to your display's peak, while the rest of the picture looks as it always has (F1 menu,
   Video tab: HDR, peak brightness, paper white, HUD brightness); Wide color takes the world's colors out past what an
   SDR screen can show, up to BT.2020 (off by default: the game's own colors)
+- Gamma for the picture's dark and middle tones (F1 menu, Video tab: Gamma), in SDR and in HDR, where the highlights
+  above paper white keep their brightness; the menus aren't changed
 - Ultrawide and any aspect ratio, the HUD out at the screen's sides (or a 21:9 frame's, or the 16:9 middle);
   adjustable field of view, and the arm cannon's apart from it (it keeps its size at a wide view)
 - 30, 60, 90 or 120 frames per second, at full game speed even when the frame rate drops; V-Sync on or off

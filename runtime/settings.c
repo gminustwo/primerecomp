@@ -42,6 +42,7 @@ Settings g_settings = {
     .hdr_peak = 1000,
     .hdr_paper = 200,
     .hdr_hud = 100,
+    .gamma = 1.0f,
     .upscaler = UPSCALE_FSR1,
     .gamecube = GC_LAYOUT_AUTO,
     .gc_prev_scheme = -1,
@@ -240,6 +241,7 @@ void settings_load(void) {
         else if (!strcmp(key, "hdr_paper_white_nits")) g_settings.hdr_paper = atoi(val);
         else if (!strcmp(key, "hdr_wide_color")) g_settings.hdr_wide = atoi(val);
         else if (!strcmp(key, "hdr_hud_brightness")) g_settings.hdr_hud = atoi(val);
+        else if (!strcmp(key, "gamma")) g_settings.gamma = (float)atof(val);
         else if (!strcmp(key, "fov")) g_settings.fov = atoi(val) < FOV_MIN ? FOV_MIN : atoi(val) > FOV_MAX ? FOV_MAX : atoi(val);
         else if (!strcmp(key, "weapon_fov"))
             g_settings.weapon_fov = atoi(val) < FOV_MIN ? FOV_MIN : atoi(val) > FOV_MAX ? FOV_MAX : atoi(val);
@@ -358,6 +360,8 @@ void settings_load(void) {
     if (g_settings.hdr_wide > HDR_WIDE_MAX) g_settings.hdr_wide = HDR_WIDE_MAX;
     if (g_settings.hdr_hud < HDR_HUD_MIN) g_settings.hdr_hud = HDR_HUD_MIN;
     if (g_settings.hdr_hud > HDR_HUD_MAX) g_settings.hdr_hud = HDR_HUD_MAX;
+    if (!(g_settings.gamma >= GAMMA_MIN)) g_settings.gamma = GAMMA_MIN;  // (NaN too)
+    if (g_settings.gamma > GAMMA_MAX) g_settings.gamma = GAMMA_MAX;
     LOG("[settings] loaded %s\n", SETTINGS_FILE);
     log_settings(true);
     if (migrated) settings_save();
@@ -402,6 +406,7 @@ static void write_settings(void *o) {
     if (g_settings.cheats_on[0]) put(o, "cheats_on = %s\n", g_settings.cheats_on);
     put(o, "hdr = %d\nhdr_peak_nits = %d\nhdr_paper_white_nits = %d\nhdr_wide_color = %d\nhdr_hud_brightness = %d\n",
         g_settings.hdr, g_settings.hdr_peak, g_settings.hdr_paper, g_settings.hdr_wide, g_settings.hdr_hud);
+    put(o, "gamma = %.2f\n", g_settings.gamma);
     put(o, "fov = %d\nweapon_fov = %d\nskippable_cutscenes = %d\ngyro = %d\n", g_settings.fov, g_settings.weapon_fov,
             g_settings.skippable_cutscenes, g_settings.gyro);
     put(o, "crosshair = %d\n", g_settings.crosshair);
