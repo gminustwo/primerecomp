@@ -61,7 +61,11 @@ def load_project(api, repo):
         content { ... on Issue { number state repository { nameWithOwner } } } } } } } }"""
     items, after = {}, None
     while True:
-        p = api.gql(q, org=ORG, num=PROJECT, after=after)["organization"]["projectV2"]
+        p = (api.gql(q, org=ORG, num=PROJECT, after=after).get("organization") or {}).get("projectV2")
+        if not p:  # (GitHub hides a private project from a token that may not see it: no error, just null)
+            raise RuntimeError(f"the token can't see project {PROJECT} of {ORG}: it needs resource owner {ORG}, "
+                               "Organization permissions > Projects: Read and write, and the organization's approval "
+                               "if it asks for one (its settings > Personal access tokens > Pending requests)")
         for it in p["items"]["nodes"]:
             c = it.get("content") or {}
             if c.get("number") and c["repository"]["nameWithOwner"].lower() == repo.lower():
