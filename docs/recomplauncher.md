@@ -33,10 +33,12 @@ Skip Easy Setup too), on every system. The profile doesn't pass the path: the ga
 from `RECOMPLAUNCHER_DATA` itself (`runtime/main.c`), and the profile lists only `{data}`. `--data-root`
 and `LARECOMP_DATA_ROOT` still win over it. Without the launcher nothing changes: Windows uses its
 installation folder, Linux `$XDG_DATA_HOME/primerecomp` (normally `~/.local/share/primerecomp`).
-Launcher players from before this keep their saves in the old place, which is left as it is: move the
-`save` folder (and `primerecomp.ini`) from there into the game's `recompdata` folder by hand. On Linux,
-a RecompLauncher backup made before this doesn't restore into the new place either: copy its `save`
-folder into `recompdata` by hand.
+Launcher players from before this had everything in the old place: their first start with `{data}`
+moves it there once (`runtime/paths.c` launcher_move) - the prepared game files, saves, settings,
+caches, mods, achievements - by renaming, and leaves `primerecomp-data-moved.txt` in the old place. It
+moves only while `{data}` holds none of it yet. If the game files can't be moved (another drive), the
+game keeps using the old place, as before, and logs why. On Linux, a RecompLauncher backup made before
+this doesn't restore into the new place: copy its `save` folder into `recompdata` by hand.
 Preparation creates a full default INI only when none exists, including the Steam Deck's first-run
 preset. Existing settings are retained. RecompLauncher edits the same INI that F1 edits.
 
