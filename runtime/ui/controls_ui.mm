@@ -223,13 +223,26 @@ extern "C" void controls_bindings_draw(float scale) {
         // (Keyboard only, Controls tab: the keyboard-only layout's own bindings - bindings.c)
         ImGui::TableSetupColumn(bind_keyboard_only_active() ? "Keyboard only" : "Keyboard / mouse", ImGuiTableColumnFlags_WidthStretch, 1.1f);
         ImGui::TableHeadersRow();
-        // in the order a player thinks of them: face buttons, shoulders, Plus / Minus, d-pad, sticks, beams
+        // in the order a player thinks of them: face buttons, shoulders, Plus / Minus, d-pad, sticks, beams, the next
+        // / previous beam and visor, the Morph Ball's own keys (under a heading), the menu keys
         static const int order[] = {BIND_A, BIND_B, BIND_X, BIND_Y, BIND_L, BIND_R, BIND_ZL, BIND_ZR, BIND_PLUS,
                                     BIND_MINUS, BIND_UP, BIND_DOWN, BIND_LEFT, BIND_RIGHT, BIND_LSTICK, BIND_RSTICK,
                                     BIND_LS_UP, BIND_LS_DOWN, BIND_LS_LEFT, BIND_LS_RIGHT, BIND_RS_UP, BIND_RS_DOWN,
                                     BIND_RS_LEFT, BIND_RS_RIGHT, BIND_BEAM_POWER, BIND_BEAM_WAVE, BIND_BEAM_ICE,
-                                    BIND_BEAM_PLASMA, BIND_MENU_ACCEPT, BIND_MENU_BACK};
+                                    BIND_BEAM_PLASMA, BIND_BEAM_NEXT, BIND_BEAM_PREV, BIND_VISOR_NEXT, BIND_VISOR_PREV,
+                                    BIND_BALL_BOMB, BIND_BALL_POWER_BOMB, BIND_BALL_BOOST, BIND_BALL_SPRING,
+                                    BIND_BALL_SPIDER, BIND_MENU_ACCEPT, BIND_MENU_BACK};
+        int swap, scheme = playlog_controls(&swap);  // (the game's control scheme: the Morph Ball's buttons)
         for (int slot : order) {
+            if (slot == BIND_BALL_BOMB) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextColored(theme::accent, "Morph Ball");
+                ImGui::TableNextColumn();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextDisabled("Keys of their own; on foot they do nothing");
+            }
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
@@ -239,6 +252,16 @@ extern "C" void controls_bindings_draw(float scale) {
             ImGui::TextDisabled("%s", bind_input_action(slot));
             ImGui::TableNextColumn();
             if (slot < BIND_PAD_COUNT) cell(BIND_DEV_PAD, slot, fam, cd, cs, ms);
+            else if (slot >= BIND_BALL_BOMB && slot <= BIND_BALL_SPIDER) {  // (the button it is in this scheme)
+                int btn = input_ball_button(slot - BIND_BALL_BOMB, scheme);
+                ImGui::AlignTextToFramePadding();
+                if (btn >= 0) ImGui::TextDisabled("Same as %s", bind_input_name(btn));
+                else ImGui::TextDisabled("A flick (no button in this scheme)");
+            }
+            else if (slot >= BIND_BEAM_NEXT && slot <= BIND_VISOR_PREV) {
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextDisabled("Keyboard and mouse");
+            }
             else ImGui::TextDisabled(slot < BIND_RS_UP ? "Left stick" : slot < BIND_BEAM_POWER ? "Right stick" :
                                      slot < BIND_MENU_ACCEPT ? "X held, then the d-pad" :
                                      slot == BIND_MENU_ACCEPT ? "The button labeled A" : "The button labeled B");
@@ -263,7 +286,9 @@ extern "C" void controls_bindings_draw(float scale) {
                         "and go back in every menu (%s and %s now; Enter and Esc work there too). On a controller, menus "
                         "go by the buttons labeled A and B (as Face buttons places them). The in-game menu always opens "
                         "with F1, or both of the controller's sticks pressed in, Back + Start held together, or its Home / "
-                        "Guide button - so this page can't be locked out. The game's button icons follow the bindings.",
+                        "Guide button - so this page can't be locked out. The game's button icons follow the bindings. Next / Previous "
+                        "beam and visor step through the ones Samus has; the Morph Ball's own keys act in the ball "
+                        "only, as the game's control scheme has each there.",
                         bind_key_label(g_bind_key[BIND_MENU_ACCEPT]), bind_key_label(g_bind_key[BIND_MENU_BACK]));
     ImGui::PopTextWrapPos();
 }

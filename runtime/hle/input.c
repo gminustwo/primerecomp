@@ -110,6 +110,8 @@ static bool map_stick_key(int sc) {
 // go of E first (issue #30). (A key bound by itself and also held for a combo, E, is pressed as the combo starts.)
 static uint8_t key_combo[BIND_KEY_HOST_COUNT];  // per key: the most keys of a combo on that it's part of
 static bool key_on[BIND_KEY_COUNT];
+static _Atomic int cycle_steps[2];  // Next / previous: beams, visors - + next, - previous, not taken yet (cycle_frame)
+static _Atomic unsigned key_ball;   // the Morph Ball's keys held (BIND_BALL_*, a bit each): fill_state, in the ball
 static void recompute_keyboard(void) {
     int k[BIND_KEY_COUNT][BIND_COMBO], n[BIND_KEY_COUNT];
     for (int sc = 1; sc < BIND_KEY_HOST_COUNT; sc++)
@@ -147,6 +149,19 @@ static void recompute_keyboard(void) {
         }
     for (int sc = 1; sc < BIND_KEY_HOST_COUNT; sc++)
         if (key_menu[sc] && held_key(sc) && menu_key(sc) >= 0 && !back_on_release(sc)) b |= 1ull << menu_key(sc);
+    {   // Next / previous beam or visor (issue #133): each press a step, taken in play by cycle_frame
+        static bool was[4];
+        for (int i = 0; i < 4; i++) {
+            bool on = key_on[BIND_BEAM_NEXT + i];
+            int st = cycle_steps[i / 2];
+            if (on && !was[i] && st > -4 && st < 4) atomic_fetch_add(&cycle_steps[i / 2], i % 2 ? -1 : 1);
+            was[i] = on;
+        }
+    }
+    unsigned ball = 0;
+    for (int i = 0; i < BALL_ACTIONS; i++)
+        if (key_on[BIND_BALL_BOMB + i]) ball |= 1u << i;
+    key_ball = ball;
     key_buttons = b;
     key_lx = (key_on[BIND_LS_RIGHT] - key_on[BIND_LS_LEFT]) * 32767;
     key_ly = (key_on[BIND_LS_UP] - key_on[BIND_LS_DOWN]) * 32767;
@@ -243,6 +258,103 @@ static _Atomic int64_t flick_from, flick_to;
 static _Atomic int flick_button;  // (a Switch button: BTN_*)
 void input_press_button(int btn) { flick_button = btn, flick_from = sampling + 1, flick_to = sampling + 6; }
 static bool back_pending;  // (it's held, and nothing else was pressed since)
+
+// (and a beam or visor picked by Next / Previous beam or visor (issue #133), one step at a time on the game's reads:
+// runtime/hle/cheats.c cheats_cycle names the next one Samus has, and it's selected as the game's controls select it -
+// Dual Stick: the d-pad picks visors and X held + the d-pad beams, or the other way round with the game's "Swap Beam
+// and Visor" on; Pointer and Hybrid: the right stick picks beams, the d-pad visors in Dual Stick's places; Classic: the
+// right stick picks beams, the d-pad visors in its own places (Combat up, Scan left, Thermal down, X-Ray right) - each
+// checked in test runs, 2026-12-02. The game switches with an animation and drops a pick made before it's done (even
+// just after the player state shows the last one), so each step waits until the game holds the last pick, and a pick
+// not taken within CYCLE_RETRY_NS is pressed again: quick notches of the wheel each count.)
+#define CYCLE_READS 8    // (reads a pick is held)
+#define CYCLE_GAP 6      // (reads between two)
+#define CYCLE_RETRY_NS 250000000ull     // (without the game taking a pick, it's pressed again)
+#define CYCLE_GIVE_UP_NS 2000000000ull  // (a step the game hasn't taken by then: dropped)
+static int64_t cycle_from, cycle_to = -100;  // (the game's input thread only: fill_state)
+static uint64_t cycle_mask;
+static int32_t cycle_rx, cycle_ry;
+static int cycle_pending[2] = {-1, -1};  // (the last pick, until the game holds it)
+static int cycle_tries[2];
+static uint64_t cycle_at_ns[2], cycle_first_ns[2];
+static void cycle_press(int v, int at) {
+    static const uint8_t dpad[4] = {BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT}, classic_visor[4] = {BTN_UP, BTN_LEFT, BTN_DOWN, BTN_RIGHT};
+    int swap, scheme = playlog_controls(&swap);
+    bool stick_beams = scheme >= 1 && scheme <= 3;  // (Pointer, Hybrid, Classic: the right stick picks beams)
+    cycle_mask = 0, cycle_rx = cycle_ry = 0;
+    if (stick_beams && v == 0)
+        cycle_rx = at == 1 ? 32767 : at == 3 ? -32767 : 0, cycle_ry = at == 0 ? 32767 : at == 2 ? -32767 : 0;
+    else if (stick_beams) cycle_mask = 1ull << (scheme == 3 ? classic_visor : dpad)[at];  // (Hybrid: as Pointer)
+    else cycle_mask = 1ull << dpad[at] | ((v == 0) != (swap == 1) ? 1ull << BTN_X : 0);
+    cycle_from = sampling + 1, cycle_to = sampling + 1 + CYCLE_READS;
+    cycle_pending[v] = at, cycle_at_ns[v] = SDL_GetTicksNS();
+}
+static void cycle_frame(void) {
+    extern int cheats_cycle(bool visor, int step, char *name, size_t cap);  // runtime/hle/cheats.c
+    if (sampling < cycle_to + CYCLE_GAP) return;
+    static int nlog;
+    for (int v = 0; v < 2; v++) {
+        if (cycle_pending[v] >= 0) {
+            int now = cheats_cycle(v == 1, 0, NULL, 0);
+            uint64_t took_ms = (SDL_GetTicksNS() - cycle_first_ns[v]) / 1000000;
+            if (now == cycle_pending[v] || now < 0 || took_ms * 1000000 > CYCLE_GIVE_UP_NS) {
+                if (nlog++ < 200)
+                    LOG("[input] %s: %s after %llu ms (%d %s)\n", v ? "visor" : "beam",
+                        now == cycle_pending[v] ? "the game took it" : now < 0 ? "dropped (out of play or morphed)"
+                                                                            : "dropped (the game didn't take it)",
+                        (unsigned long long)took_ms, cycle_tries[v] + 1, cycle_tries[v] ? "presses" : "press");
+                cycle_pending[v] = -1;
+            } else {  // (still switching to the one before, or that pick was dropped)
+                if (SDL_GetTicksNS() - cycle_at_ns[v] < CYCLE_RETRY_NS) continue;
+                cycle_tries[v]++;
+                cycle_press(v, cycle_pending[v]);
+                return;
+            }
+        }
+        int st = cycle_steps[v];
+        if (!st) continue;
+        atomic_fetch_add(&cycle_steps[v], st > 0 ? -1 : 1);
+        char what[64] = "";
+        int at = cheats_cycle(v == 1, st, what, sizeof what);
+        if (at < 0) continue;  // (not in play, the Morph Ball, nothing else: the step is dropped)
+        cycle_tries[v] = 0;
+        cycle_press(v, at);
+        cycle_first_ns[v] = cycle_at_ns[v];
+        if (nlog++ < 200)
+            LOG("[input] %s %s: %s (%s)\n", st > 0 ? "next" : "previous", v ? "visor" : "beam", what,
+                cycle_rx || cycle_ry ? "right stick" : cycle_mask & (1ull << BTN_X) ? "X + d-pad" : "d-pad");
+        return;
+    }
+}
+
+// The Morph Ball's actions (BIND_BALL_*, in order) -> the Switch button each control scheme has for it (EControlScheme:
+// 0 Dual Stick, 1 Pointer, 2 Hybrid, 3 Classic; -1 none). Found by pressing each button in the ball in test runs
+// (2026-12-02: a Power Bomb laid, a bomb's jump, the boost's roll, the Spring Ball's jump, the morph ball's spider-rail
+// state on while held); the game's "Swap Beam and Missile" didn't move any. (Others do the same: Dual Stick's ZR lays a
+// bomb and its L boosts, as do Pointer's and Hybrid's L; Classic's ZR rides rails too.) The Spring Ball is Dual Stick's
+// only: the others jump it with the controller's flick.
+static const int8_t k_ball_button[BALL_ACTIONS][4] = {
+    {BTN_A, BTN_A, BTN_A, BTN_A},     // Bomb
+    {BTN_R, BTN_X, BTN_X, BTN_X},     // Power Bomb
+    {BTN_B, BTN_B, BTN_B, BTN_B},     // Boost Ball
+    {BTN_X, -1, -1, -1},              // Spring Ball
+    {BTN_ZL, BTN_ZL, BTN_ZL, BTN_R},  // Spider Ball
+};
+int input_ball_button(int action, int scheme) {
+    return action >= 0 && action < BALL_ACTIONS ? k_ball_button[action][scheme >= 0 && scheme < 4 ? scheme : 0] : -1;
+}
+// the buttons the Morph Ball's keys press now: in the ball only (CPlayerMP1 +0x4d4: 1 morphed), in play
+static uint64_t ball_buttons(void) {
+    unsigned held = key_ball;
+    if (!held || !game_in_play()) return 0;
+    extern uint64_t game_player(void);  // runtime/hle/game.c
+    uint64_t pl = game_player(), b = 0;
+    if (pl < GUEST_LO || pl >= GUEST_HI || (pl & 7) || LD32(pl + 0x4d4) != 1) return 0;
+    int swap, scheme = playlog_controls(&swap);
+    for (int i = 0; i < BALL_ACTIONS; i++)
+        if (held >> i & 1 && input_ball_button(i, scheme) >= 0) b |= 1ull << input_ball_button(i, scheme);
+    return b;
+}
 
 static void menu_pointer_at(SDL_WindowID wid, float x, float y) {
     SDL_Window *w = SDL_GetWindowFromID(wid);
@@ -635,10 +747,17 @@ void input_handle_event(const SDL_Event *e) {
         }
         break;
     case SDL_EVENT_MOUSE_WHEEL:
-        if (e->wheel.y != 0 && game_in_play()) {
-            wheel_frames[e->wheel.y < 0] = 4;
-            keys_down[e->wheel.y > 0 ? BIND_WHEEL_UP : BIND_WHEEL_DOWN] = 1;
-            recompute_keyboard();
+        // (by whole notches: a smooth-scrolling wheel's fractions add up to one first. Each notch its own press, even
+        // while the last one's still held - Next / previous beam or visor step once a notch)
+        if (e->wheel.integer_y != 0 && game_in_play()) {
+            int key = e->wheel.integer_y > 0 ? BIND_WHEEL_UP : BIND_WHEEL_DOWN;
+            int n = abs(e->wheel.integer_y) > 4 ? 4 : abs(e->wheel.integer_y);
+            for (int i = 0; i < n; i++) {
+                if (keys_down[key]) { keys_down[key] = 0; recompute_keyboard(); }
+                keys_down[key] = 1;
+                recompute_keyboard();
+            }
+            wheel_frames[key == BIND_WHEEL_DOWN] = 4;
         }
         break;
     case SDL_EVENT_GAMEPAD_ADDED:
@@ -1006,6 +1125,10 @@ static void fill_state(Cpu *c) {
     if (!menu && sampling >= menu_a_from && sampling < menu_a_to) b |= 1ull << BTN_A;  // (a click on a menu item)
     if (!menu && sampling >= menu_b_from && sampling < menu_b_to) b |= 1ull << BTN_B;  // (Left Alt let go: back)
     if (!menu && sampling >= flick_from && sampling < flick_to) b |= 1ull << flick_button;  // (a mouse flick: Spring Ball)
+    if (!menu) cycle_frame();  // (Next / previous beam or visor: a step's pick, held for a few reads)
+    bool cycling = !menu && sampling >= cycle_from && sampling < cycle_to;
+    if (cycling) b |= cycle_mask;
+    if (!menu) b |= ball_buttons();  // (the Morph Ball's own keys)
     bool legacy = legacy_swap && game_in_play();  // (Legacy sticks: in play only - menus get the sticks as they are)
     // (Swap map sticks, issue #91: on the map screen the controller's sticks trade places - the left one pans the map,
     // the right one turns it; the game has it the other way round)
@@ -1024,6 +1147,7 @@ static void fill_state(Cpu *c) {
     int32_t krx = key_ease(key_rx, 0), kry = key_ease(key_ry, 1);  // (keyboard only: the turning keys ease in)
     int32_t rx = clamp_axis((menu ? 0 : krx + prx + mouse_rx + wm_rx) + script_rx);
     int32_t ry = clamp_axis((menu ? 0 : kry + pry + mouse_ry + wm_ry) + script_ry);
+    if (cycling && (cycle_rx || cycle_ry)) rx = cycle_rx, ry = cycle_ry;  // (Classic's beams: the right stick)
     static long stick_log = -2;  // (debug) LARECOMP_LOG_STICKS=<n>: the sticks the game gets, every n-th read
     if (stick_log == -2) stick_log = getenv("LARECOMP_LOG_STICKS") ? atol(getenv("LARECOMP_LOG_STICKS")) : 0;
     if (stick_log > 0 && sampling % stick_log == 0) LOG("[input] sticks %d %d  %d %d\n", lx, ly, rx, ry);

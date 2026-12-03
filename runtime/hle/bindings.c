@@ -31,6 +31,7 @@ _Static_assert(BIND_MOUSE_LEFT == SDL_SCANCODE_COUNT, "mouse buttons follow SDL'
     SDL_SCANCODE_T, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_R, \
     SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, \
     SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4, \
+    BIND_WHEEL_DOWN, BIND_WHEEL_UP, BIND_MOUSE_X2, BIND_MOUSE_X1, 0, 0, 0, 0, 0, \
     SDL_SCANCODE_SPACE, SDL_SCANCODE_LALT}
 // GameCube layout (g_settings.gamecube; issue #62): a GameCube controller's buttons where the game's Classic scheme
 // (the GameCube's controls, on a Switch controller's buttons: Remastered's manual, pp. 10-11) has them, so each does
@@ -80,6 +81,7 @@ static int16_t *gc_table(void) { return g_gc_on ? g_bind_pad : g_bind_other; }
     SDL_SCANCODE_T, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_R, \
     SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, \
     SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4, \
+    0, 0, 0, 0, 0, 0, 0, 0, 0, \
     SDL_SCANCODE_SPACE, SDL_SCANCODE_LALT}
 static const int16_t k_def_kbo[BIND_KEY_COUNT] = KBO_KEY;
 static int16_t g_kbo_other[BIND_KEY_COUNT] = KBO_KEY, g_kbo_other_mod[BIND_KEY_COUNT][BIND_MODS];
@@ -203,21 +205,29 @@ void bind_load_face_buttons(int mode) {
 static const char *const k_ini[BIND_KEY_COUNT] = {
     "a", "b", "x", "y", "lstick", "rstick", "l", "r", "zl", "zr", "plus", "minus", "left", "up", "right", "down",
     "ls_up", "ls_down", "ls_left", "ls_right", "rs_up", "rs_down", "rs_left", "rs_right",
-    "beam_power", "beam_wave", "beam_ice", "beam_plasma", "menu_accept", "menu_back",
+    "beam_power", "beam_wave", "beam_ice", "beam_plasma", "beam_next", "beam_prev", "visor_next", "visor_prev",
+    "ball_bomb", "ball_power_bomb", "ball_boost", "ball_spring", "ball_spider",
+    "menu_accept", "menu_back",
 };
 static const char *const k_names[BIND_KEY_COUNT] = {
     "A", "B", "X", "Y", "Left stick press", "Right stick press", "L", "R", "ZL", "ZR", "Plus", "Minus",
     "D-pad Left", "D-pad Up", "D-pad Right", "D-pad Down", "Left stick Up", "Left stick Down", "Left stick Left",
     "Left stick Right", "Right stick Up", "Right stick Down", "Right stick Left", "Right stick Right",
-    "X + D-pad Up", "X + D-pad Right", "X + D-pad Down", "X + D-pad Left", "Menus: accept", "Menus: back",
+    "X + D-pad Up", "X + D-pad Right", "X + D-pad Down", "X + D-pad Left", "Next beam", "Previous beam",
+    "Next visor", "Previous visor", "Bomb", "Power Bomb", "Boost Ball", "Spring Ball", "Spider Ball", "Menus: accept",
+    "Menus: back",
 };
+// (the Morph Ball's own keys, in every scheme)
+#define BALL_ACTION_NAMES "Morph Ball: a bomb", "Morph Ball: a Power Bomb", "Morph Ball: hold, let go", \
+    "Morph Ball: jump", "Morph Ball: hold on rails"
 // What the game's Dual Stick scheme does with each (its Options -> Controls -> View Controls page; the game's "Swap
 // Beam and Visor" option trades the d-pad's visors for the beams)
 static const char *const k_actions[BIND_KEY_COUNT] = {
     "Shoot beam", "Jump", "Beam select (hold)", "Morph Ball", "Show a hint (Cheats tab)", "", "Jump", "Missile", "Lock on / scan (hold)",
     "Shoot beam (hold: charge)", "Map", "Pause menu", "X-Ray Visor", "Combat Visor", "Scan Visor", "Thermal Visor",
     "Move forward", "Move back", "Strafe left", "Strafe right", "Look up", "Look down", "Turn left", "Turn right",
-    "Power Beam", "Wave Beam", "Ice Beam", "Plasma Beam", "Confirm (A)", "Go back (B)",
+    "Power Beam", "Wave Beam", "Ice Beam", "Plasma Beam", "The next of your beams", "The previous of your beams",
+    "The next of your visors", "The previous of your visors", BALL_ACTION_NAMES, "Confirm (A)", "Go back (B)",
 };
 // controller buttons by position (primerecomp.ini)
 static const char *const k_pad_ini[PADB_HOST_COUNT] = {
@@ -248,7 +258,8 @@ static const char *const k_actions_classic[BIND_KEY_COUNT] = {
     "Free look (hold)", "Lock on / scan (hold)", "Free look (hold)", "Map", "Pause menu", "Scan Visor", "Combat Visor",
     "X-Ray Visor", "Thermal Visor",
     "Move forward", "Move back", "Turn left", "Turn right", "Power Beam", "Ice Beam", "Plasma Beam", "Wave Beam",
-    "Power Beam", "Wave Beam", "Ice Beam", "Plasma Beam", "Confirm (A)", "Go back (B)",
+    "Power Beam", "Wave Beam", "Ice Beam", "Plasma Beam", "The next of your beams", "The previous of your beams",
+    "The next of your visors", "The previous of your visors", BALL_ACTION_NAMES, "Confirm (A)", "Go back (B)",
 };
 const char *bind_input_action(int slot) {
     return slot >= 0 && slot < BIND_KEY_COUNT ? (g_gc_on ? k_actions_classic : k_actions)[slot] : "";
@@ -627,6 +638,28 @@ bool bind_settings_load(const char *key, const char *val) {
         }
     }
     return true;
+}
+
+// After the settings file: an input added in a later version (Next / previous beam and visor: the mouse wheel and side
+// buttons) keeps its default only where the player hasn't bound that key to something else already
+void bind_settings_loaded(void) {
+    static const int added[] = {BIND_BEAM_NEXT, BIND_BEAM_PREV, BIND_VISOR_NEXT, BIND_VISOR_PREV};
+    for (int t = 0; t < 2; t++) {
+        int16_t *keys = t ? kbo_keys() : km_keys(), (*mods)[BIND_MODS] = t ? kbo_mods() : km_mods();
+        const int16_t *def = t ? k_def_kbo : k_def_key;
+        for (size_t a = 0; a < sizeof added / sizeof *added; a++) {
+            int s = added[a], key = keys[s];
+            if (!key || key != def[s] || mods[s][0]) continue;  // (one the player set: theirs)
+            for (int i = 0; i < BIND_PLAY_KEY_COUNT; i++) {
+                bool used = i != s && keys[i] == key;
+                for (int m = 0; m < BIND_MODS && i != s; m++) used |= mods[i][m] == key;
+                if (!used) continue;
+                LOG("[input] %s: unbound, as %s is already %s\n", k_names[s], bind_key_label(key), k_names[i]);
+                keys[s] = 0;
+                break;
+            }
+        }
+    }
 }
 
 // One keyboard table's lines: bind_<prefix>_<input> and its combo's bind_<prefix>mod1_ / mod2_ (only those that differ
