@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 
 #include "gamelib.h"
+#include "mods.h"
 #include "paths.h"
 #include "platform.h"
 #include "rt.h"
@@ -245,7 +246,63 @@ int gamebuild_x86_level(void) {
 #endif
 }
 
-const char *gamebuild_expected_id(void) { return gamebuild_x86_level() == 2 ? GAMELIB_ID "-v2" : GAMELIB_ID; }
+// The mods' code patches built in (mods_code_patches: .ips / .pchtxt in the exefs folders of the mods switched on;
+// none on Android, whose game code is built on a computer), and a hash of their names and contents in order - part
+// of the game code's id (gamebuild_expected_id), so switching such a mod on or off has the start screen build the
+// game code again, as after an update. The game code can't take a code patch any other way: it is compiled ahead of
+// time from the game's code, and a patch changes that code. Once a run: a change counts from the next start.
+#define MAX_PATCHES 64
+static char g_patch[MAX_PATCHES][1100];
+static int g_npatch = -1;
+static uint64_t g_patch_hash;
+static void code_patches(void) {
+    if (g_npatch >= 0) return;
+#ifdef __ANDROID__
+    g_npatch = 0;
+#else
+    g_npatch = mods_code_patches(g_patch, MAX_PATCHES);
+#endif
+    uint64_t h = 0xcbf29ce484222325ull;  // (FNV-1a)
+    for (int i = 0; i < g_npatch; i++) {
+        for (const char *p = g_patch[i];; p++) {
+            h = (h ^ (uint8_t)*p) * 0x100000001b3ull;
+            if (!*p) break;
+        }
+        FILE *f = fopen(g_patch[i], "rb");
+        for (int c; f && (c = fgetc(f)) != EOF;) h = (h ^ (uint8_t)c) * 0x100000001b3ull;
+        if (f) fclose(f);
+        LOG("[gamebuild] code patch from a mod (%d of %d): %s\n", i + 1, g_npatch, g_patch[i]);
+    }
+    g_patch_hash = h;
+}
+
+int gamebuild_code_patches(const char **paths, int max) {
+    code_patches();
+    for (int i = 0; i < g_npatch && i < max; i++) paths[i] = g_patch[i];
+    return g_npatch;
+}
+
+// (and "+mods-<hash>" with code patches from mods: a library built with other ones is built again)
+const char *gamebuild_expected_id(void) {
+    static char id[96];
+    if (!id[0]) {
+        code_patches();
+        const char *base = gamebuild_x86_level() == 2 ? GAMELIB_ID "-v2" : GAMELIB_ID;
+        if (g_npatch > 0) snprintf(id, sizeof id, "%s+mods-%016llx", base, (unsigned long long)g_patch_hash);
+        else snprintf(id, sizeof id, "%s", base);
+    }
+    return id;
+}
+
+// the generator's lines about code patches (applied, or for another build) into the log: its own log is deleted
+static void log_gen_patches(const char *gen_log) {
+    FILE *f = fopen(gen_log, "rb");
+    if (!f) return;
+    char line[1600];
+    while (fgets(line, sizeof line, f))
+        if (strstr(line, ": code patch ")) LOG("[gamebuild] %s%s", line, strchr(line, '\n') ? "" : "\n");
+    fclose(f);
+}
 
 // The flags the game code was built with (GAMELIB_CFLAGS, part of its id) - on a CPU without AVX2 its x86-64-v3
 // becomes x86-64-v2 (gamebuild_x86_level). zig cc reads -march=<cpu> with its own CPU names (x86_64_v3) and takes
@@ -340,6 +397,8 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         add(&a, base[i]);
         add(&a, g->out);
         if (!strcmp(g->name, "sdk")) { add(&a, "--hle"); add(&a, t.hle); }
+        code_patches();
+        for (int k = 0; k < g_npatch; k++) { add(&a, "--patch"); add(&a, g_patch[k]); }  // (each module takes its own)
         g->p = spawn(a.v, g->log);
         args_free(&a);
         if (!g->p) { snprintf(why, why_size, "the game code builder didn't start"); ok = false; }
@@ -369,6 +428,7 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
                 if (r >= 0) {
                     g->exit = r;
                     read_gen_log(g);
+                    if (g_npatch > 0) log_gen_patches(g->log);
                     if (r != 0) {
                         char last[300];
                         log_tail(g->log, last, sizeof last);

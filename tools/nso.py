@@ -86,6 +86,121 @@ class Nso:
     def exports(self):
         return [s for s in self.syms if s[0] and s[2] != 0]
 
+    def for_build(self, build_id):
+        """True when build_id (hex, from a patch's file name or @nsobid; trailing zeros may be left out) is this one's."""
+        b = build_id.strip().lower()
+        return bool(b) and all(c in '0123456789abcdef' for c in b) and \
+            b.ljust(64, '0')[:64] == self.build_id.ljust(64, '0')[:64]
+
+    def apply_patches(self, paths, log):
+        """Code patches from mods (runtime/mods.c: the exefs folders of the mods switched on, lowest priority first, so
+        a higher mod's bytes win), as Atmosphere and the emulators apply them: IPS / IPS32 (<build id>.ips) and
+        IPSwitch's .pchtxt (@nsobid-<build id>). Their offsets count from the NSO's 0x100-byte header. Only those for
+        this NSO's build id are used; each one (or why not) goes to log. Returns how many were applied."""
+        applied = 0
+        for path in paths:
+            name = path.replace('\\', '/').rsplit('/', 1)[-1]
+            try:
+                data = open(path, 'rb').read()
+                if name.lower().endswith('.pchtxt'):
+                    bid, recs = _pchtxt_records(data.decode('utf-8', 'replace'))
+                else:
+                    bid, recs = name.rsplit('.', 1)[0], _ips_records(data)
+            except (OSError, ValueError) as e:
+                log(f'code patch {path}: not read ({e})')
+                continue
+            if not self.for_build(bid):
+                log(f'code patch {path}: for build {bid[:16].lower()}..., not this one ({self.build_id[:16]}...)')
+                continue
+            done = skipped = nbytes = 0
+            for off, b in recs:
+                at = off - 0x100
+                if at < 0 or at + len(b) > len(self.image):
+                    skipped += 1
+                    continue
+                self.image[at:at + len(b)] = b
+                done += 1
+                nbytes += len(b)
+            log(f'code patch {path}: {done} change(s), {nbytes} bytes' +
+                (f', {skipped} outside the image (left out)' if skipped else ''))
+            applied += done > 0
+        return applied
+
+
+def _ips_records(data):
+    """[(offset, bytes)] of an IPS ("PATCH" .. "EOF", 3-byte offsets) or IPS32 ("IPS32" .. "EEOF", 4-byte) file; a
+    record of size 0 is a run (2-byte count, 1 byte)."""
+    if data[:5] == b'PATCH':
+        width, end = 3, b'EOF'
+    elif data[:5] == b'IPS32':
+        width, end = 4, b'EEOF'
+    else:
+        raise ValueError('not an IPS file')
+    p, recs = 5, []
+    while True:
+        if data[p:p + width] == end:
+            return recs
+        if p + width + 2 > len(data):
+            raise ValueError('cut short')
+        off = int.from_bytes(data[p:p + width], 'big')
+        size = int.from_bytes(data[p + width:p + width + 2], 'big')
+        p += width + 2
+        if size:
+            if p + size > len(data):
+                raise ValueError('cut short')
+            recs.append((off, data[p:p + size]))
+            p += size
+        else:
+            if p + 3 > len(data):
+                raise ValueError('cut short')
+            recs.append((off, bytes([data[p + 2]]) * int.from_bytes(data[p:p + 2], 'big')))
+            p += 3
+
+
+def _pchtxt_records(text):
+    """(build id, [(offset, bytes)]) of an IPSwitch .pchtxt: @nsobid-<id>, @flag offset_shift <n> (added to each
+    offset), @enabled / @disabled (the patches after it used or not; used until one says otherwise), @little-endian /
+    @big-endian (a hex value's bytes reversed or as written), @stop (the rest left out); a patch line is an offset and a
+    hex value or a "string"; # and // start comments."""
+    bid, shift, on, little, recs = '', 0, True, False, []
+    for raw in text.splitlines():
+        line = (raw if '"' in raw else raw.split('//', 1)[0].split('#', 1)[0]).strip()  # (a "string" may hold #)
+        if not line:
+            continue
+        low = line.lower()
+        if low.startswith('@nsobid-'):
+            bid = line[8:].strip()
+        elif low.startswith('@flag offset_shift'):
+            shift = int(line.split()[-1], 0)
+        elif low.startswith('@enabled'):
+            on = True
+        elif low.startswith('@disabled'):
+            on = False
+        elif low.startswith('@little-endian'):
+            little = True
+        elif low.startswith('@big-endian'):
+            little = False
+        elif low.startswith('@stop'):
+            break
+        elif line.startswith('@'):
+            continue
+        elif on:
+            parts = line.split(None, 1)
+            if len(parts) != 2:
+                continue
+            off = int(parts[0], 16) + shift
+            v = parts[1].strip()
+            if v.startswith('"'):
+                b = v[1:v.rindex('"')].encode('utf-8').decode('unicode_escape').encode('latin-1')
+            else:
+                b = bytes.fromhex(v.split()[0])
+                if little:
+                    b = b[::-1]
+            recs.append((off, b))
+    if not bid:
+        raise ValueError('no @nsobid line')
+    return bid, recs
+
 
 if __name__ == '__main__':
     from collections import Counter

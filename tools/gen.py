@@ -40,9 +40,12 @@ def sanitize(sym):
 
 
 class Module:
-    def __init__(self, name, path, base, simd='asm'):
+    def __init__(self, name, path, base, simd='asm', patches=()):
         self.name = name
         self.nso = Nso(path)
+        # code patches from mods (runtime/gamebuild.c --patch): applied to the image before anything reads it
+        if patches:
+            self.nso.apply_patches(patches, lambda s: print(f'{name}: {s}', flush=True))
         self.base = base
         n = self.nso
         self.lo = base + n.text[0]
@@ -547,10 +550,12 @@ def main():
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--simd', choices=('asm', 'c'),
                     default='asm' if platform.machine().lower() in ('arm64', 'aarch64') else 'c')
+    # a mod's code patch (.ips / .pchtxt; any number, lowest priority first): applied if it is for this module
+    ap.add_argument('--patch', action='append', default=[])
     args = ap.parse_args()
 
     t0 = time.time()
-    m = Module(args.name, args.nso, args.base, args.simd)
+    m = Module(args.name, args.nso, args.base, args.simd, args.patch)
     starts = m.boundaries()
     hle = {}
     if args.hle and os.path.exists(args.hle):

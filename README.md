@@ -102,7 +102,9 @@ reports and feature requests go on [Issues](https://github.com/gminustwo/primere
   `atmosphere/contents/010012101468C000/romfs`); switched on and off and put in order in the Mods tab (the higher
   mod's file is used when two have the same one). Atmosphere cheat files in a mod's `cheats` folder
   (`67C9CA1428222752.txt`) are switched one by one in the Cheats tab; cheats that change memory work, those that
-  change the game's code (compiled ahead of time here) can't, and code patches (`.ips`, `.pchtxt`) aren't used
+  change the game's code (compiled ahead of time here) can't. Code patches (`.ips`, `.pchtxt`, in a mod's `exefs`
+  folder, made for version 1.0.0: `67C9CA1428222752F951021464A7B3597EB98FEC.ips`) are built into the game code:
+  switching such a mod on or off builds it again the next time PrimeRecomp starts (a few minutes, as at setup)
 - Texture mods (F1 menu, Mods tab): image files in the `mods` folder drawn in place of the game's textures -
   PNG of any size, or DDS (BC1-BC7) for big packs. Turn on Dump textures to get the game's textures, named the way
   `mods` wants them (`dump\textures\tex_<size>_<name>.png`): edit one and put it in `mods`. Made for Remastered's own

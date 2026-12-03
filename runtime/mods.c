@@ -137,10 +137,12 @@ static void save_lists(void) {  // (g_lock held) the order and switches into the
 
 static pthread_mutex_t g_scan_lock = PTHREAD_MUTEX_INITIALIZER;  // (the UI's thread, or the game's as it opens its
                                                                  // RomFS: one scan at a time - its lists are static)
+static bool g_scanned;
 static void scan(void);
 void mods_scan(void) {
     pthread_mutex_lock(&g_scan_lock);
     scan();
+    g_scanned = true;
     pthread_mutex_unlock(&g_scan_lock);
 }
 
@@ -246,6 +248,50 @@ int mods_romfs_roots(char (*root)[1100], char (*name)[256], int max) {
         snprintf(name[n], 256, "%s", g_mods[i].name);
         n++;
     }
+    pthread_mutex_unlock(&g_lock);
+    return n;
+}
+
+static int by_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
+
+static bool patch_file(const char *name) {
+    size_t l = strlen(name);
+    return (l > 4 && eq_ci(name + l - 4, ".ips")) || (l > 7 && eq_ci(name + l - 7, ".pchtxt"));
+}
+
+// dir's code patch files, a folder's in name order (the same order every time: it's part of the game code's id)
+static void collect_patches(const char *dir, char (*path)[1100], int *n, int max) {
+    DIR *d = opendir(dir);
+    if (!d) return;
+    static char names[256][256];  // (one folder's; under g_lock)
+    int k = 0;
+    struct dirent *e;
+    while (k < 256 && (e = readdir(d)))
+        if (e->d_name[0] != '.') snprintf(names[k++], sizeof names[0], "%s", e->d_name);
+    closedir(d);
+    qsort(names, (size_t)k, sizeof names[0], by_name);
+    char (*mine)[256] = malloc(sizeof names[0] * (size_t)(k ? k : 1));  // (names[] is reused one folder down)
+    memcpy(mine, names, sizeof names[0] * (size_t)k);
+    for (int i = 0; i < k && *n < max; i++) {
+        char p[1400];
+        snprintf(p, sizeof p, "%s/%s", dir, mine[i]);
+        if (is_dir(p)) collect_patches(p, path, n, max);
+        else if (patch_file(mine[i])) snprintf(path[(*n)++], 1100, "%s", p);
+    }
+    free(mine);
+}
+
+int mods_code_patches(char (*path)[1100], int max) {
+    if (!g_scanned) {
+        // (the Mods tab's switches are in the settings: a game started directly - --play - looks for its game code
+        // before main.c's boot loads them, and a switched-off mod's patches were built in)
+        settings_load();
+        mods_scan();
+    }
+    pthread_mutex_lock(&g_lock);
+    int n = 0;
+    for (int i = g_n - 1; i >= 0; i--)  // (the lowest first)
+        if (g_mods[i].on && g_mods[i].exefs[0]) collect_patches(g_mods[i].exefs, path, &n, max);
     pthread_mutex_unlock(&g_lock);
     return n;
 }
