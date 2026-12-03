@@ -25,6 +25,7 @@ extern "C" {
 #include "../nvn/fsr.h"
 #include "../hle/wiimote.h"
 #include "menu.h"
+#include "../game_art.h"
 void input_reset(void);
 void controls_bindings_draw(float scale);  // controls_ui.mm
 #include "../input_bind.h"
@@ -341,7 +342,7 @@ void menu_apply_window_requests(void *win) {
 static bool g_inited;
 static ImGuiContext *g_ctx;  // ours: the start screen (back to it after a reboot) has its own context
 static ImFont *g_font, *g_font_big;
-static ImFont *g_menu_font, *g_menu_font_big;  // the menu window (Baloo 2); everything else keeps g_font
+static ImFont *g_menu_font, *g_menu_font_big;  // the menu window (Deface over Baloo 2); the rest keeps g_font
 static int g_tab, g_tab_request = -2;  // (-2: no request; -1 is the Prelaunch tab)
 static int g_focus_tab = -99;  // put the nav cursor on this tab next frame (-100: the selected one; -99: none)
 static int g_focus_frames;
@@ -388,6 +389,121 @@ static void style_init(void) {
 }
 
 
+// ---- The menu in the game's own font
+// Metroid Prime Remastered draws all its text - the HUD, scans, the pause screens - in Deface, from the player's own
+// game files (runtime/game_art.h: FONT_DefaceRTXT5 in romfs/Preload/MPR1/GuiSysMP1.pak, Latin with its accents; the
+// start screen's FONT_DefaceTBSM if that one isn't there), a signed distance field. Its glyphs are drawn at the menu's
+// two sizes as the start screen draws its buttons' (runtime/ui/launcher.mm: sampled bilinear, the 0.5 outline
+// anti-aliased over about a pixel) and put into Baloo 2's fonts in place of their own. Baloo 2 stays for what Deface
+// hasn't got - and for its empty boxes (a few accented capitals: one box drawn many times) - and for the whole menu
+// while the game files aren't there (the start screen before setup). The start screen's own text the same
+// (launcher.mm). LARECOMP_MENU_FONT / LARECOMP_LAUNCHER_FONT (tests): that font file only.
+static const uint8_t k_deface_rtxt[16] = {0xd2, 0x55, 0x28, 0xa8, 0x7a, 0x27, 0xfe, 0x4f,
+                                          0x89, 0xe8, 0xfb, 0x34, 0xec, 0xce, 0x42, 0xe6};  // FONT_DefaceRTXT5
+static const uint8_t k_deface_tbsm[16] = {0xca, 0xb5, 0x3b, 0x04, 0xa7, 0x9f, 0x21, 0x49,
+                                          0x93, 0x09, 0x75, 0x93, 0x7f, 0xd2, 0x38, 0xd5};  // FONT_DefaceTBSM
+#define DEFACE_CAP 0.52f  // (the capitals' height, a share of the menu font's size)
+
+struct DefaceGlyph { uint32_t cp; int w, h; float ox, oy, adv; std::vector<uint8_t> a; };
+
+// the glyphs of `font` at scale s (its pixels to the screen's), placed for a font whose ascent is `ascent`
+static void deface_glyphs(const GameFont &font, float s, float ascent, std::vector<DefaceGlyph> &out) {
+    int pw = font.page.w, ph = font.page.h;
+    auto field = [&](const GameGlyph &g, float x, float y) {
+        x = fminf(fmaxf(x, g.x0), g.x1 - 1), y = fminf(fmaxf(y, g.y0), g.y1 - 1);
+        int ix = (int)x, iy = (int)y, ix1 = ix + 1 < pw ? ix + 1 : ix, iy1 = iy + 1 < ph ? iy + 1 : iy;
+        float fx = x - ix, fy = y - iy;
+        auto at = [&](int X, int Y) { return (float)font.page.rgba[((size_t)Y * pw + X) * 4]; };
+        float top = at(ix, iy) + (at(ix1, iy) - at(ix, iy)) * fx, bot = at(ix, iy1) + (at(ix1, iy1) - at(ix, iy1)) * fx;
+        return top + (bot - top) * fy;
+    };
+    auto smooth = [](float a, float b, float v) {
+        float t = fminf(fmaxf((v - a) / (b - a), 0.0f), 1.0f);
+        return t * t * (3 - 2 * t);
+    };
+    const float k = 0.75f * 52 / s;  // (the field falls about 52 a pixel of its page)
+    const int pad = 1;
+    for (int i = 0; i < font.n; i++) {
+        const GameGlyph &g = font.g[i];
+        if (g.cp < 32 || g.cp > 0xFFFF) continue;
+        DefaceGlyph d{g.cp, 1, 1, 0, 0, roundf(g.advance * s), {}};
+        if (g.w < 1 || g.h < 1) { d.a.assign(1, 0); out.push_back(std::move(d)); continue; }  // (the space)
+        int w = (int)ceilf(g.w * s), h = (int)ceilf(g.h * s);
+        d.w = w + 2 * pad, d.h = h + 2 * pad;
+        d.ox = roundf(g.left * s) - pad, d.oy = roundf(ascent) - roundf(g.top * s) - pad;
+        d.a.assign((size_t)d.w * d.h, 0);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                float v = field(g, g.x0 + (x + 0.5f) / s - 0.5f, g.y0 + (y + 0.5f) / s - 0.5f);
+                d.a[(size_t)(y + pad) * d.w + x + pad] = (uint8_t)(smooth(128 - k, 128 + k, v) * 255 + 0.5f);
+            }
+        out.push_back(std::move(d));
+    }
+    // the empty boxes: one picture for many letters
+    auto key = [](const DefaceGlyph &d) {
+        uint64_t h = 1469598103934665603ull ^ (uint64_t)d.w << 32 ^ (uint64_t)d.h;
+        for (uint8_t b : d.a) h = (h ^ b) * 1099511628211ull;
+        return h;
+    };
+    std::vector<uint64_t> keys;
+    for (const DefaceGlyph &d : out) keys.push_back(key(d));
+    std::vector<DefaceGlyph> kept;
+    for (size_t i = 0; i < out.size(); i++) {
+        int same = 0;
+        for (size_t j = 0; j < out.size(); j++) same += keys[j] == keys[i];
+        if (same < 3 || out[i].w == 1) kept.push_back(std::move(out[i]));
+    }
+    out.swap(kept);
+}
+
+extern "C" const char *g_romfs_dir;  // runtime/main.c: the game's romfs (before it's set up: the data root's)
+
+// these fonts (Baloo 2's, already in io's atlas) get Deface's glyphs; `who` names them in the log. The atlas is built
+// here (twice): call before the backend's first frame makes its texture. False: the game's font isn't there.
+bool menu_deface_fonts(ImGuiIO &io, ImFont *const *fonts, int nfonts, const char *who) {
+    std::string romfs = g_romfs_dir && *g_romfs_dir ? g_romfs_dir : "extracted/romfs";  // (the data root's)
+    GameFont font = {};
+    const char *which = "FONT_DefaceRTXT5";
+    GamePak *p = game_pak_open((romfs + "/Preload/MPR1/GuiSysMP1.pak").c_str());
+    bool ok = p && game_pak_font(p, k_deface_rtxt, &font);
+    game_pak_close(p);
+    if (!ok) {
+        which = "FONT_DefaceTBSM";
+        p = game_pak_open((romfs + "/Preload/MPRT/PreloadFrontEndMPT.pak").c_str());
+        ok = p && game_pak_font(p, k_deface_tbsm, &font);
+        game_pak_close(p);
+    }
+    if (!ok) { LOG("[font] %s: Baloo 2 (the game's Deface isn't in its files yet)\n", who); return false; }
+    float cap = 30;  // (Deface's H, in its own pixels)
+    for (int i = 0; i < font.n; i++) if (font.g[i].cp == 'H' && font.g[i].h > 0) cap = font.g[i].h;
+    io.Fonts->Build();  // (Baloo 2's ascent at each size: where the glyphs sit)
+    struct Pending { int rect; DefaceGlyph g; };
+    std::vector<Pending> pending;
+    int skipped = 0;
+    for (int fi = 0; fi < nfonts; fi++) {
+        ImFont *f = fonts[fi];
+        std::vector<DefaceGlyph> gs;
+        deface_glyphs(font, f->FontSize * DEFACE_CAP / cap, f->Ascent, gs);
+        skipped = font.n - (int)gs.size();
+        for (DefaceGlyph &d : gs) {
+            int r = io.Fonts->AddCustomRectFontGlyph(f, (ImWchar)d.cp, d.w, d.h, d.adv, ImVec2(d.ox, d.oy));
+            pending.push_back({r, std::move(d)});
+        }
+    }
+    io.Fonts->Build();  // (Baloo 2 again, Deface's glyphs over its own)
+    unsigned char *px = NULL;
+    int tw = 0, th = 0;
+    io.Fonts->GetTexDataAsAlpha8(&px, &tw, &th);
+    for (const Pending &q : pending) {
+        const ImFontAtlasCustomRect *r = io.Fonts->GetCustomRectByIndex(q.rect);
+        if (!px || !r || !r->IsPacked()) continue;
+        for (int y = 0; y < q.g.h; y++) memcpy(px + (size_t)(r->Y + y) * tw + r->X, &q.g.a[(size_t)y * q.g.w], q.g.w);
+    }
+    LOG("[font] %s: the game's Deface (%s, %d glyphs; %d left to Baloo 2)\n", who, which, font.n - skipped, skipped);
+    game_font_free(&font);
+    return true;
+}
+
 static void init(void) {
     IMGUI_CHECKVERSION();
     g_ctx = ImGui::CreateContext();
@@ -419,6 +535,10 @@ static void init(void) {
     if (!g_font) g_font = io.Fonts->AddFontDefault();
     if (!g_font_big) g_font_big = g_font;
     if (!g_menu_font || !g_menu_font_big) g_menu_font = g_font, g_menu_font_big = g_font_big;
+    if (!getenv("LARECOMP_MENU_FONT") && g_menu_font != g_font) {
+        ImFont *mine[] = {g_menu_font, g_menu_font_big};
+        menu_deface_fonts(io, mine, 2, "menu");
+    }
     style_init();
     vk_imgui_backend_init();
     g_inited = true;

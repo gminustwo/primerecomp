@@ -22,6 +22,7 @@
 #include "option_rows.h"
 #include "osk.h"
 #include "theme.h"
+#include "menu.h"
 #include "imgui_impl_vulkan.h"
 #include "imgui_impl_sdl3.h"
 
@@ -1562,6 +1563,11 @@ extern "C" void launcher_run(const char *root) {
         g_font_title = io.Fonts->AddFontFromFileTTF(p, 92 * (b2 ? 2.3f : 1), NULL, ranges);
     }
     if (!g_font_menu) g_font_small = g_font_menu = g_font_title = io.Fonts->AddFontDefault();
+    if (own.size() && !getenv("LARECOMP_LAUNCHER_FONT")) {
+        // its text in the game's own font, as the in-game menu's (menu.mm), once the game is set up
+        ImFont *mine[] = {g_font_small, g_font_menu, g_font_title};
+        menu_deface_fonts(io, mine, 3, "start screen");
+    }
     ImGuiStyle &st = ImGui::GetStyle();
     theme::apply(st);  // (theme.h: buttons, popups, their dimming)
     st.Colors[ImGuiCol_Header] = ImVec4(0, 0, 0, 0);

@@ -20,4 +20,11 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h);
 
 #ifdef __cplusplus
 }
+
+struct ImGuiIO;
+struct ImFont;
+// The game's own font, Deface, over these fonts' glyphs (Baloo 2's, in io's atlas already; menu.mm): call before the
+// ImGui backend's first frame. `who` names them in the log. False: the game files aren't there yet. (C linkage: menu.mm
+// includes this inside an extern "C" block)
+extern "C" bool menu_deface_fonts(ImGuiIO &io, ImFont *const *fonts, int nfonts, const char *who);
 #endif
