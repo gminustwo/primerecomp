@@ -54,6 +54,8 @@ enum { SUIT_COLOR_RED = 0, SUIT_COLOR_BLUE = 10, SUIT_COLOR_WHITE = 15 };
 #define RUMBLE_STRENGTH_MAX 2.0f  // (rumble strength, 0..this = 200%: Audio tab)
 #define MOUSE_SENS_MIN 0.1f  // (mouse aim sensitivity range: Controls tab)
 #define MOUSE_SENS_MAX 10.0f
+#define GAMMA_MIN 0.5f      // (Display tab "Gamma": the picture's gamma on the way to the screen, 1 = the game's own)
+#define GAMMA_MAX 2.0f
 #define KEY_EASE_MAX 0.5f  // (keyboard only: the turning keys' ease-in, seconds: Controls tab)
 // System language served to the game (runtime/services/am.c GetDesiredLanguage, services/hid_set.c GetLanguageCode):
 // the game picks its text language from it, as it would from the Switch's own system setting. LANG_AUTO follows the
@@ -109,6 +111,8 @@ typedef struct {
                          // past BT.709, up to BT.2020 (runtime/nvn/vulkan/hdr.c pr_widen)
     int hdr_hud;         // HDR: HUD brightness, percent of paper white (HDR_HUD_MIN..MAX; 100 = paper white): the HUD,
                          // visor and menus next to the world, which keeps its brightness (hdr.c vk_hdr_ui_nits, #92)
+    float gamma;         // the picture's gamma (GAMMA_MIN..MAX; 1 = the game's own, more = brighter middle tones):
+                         // exec.c vk_present_draw, in SDR and in HDR up to paper white; not this menu
     int fov;             // first-person vertical field of view in degrees, FOV_MIN..FOV_MAX (55: the game's): game.c
     int weapon_fov;      // the arm cannon's, drawn as at this field of view whatever the view's (FOV_MIN..FOV_MAX;
                          // 55: as the game draws it; = fov: as before 2026-11, wider with the view): game.c, exec.c

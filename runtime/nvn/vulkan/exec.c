@@ -6594,7 +6594,9 @@ static VkPipeline present_pipeline_fs(VkFormat fmt, const char *fs) {
         VkDescriptorSetLayoutBinding b = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
         VkDescriptorSetLayoutCreateInfo li = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 1, .pBindings = &b};
         VK_CHECK(vkCreateDescriptorSetLayout(g_vk.dev, &li, NULL, &present_set_layout));
-        VkPushConstantRange r = {VK_SHADER_STAGE_VERTEX_BIT, 0, 32};
+        // (present.vert's 32 bytes, then present.frag's gamma: one range for both stages, as the OpenGL layer has
+        // one block of push constants - runtime/nvn/gl/vkgl_pipe.c)
+        VkPushConstantRange r = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48};
         VkPipelineLayoutCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1,
                                          .pSetLayouts = &present_set_layout, .pushConstantRangeCount = 1, .pPushConstantRanges = &r};
         VK_CHECK(vkCreatePipelineLayout(g_vk.dev, &ci, NULL, &present_layout));
@@ -7118,7 +7120,8 @@ void vk_present_draw(VkCommandBuffer cb, TexBackend *b, float vx, float vy, floa
         float pc[16];
         memcpy(pc, pv, 32);
         pc[8] = pq ? 2.0f : tex_linear(b) ? 0.0f : 1.0f, pc[9] = vk_hdr_ui_nits(), pc[10] = lin_sdr;
-        pc[11] = pc[12] = pc[13] = pc[14] = pc[15] = 0;
+        pc[11] = pc[14] = pc[15] = 0;
+        pc[12] = g_settings.gamma, pc[13] = lin_sdr ? 1.0f : g_settings.hdr_hud / 100.0f;  // (present_hdr.frag n)
         VkViewport vp = {vx, vy, vw, vh, 0, 1};
         vkCmdSetViewport(cb, 0, 1, &vp);
         VkFormat f = lin_sdr ? g_vk.sc_format : VK_FORMAT_R16G16B16A16_SFLOAT;
@@ -7137,7 +7140,10 @@ void vk_present_draw(VkCommandBuffer cb, TexBackend *b, float vx, float vy, floa
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, present_layout, 0, 1, &ds, 0, NULL);
     VkViewport vp = {vx, vy, vw, vh, 0, 1};
     vkCmdSetViewport(cb, 0, 1, &vp);
-    vkCmdPushConstants(cb, present_layout, VK_SHADER_STAGE_VERTEX_BIT, 0, 32, pv);
+    float pc[12] = {0};
+    memcpy(pc, pv, 32);
+    pc[8] = g_settings.gamma;  // (present.frag g: the Display tab's Gamma)
+    vkCmdPushConstants(cb, present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48, pc);
     vkCmdDraw(cb, 3, 1, 0, 0);
     VkViewport full = {0, 0, (float)g_vk.sc_extent.width, (float)g_vk.sc_extent.height, 0, 1};
     vkCmdSetViewport(cb, 0, 1, &full);
@@ -7187,8 +7193,9 @@ static void save_texture(TexBackend *b, const char *path, bool raw, bool alpha) 
     VkRect2D sc = {{0, 0}, {w, h}};
     vkCmdSetViewport(cb, 0, 1, &vp);
     vkCmdSetScissor(cb, 0, 1, &sc);
-    float pv[8] = {!raw && renderer_origin_lower_left() && !strstr(path, "window") ? 1.0f : 0.0f, 0, 0, 0, crop[0], crop[1], crop[2], crop[3]};
-    vkCmdPushConstants(cb, present_layout, VK_SHADER_STAGE_VERTEX_BIT, 0, 32, pv);
+    // (gamma 1: a screenshot or texture dump of the game's image as it is, whatever the Display tab's Gamma)
+    float pv[12] = {!raw && renderer_origin_lower_left() && !strstr(path, "window") ? 1.0f : 0.0f, 0, 0, 0, crop[0], crop[1], crop[2], crop[3], 1, 0, 0, 0};
+    vkCmdPushConstants(cb, present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48, pv);
     vkCmdDraw(cb, 3, 1, 0, 0);
     vkCmdEndRendering(cb);
     vk_full_barrier(cb);

@@ -537,6 +537,12 @@ static void tab_display(void) {
                "GAME the game's world update, RENDER the game's drawing and PrimeRecomp's translation of it (the "
                "CPU), GPU the graphics card's work. The largest is what holds the frame rate back - a frame at 60 "
                "fps has 16.7 ms.");
+    // (runtime/nvn/vulkan/exec.c vk_present_draw: applied as the picture goes to the window, this menu left out)
+    opt_slider("Gamma", &g_settings.gamma, GAMMA_MIN, GAMMA_MAX, 0.05f, 1.0f, "%.2f",
+               "Brightens (above 1.00) or darkens (below) the picture's dark and middle tones, while black stays "
+               "black and white stays white: for a dark room, a dim screen, or places too dark to see your way "
+               "in. 1.00 is the game's own look. The HUD changes with the picture; this menu doesn't.\n\nWith HDR "
+               "on it changes everything up to paper white, and the highlights above it keep their brightness.");
     {
         static const char *const rates[] = {"30", "60 (original)", "90", "120"};
         static const int values[] = {30, 60, 90, 120};

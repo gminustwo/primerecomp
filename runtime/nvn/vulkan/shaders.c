@@ -356,13 +356,19 @@ static const char *builtin_src(const char *name, int *stage) {
                "  uv = pc.crop.xy + u * pc.crop.zw;\n"
                "}\n";
     }
+    // g.x: gamma (the Display tab's; 1 = none), on the sRGB-encoded bytes as they go to the window
     if (!strcmp(name, "present.frag")) {
         *stage = STAGE_FRAGMENT;
         return "#version 450\n"
                "layout(set = 0, binding = 0) uniform sampler2D t;\n"
+               "layout(push_constant) uniform P { layout(offset = 32) vec4 g; } pc;\n"
                "layout(location = 0) in vec2 uv;\n"
                "layout(location = 0) out vec4 o;\n"
-               "void main() { o = vec4(texture(t, uv).rgb, 1.0); }\n";
+               "void main() {\n"
+               "  vec3 c = texture(t, uv).rgb;\n"
+               "  if (pc.g.x != 1.0) c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / pc.g.x));\n"
+               "  o = vec4(c, 1.0);\n"
+               "}\n";
     }
     if (!strcmp(name, "copy.frag")) {  // (as present.frag, alpha too: texture mods' dumps, exec.c save_texture)
         *stage = STAGE_FRAGMENT;
@@ -618,11 +624,14 @@ static const char *builtin_src(const char *name, int *stage) {
     // texels are - 0 linear, 1 sRGB-encoded bytes, 2 PQ (hdr_encode, SMAA / FSR); m.y: the HUD's white, nits; m.z: 1 =
     // into an SDR window image instead, sRGB-encoded (a frame of linear texels that goes out as SDR after all).
     // Kept inside BT.2020, so Wide color's colors (hdr.c) stay as they are: linear BT.709 with a channel below 0.
+    // n.x: gamma (the Display tab's; 1 = none), on black .. paper white as SDR has it (sRGB-encoded), the highlights
+    // above left as they are; n.y: the composite's units times this = paper white's (paper white = 1): the HUD's
+    // brightness / 100, or 1 for an SDR window image
     if (!strcmp(name, "present_hdr.frag")) {
         *stage = STAGE_FRAGMENT;
         return "#version 450\n"
                "layout(set = 0, binding = 0) uniform sampler2D t;\n"
-               "layout(push_constant) uniform P { layout(offset = 32) vec4 m; } pc;\n"
+               "layout(push_constant) uniform P { layout(offset = 32) vec4 m; vec4 n; } pc;\n"
                "layout(location = 0) in vec2 uv;\n"
                "layout(location = 0) out vec4 o;\n" HDR_FUNCS
                "void main() {\n"
@@ -630,6 +639,11 @@ static const char *builtin_src(const char *name, int *stage) {
                "  if (pc.m.x > 1.5) c = from2020 * (pq_dec(c) / pc.m.y);\n"
                "  else if (pc.m.x > 0.5) c = srgb_dec(c);\n"
                "  c = from2020 * max(to2020 * c, 0.0);\n"
+               "  if (pc.n.x != 1.0) {\n"
+               "    vec3 l = clamp(c * pc.n.y, 0.0, 1.0);\n"
+               "    vec3 e = mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l));\n"
+               "    c += (srgb_dec(pow(e, vec3(1.0 / pc.n.x))) - l) / pc.n.y;\n"
+               "  }\n"
                "  if (pc.m.z > 0.5) { c = clamp(c, 0.0, 1.0); c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }\n"
                "  o = vec4(c, 1.0);\n"
                "}\n";
