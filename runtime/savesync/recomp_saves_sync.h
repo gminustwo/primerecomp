@@ -13,7 +13,9 @@
 //                       few seconds at most). From then on the save is the game's: a download is
 //                       no longer put in place (it waits for the next start).
 //   writeBegin/End()    around the game's save writes (or saveWritten() after each): a save is
-//                       uploaded once its writes have been quiet for 3 s.
+//                       uploaded once its writes have been quiet for 3 s. writeBegin() waits
+//                       while the engine is reading the save's files (milliseconds), so a
+//                       commit that renames a file over the save never finds it open.
 //   finish()            at a clean quit: uploads a save that changed, waiting a few seconds at most.
 //   pause()/resume()    a launcher that starts the game as another process: around that process
 //                       (pause() sets RECOMP_SAVES_CHECKED=1 for it, so its start() skips the

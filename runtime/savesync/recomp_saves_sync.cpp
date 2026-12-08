@@ -68,6 +68,10 @@ std::string& s_pendingMeta = forever<std::string>();
 steady_clock::time_point s_nextRetry{};
 unsigned s_seenSeq = 0;  // the write count the last read of the save saw (worker)
 
+// Held while the engine reads the save's files (milliseconds), and taken by writeBegin(): the game
+// never starts a write while a file is open here (on Windows an open file cannot be replaced by a
+// rename, the way many ports commit a save), and a read never sees half a write.
+std::mutex& s_ioMu = forever<std::mutex>();
 std::atomic<unsigned> s_writeSeq{0};    // odd while the game writes its save
 std::atomic<int64_t> s_lastWriteMs{0};  // when it last did
 std::atomic<int> s_depth{0};            // nested writeBegin()s
@@ -155,13 +159,16 @@ Local readLocal() {
     Local l;
     LocalSave save;
     for (int attempt = 0; attempt < 60 && !l.read; attempt++) {
-        const unsigned before = s_writeSeq.load();
-        if (!(before & 1)) {
-            save = readNow();
-            if (save.readable && s_writeSeq.load() == before) {
-                l.read = true;
-                l.seq = before;
-                break;
+        {
+            std::lock_guard io(s_ioMu);
+            const unsigned before = s_writeSeq.load();
+            if (!(before & 1)) {
+                save = readNow();
+                if (save.readable && s_writeSeq.load() == before) {
+                    l.read = true;
+                    l.seq = before;
+                    break;
+                }
             }
         }
         std::this_thread::sleep_for(milliseconds(50));
@@ -667,9 +674,10 @@ bool installFolder(const std::string& dir, const std::vector<std::string>& skip,
     }
     // the local save's files the server's save does not have (names compared without case: on
     // Windows "Save.bin" and "save.bin" are the same file)
-    for (const auto& [name, path] : before) {
+    for (const auto& entry : before) {
+        const std::string& name = entry.first;
         const bool kept = std::any_of(files.begin(), files.end(), [&](const BundleFile& f) { return sameNameFolded(f.name, name); });
-        if (!kept) fs::remove(path, ec);
+        if (!kept) fs::remove(entry.second, ec);
     }
     return true;
 }
@@ -768,6 +776,7 @@ void beforeBoot() {
 }
 
 void writeBegin() {
+    std::lock_guard io(s_ioMu);  // (waits only while the engine is reading the save's files)
     if (s_depth.fetch_add(1) == 0) s_writeSeq.fetch_add(1);
 }
 

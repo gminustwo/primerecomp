@@ -432,6 +432,26 @@ std::string percentEncode(const std::string& s) {
 // --- files ------------------------------------------------------------------------------------
 bool readFile(const std::string& path, std::string& out) {
     out.clear();
+#ifdef _WIN32
+    // shared for writing and deleting: a game that saves by renaming a new file over this one
+    // while it is being read must not fail (the read is checked and retried instead)
+    const HANDLE h = CreateFileW(wide(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                 nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    char buf[65536];
+    bool ok = true;
+    for (;;) {
+        DWORD n = 0;
+        if (!ReadFile(h, buf, sizeof buf, &n, nullptr)) {
+            ok = false;
+            break;
+        }
+        if (n == 0) break;
+        out.append(buf, n);
+    }
+    CloseHandle(h);
+    return ok;
+#else
     FILE* f = openFile(path, RS_MODE("rb"));
     if (!f) return false;
     char buf[65536];
@@ -439,6 +459,7 @@ bool readFile(const std::string& path, std::string& out) {
     const bool ok = !ferror(f);
     fclose(f);
     return ok;
+#endif
 }
 
 bool writeFileAtomic(const std::string& path, const std::string& data) {
