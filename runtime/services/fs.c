@@ -14,6 +14,7 @@
 #include "../ipc.h"
 #include "../romfs_build.h"
 #include "../mods.h"
+#include "../save_sync.h"
 
 #define FS_PATH_NOT_FOUND MAKE_RESULT(2, 1)
 #define FS_PATH_EXISTS MAKE_RESULT(2, 2)
@@ -641,16 +642,27 @@ static bool sync_file(const char *path) {
     return ok;
 }
 
+// A working copy renamed over its file. Windows refuses while another handle has the file open without letting it be
+// deleted - save sync reading the save (runtime/save_sync.c), an antivirus scan: a few milliseconds, so tried again
+// for up to a second.
+static bool replace_saved(const char *work, const char *path) {
+    for (int tries = 0;; tries++) {
+        if (plat_replace_file(work, path)) return true;
+        if (tries == 20) return false;
+        plat_sleep_until_ns(plat_now_ns() + 50000000ull);
+    }
+}
+
 // The game's Commit: each working copy synced and renamed over its file (then the folder synced, where that's how a
 // rename reaches the disk). One that can't be is dropped, the committed file kept as it was.
-static void commit(HostFs *fs) {
+static void commit_files(HostFs *fs) {
     for (int i = 0; i < fs->npending; i++) {
         const char *path = fs->pending[i];
         char work[1200];
         snprintf(work, sizeof work, "%s.pending", path);
         struct stat sb;
         if (stat(work, &sb)) { LOG("[save] %s: its working copy is gone (deleted with its folder?)\n", path); continue; }
-        if (!sync_file(work) || !plat_replace_file(work, path)) {
+        if (!sync_file(work) || !replace_saved(work, path)) {
             LOG("[save] SAVE FAILED: could not commit %s (%s) - not saved, the last committed save is kept\n", path,
                 strerror(errno));
             unlink(work);
@@ -669,6 +681,14 @@ static void commit(HostFs *fs) {
         LOG("[save] committed %s (%lld bytes)\n", path, (long long)sb.st_size);
     }
     fs->npending = 0;
+}
+
+// ... with save sync told around it: it reads the save between commits, and uploads it once they stop
+static void commit(HostFs *fs) {
+    bool save = fs->journaled && fs->npending > 0;
+    if (save) recomp_saves_write_begin();
+    commit_files(fs);
+    if (save) recomp_saves_write_end();
 }
 
 // The game closed the file / directory / mount: the host one too (they used to stay open for the whole run)

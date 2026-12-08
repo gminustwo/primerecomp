@@ -42,6 +42,7 @@ extern "C" {
 #include "update.h"
 #include "game_art.h"
 #include "input_bind.h"
+#include "save_sync.h"
 void ui_window_init(void);
 SDL_Window *ui_window(void);
 // runtime/nvn/vulkan: window frames and ImGui plumbing
@@ -1408,6 +1409,73 @@ static void saves_section(float sc) {
     }
 }
 
+// The start screen's line about save sync, above the game files' (NULL: it's off). In words the game's font has.
+static const char *save_sync_line(bool *warn) {
+    RecompSavesStatus ss;
+    recomp_saves_status(&ss);
+    *warn = ss.phase == RECOMP_SAVES_CONFLICT || ss.phase == RECOMP_SAVES_FAILED;
+    switch (ss.phase) {
+    case RECOMP_SAVES_CHECKING: return "Save sync \xc2\xb7 asking the server";
+    case RECOMP_SAVES_SYNCED: return "Save sync \xc2\xb7 up to date";
+    case RECOMP_SAVES_UPLOADING: return "Save sync \xc2\xb7 uploading";
+    case RECOMP_SAVES_DOWNLOADING: return "Save sync \xc2\xb7 downloading";
+    case RECOMP_SAVES_CONFLICT: return "Save sync \xc2\xb7 two saves \xc2\xb7 choose one in Settings";
+    case RECOMP_SAVES_OFFLINE: return "Save sync \xc2\xb7 server not reachable";
+    case RECOMP_SAVES_FAILED: return "Save sync failed \xc2\xb7 see Settings";
+    default: return NULL;
+    }
+}
+
+// Prelaunch "Save sync" (runtime/save_sync.c), while it's on: where the save stands with the save server; when this
+// device and another both changed it, the two saves and the two answers, each asked again in a popup (as Import's)
+static void save_sync_section(float sc, const RecompSavesStatus &ss) {
+    bool conflict = ss.phase == RECOMP_SAVES_CONFLICT, trouble = ss.phase == RECOMP_SAVES_OFFLINE || ss.phase == RECOMP_SAVES_FAILED;
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextColored(conflict || trouble ? theme::warn : ss.phase == RECOMP_SAVES_SYNCED ? theme::text : theme::accent, "%s",
+                       ss.text);
+    if (conflict) {
+        ImGui::Text("This device: last changed %s", ss.local_when[0] ? ss.local_when : "(unknown)");
+        ImGui::Text("Server: from %s, %s%s%s", ss.server_device[0] ? ss.server_device : "another device", ss.server_when,
+                    ss.server_note[0] ? ", " : "", ss.server_note);
+    }
+    ImGui::PopTextWrapPos();
+    if (trouble && ImGui::Button("Try again")) recomp_saves_retry();
+    static bool keep;  // the popup's question: keep this device's save (else use the server's)
+    if (conflict) {
+        bool k = ImGui::Button("Keep this device's save");
+        ImGui::SameLine();
+        bool u = ImGui::Button("Use the server's save");
+        if (k || u) keep = k, ImGui::OpenPopup("##syncask");
+    }
+    if (ImGui::BeginPopupModal("##syncask", NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
+        if (!conflict) ImGui::CloseCurrentPopup();  // (no longer a question)
+        ImGui::PushFont(g_font_menu);
+        ImGui::TextColored(theme::warn, keep ? "Keep this device's save?" : "Use the server's save?");
+        ImGui::PopFont();
+        if (keep) {
+            ImGui::Text("This device's save goes up to the save server; the other devices get it at their next start.");
+            ImGui::TextDisabled("The server keeps the other save in its history.");
+        } else {
+            ImGui::Text("The server's save (from %s) replaces this device's%s.",
+                        ss.server_device[0] ? ss.server_device : "another device",
+                        ss.booted ? " when the game next starts" : "");
+            ImGui::TextDisabled("This device's save is backed up first: save-sync/backups in PrimeRecomp's folder.");
+        }
+        ImGui::Spacing();
+        if (ImGui::Button(keep ? "Keep it" : "Use it", ImVec2(220 * sc, 0))) {
+            if (keep) recomp_saves_keep_local();
+            else recomp_saves_use_server();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        ImGui::SetItemDefaultFocus();
+        if (ImGui::Button("Cancel", ImVec2(220 * sc, 0)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}
+
 static void prelaunch_tab(float sc) {
     auto heading = [&](const char *t) {
         ImGui::PushFont(g_font_menu);
@@ -1458,6 +1526,16 @@ static void prelaunch_tab(float sc) {
     ImGui::Spacing();
     heading("Saves");
     saves_section(sc);
+    {
+        RecompSavesStatus ss;
+        recomp_saves_status(&ss);
+        if (ss.phase != RECOMP_SAVES_OFF) {
+            ImGui::Spacing();
+            ImGui::Spacing();
+            heading("Save sync");
+            save_sync_section(sc, ss);
+        }
+    }
     ImGui::Spacing();
     ImGui::Spacing();
     heading("Updates");  // (runtime/update.c)
@@ -2185,12 +2263,20 @@ extern "C" void launcher_run(const char *root) {
                     line(l, y1, em, theme::u32(theme::warn), st.c_str());
                     line(l, y2, em, IM_COL32(190, 170, 165, 210), "Set up the game files to play.");
                 }
+                bool sync_warn;
+                if (const char *t = save_sync_line(&sync_warn))  // (above them: save sync, while it's on)
+                    line(l, y1 - ch * 2.1f, em, sync_warn ? theme::u32(theme::warn) : IM_COL32(214, 196, 190, 255), t);
                 std::string ver = tag_label(LARECOMP_VERSION);  // PrimeRecomp's version, larger, on the first line's baseline
                 float vem = em * 1.5f, vw = art_text_w(ver.c_str(), vem, 0), nw = art_text_w("PrimeRecomp", em, 0);
                 line(r - vw, y1 + ch - ch * 1.5f, vem, IM_COL32(255, 255, 255, 255), ver.c_str());
                 line(r - nw, y2, em, IM_COL32(255, 156, 120, 255), "PrimeRecomp");
             } else if (page == MAIN) {
             ImGui::PushFont(g_font_small);
+            bool sync_warn;
+            if (const char *t = save_sync_line(&sync_warn)) {  // (above the status: save sync, while it's on)
+                ImGui::SetCursorPos(ImVec2(x0, ds.y - 118 * s - ImGui::GetTextLineHeightWithSpacing()));
+                ImGui::TextColored(sync_warn ? theme::warn : theme::text_dim, "%s", t);
+            }
             ImGui::SetCursorPos(ImVec2(x0, ds.y - 118 * s));
             if (status.empty()) {
                 {  // a drawn check mark (the Switch font has no ✓)

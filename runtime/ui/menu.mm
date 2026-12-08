@@ -34,6 +34,7 @@ void controls_bindings_draw(float scale);  // controls_ui.mm
 #include "../hle/atmocheats.h"
 #include "../discord.h"
 #include "../report.h"
+#include "../save_sync.h"
 }
 // (runtime/ui/achievements_ui.mm)
 void progress_tab(float scale);  // (runtime/ui/achievements_ui.mm: completion and achievements)
@@ -1395,6 +1396,52 @@ static void tab_audio(void) {
     opt_end();
 }
 
+// Save sync (runtime/save_sync.c), under Quit while it's on: where the save stands with the save server, and when
+// this device and another both changed it, the two saves and the two answers (each asked again first, as Quit's)
+static void save_sync_rows(void) {
+    RecompSavesStatus st;
+    recomp_saves_status(&st);
+    if (st.phase == RECOMP_SAVES_OFF) return;
+    static int ask;  // 0: the answers; 1: keep this device's?; 2: use the server's?
+    bool conflict = st.phase == RECOMP_SAVES_CONFLICT;
+    if (!conflict) ask = 0;
+    if (ask && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+        ask = 0;
+    static const char *const states[] = {"Off", "Asking", "Up to date", "Uploading", "Downloading", "Two saves",
+                                         "Not reachable", "Failed"};
+    opt_section("Save sync");
+    opt_action("Save server", st.phase >= 0 && st.phase < 8 ? states[st.phase] : "?", st.text);
+    if (st.phase == RECOMP_SAVES_OFFLINE || st.phase == RECOMP_SAVES_FAILED) {
+        if (opt_action("Try again", "", "Asks the save server again now (it's asked again by itself every minute too)."))
+            recomp_saves_retry();
+    }
+    if (!conflict) return;
+    char server[200], desc[400];
+    snprintf(server, sizeof server, "%s, %s", st.server_device[0] ? st.server_device : "?", st.server_when);
+    snprintf(desc, sizeof desc, "The newest save on the save server: the device that saved it, and when%s%s.",
+             st.server_note[0] ? ". Where it was: " : "", st.server_note);
+    opt_action("This device", st.local_when, "This device's save, and when it last changed.", true);
+    opt_action("Server", server, desc, true);
+    const char *keep = "This device's save goes up to the save server, and the other devices get it at their next "
+                       "start. The server keeps the other save in its history.";
+    const char *use = st.booted ? "The server's save replaces this device's when the game next starts (Quit to Start "
+                                  "Screen, then PLAY); nothing goes up from here until then. This device's save is "
+                                  "backed up first (save-sync/backups in PrimeRecomp's folder)."
+                                : "The server's save replaces this device's. This device's save is backed up first "
+                                  "(save-sync/backups in PrimeRecomp's folder).";
+    if (!ask) {
+        if (opt_action("Keep this device's save", "", keep)) ask = 1;
+        if (opt_action("Use the server's save", "", use)) ask = 2;
+    } else {
+        if (opt_action(ask == 1 ? "Yes, keep this device's save" : "Yes, use the server's save", "", ask == 1 ? keep : use)) {
+            if (ask == 1) recomp_saves_keep_local();
+            else recomp_saves_use_server();
+            ask = 0;
+        }
+        if (opt_action("Cancel", "", "Decide later: the question stays here and on the start screen.")) ask = 0;
+    }
+}
+
 // Quit: back to the start screen (the game reboots to it - PrimeRecomp's own since 2026-10-23; e12a7f6 had a
 // "Restart Game" here while it was still LAS Recomp's) or out to the desktop. Each asks first (progress since the
 // last save is lost); B / Esc or Cancel backs out.
@@ -1428,6 +1475,7 @@ static void tab_quit(float scale, bool in_game) {
         }
         if (opt_action("Cancel", "", "Stays where you are.")) ask = 0;
     }
+    save_sync_rows();
     opt_end();
 }
 

@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "hle.h"
 #include "kernel.h"
+#include "save_sync.h"
 
 const char *g_romfs_dir;
 
@@ -281,14 +282,19 @@ int main(int argc, char **argv) {
         snprintf(romfs, sizeof romfs, "%s/romfs", root);
         g_romfs_dir = strdup(romfs);
     }
+    // save sync (runtime/save_sync.c: only with save_server.json in the data root): the server's newer save comes
+    // down while the start screen shows, before the game reads it
+    save_sync_start();
     for (bool title = !skip_launcher;;) {
         if (title) {  // start screen (runtime/ui/launcher.mm): game files setup, seed choice, settings
             extern void launcher_run(const char *root);
             launcher_run(root);
         }
+        recomp_saves_before_boot();  // (waits a few seconds at most for the server's answer; the save is the game's then)
         boot(root);
         int kind = ui_run();  // window and input on the main thread; returns when a reboot is requested
         teardown();
         title = kind == RT_REBOOT_TITLE;
+        if (title) recomp_saves_resume();  // (back on the start screen: asked again before the next PLAY)
     }
 }
