@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "../../paths.h"
+#include "../../save_sync.h"
 #include "../../settings.h"
 #include "../../ui/menu.h"
 #include "vk.h"
@@ -1236,6 +1237,7 @@ static void quick_exit_handler(void) {
         vk_pipeline_cache_save();
         vk_preload_exit();
     }
+    recomp_saves_finish();  // (save sync: a save that changed goes up - a few seconds at most; runtime/save_sync.c)
     if (trace) LOG("[vk] exit: terminating\n");
     fflush(stdout);
     fflush(stderr);
