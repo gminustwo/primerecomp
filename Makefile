@@ -233,6 +233,9 @@ $(B)/rt/nvn/inflate.o: $(wildcard third_party/miniz/*.h) third_party/miniz/miniz
 $(B)/rt/zstd_unity.o: $(wildcard third_party/zstd/*.h) $(wildcard third_party/zstd/*/*.h) $(wildcard third_party/zstd/*/*.c)
 $(B)/rt/zstd_unity.o: RTFLAGS += -DZSTD_DISABLE_ASM -DXXH_NAMESPACE=ZSTD_
 $(B)/rt/nup.o: third_party/zstd/zstd.h
+# RetroAchievements' server API (third_party/rcheevos, MIT) for runtime/retroach.c, in runtime/rcheevos_unity.c
+$(B)/rt/rcheevos_unity.o: $(wildcard third_party/rcheevos/include/*.h) $(wildcard third_party/rcheevos/src/*/*)
+$(B)/rt/rcheevos_unity.o $(B)/rt/retroach.o: RTFLAGS += -Ithird_party/rcheevos/include
 
 $(B)/rt/%.o: runtime/%.cpp $(RT_HDRS)
 	@mkdir -p $(dir $@)

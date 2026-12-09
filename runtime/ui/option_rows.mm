@@ -207,13 +207,14 @@ bool opt_action(const char *label, const char *value, const char *desc, bool upp
 static ImGuiID g_text_editing;  // the text row turned into a field (one at a time)
 bool opt_text_editing(const char *label) { return g_text_editing && g_text_editing == ImGui::GetID(label); }
 
-bool opt_text(const char *label, char *buf, size_t cap, const char *hint, const char *desc) {
+static bool text_row(const char *label, char *buf, size_t cap, const char *hint, const char *desc, bool secret) {
     ImGuiID &editing = g_text_editing;
     static int focus;        // frames left to give it the keyboard focus
     ImGuiID id = ImGui::GetID(label);
     if (editing != id) {
         // (a long text: as much as fits beside the label, then "..." - the whole of it shows while it's edited)
-        std::string shown = buf[0] ? buf : (hint ? hint : "");
+        std::string shown = buf[0] ? (secret ? std::string(strlen(buf) < 12 ? strlen(buf) : 12, '*') : std::string(buf))
+                                   : std::string(hint ? hint : "");
         float maxw = ImGui::GetContentRegionAvail().x * 0.55f, fs = ImGui::GetFontSize();
         ImFont *font = ImGui::GetFont();
         if (font->CalcTextSizeA(fs, FLT_MAX, 0, shown.c_str()).x > maxw) {
@@ -228,11 +229,19 @@ bool opt_text(const char *label, char *buf, size_t cap, const char *hint, const 
     ImGui::PushID(label);
     ImGui::SetNextItemWidth(-1);
     if (focus > 0) ImGui::SetKeyboardFocusHere(), focus--;
-    bool done = ui_input_text("##text", buf, cap, ImGuiInputTextFlags_EnterReturnsTrue, hint, label);
+    bool done = ui_input_text("##text", buf, cap, ImGuiInputTextFlags_EnterReturnsTrue | (secret ? ImGuiInputTextFlags_Password : 0),
+                              hint, label);
     if (ImGui::IsItemFocused()) g_desc_focus = desc ? desc : "";
     if (done || ui_input_text_cancelled() || (focus == 0 && !ImGui::IsItemActive() && !osk_is_open())) editing = 0;
     ImGui::PopID();
     return done;
+}
+
+bool opt_text(const char *label, char *buf, size_t cap, const char *hint, const char *desc) {
+    return text_row(label, buf, cap, hint, desc, false);
+}
+bool opt_password(const char *label, char *buf, size_t cap, const char *hint, const char *desc) {
+    return text_row(label, buf, cap, hint, desc, true);
 }
 
 void opt_end(void) {

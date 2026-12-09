@@ -16,6 +16,7 @@
 
 #include "../achievements.h"
 #include "../completion.h"
+#include "../retroach.h"
 extern "C" {
 #include "../settings.h"
 }
@@ -95,6 +96,76 @@ static std::string when_text(int64_t t) {
     return buf;
 }
 
+// ------------------------------------------------------------------ RetroAchievements (runtime/retroach.c)
+// The account the achievements earned here go to: logged out, its name and password (sent once, for a token); logged
+// in, what's on the account and Log out.
+static void retroachievements_rows(void) {
+    static char user[64], pass[256];
+    opt_section("RetroAchievements");
+    RaStatus st;
+    ra_status(&st);
+    std::string about =
+        "Sends the achievements you earn here to your RetroAchievements account (retroachievements.org), to its Metroid "
+        "Prime set for the GameCube, which these follow. They count there in Casual mode, as RetroAchievements allows "
+        "for ports like this one; achievements you earned here before logging in go too.\n\nOnly a login token is "
+        "kept, in retroachievements.txt next to the save folder - not your password.";
+    if (st.state == RA_UNAVAILABLE) {
+        opt_disable_next();
+        opt_action("Account", "", (about + "\n\n" + st.msg).c_str());
+        return;
+    }
+    if (!st.logged_in) {
+        std::string d = about + "\n\nNo account yet? Make one at retroachievements.org.";
+        if (!user[0] && st.user[0] && !opt_text_editing("Username")) snprintf(user, sizeof user, "%s", st.user);
+        if (opt_text("Username", user, sizeof user, "Not filled in", d.c_str())) {}
+        bool enter = opt_password("Password", pass, sizeof pass, "Not filled in", d.c_str());
+        bool busy = st.state == RA_WORKING, ready = user[0] && pass[0] && !busy;
+        if (!ready) opt_disable_next();
+        if ((opt_button(busy ? "Logging in..." : "Log in", (about + "\n\nLogging in turns achievements on.").c_str()) ||
+             enter) && ready) {
+            g_settings.achievements = true;
+            settings_save();
+            ra_login(user, pass);
+            memset(pass, 0, sizeof pass);
+        }
+        if (st.msg[0] && !busy) {
+            opt_disable_next();
+            opt_action(st.state == RA_REFUSED ? "Logged out" : "Not logged in", "", st.msg);
+        }
+        return;
+    }
+    std::string d = about;
+    if (st.msg[0]) d += std::string("\n\n") + st.msg;
+    opt_action("Account", st.user, d.c_str());
+    if (st.points) {
+        char v[32];
+        snprintf(v, sizeof v, "%u", st.points);
+        opt_action("Casual points", v, "Your account's points in Casual mode, as RetroAchievements counts them.");
+    }
+    if (st.counted) {
+        char v[48];
+        snprintf(v, sizeof v, "%d", st.on_account);
+        std::string od = "Achievements earned here that your account has.";
+        if (st.waiting) od += "\n\n" + std::to_string(st.waiting) + " more still to send: " +
+                              (st.state == RA_OFFLINE ? "they go once RetroAchievements can be reached." : "on their way.");
+        if (st.unplaced) od += "\n\n" + std::to_string(st.unplaced) + " earned here have no matching achievement in the "
+                               "set, so they aren't sent.";
+        opt_action("On your account", v, od.c_str());
+    } else {
+        opt_disable_next();
+        opt_action("On your account", "", st.state == RA_OFFLINE ? st.msg : "Shown once you're playing: the game tells "
+                   "RetroAchievements you're playing it and sends what's yours.");
+    }
+    if (!g_settings.achievements) {
+        opt_disable_next();
+        opt_action("Achievements are off", "", "Turn on Achievements above: while they're off nothing is earned, so "
+                   "nothing is sent.");
+    }
+    if (opt_button("Log out", "Forget the login on this computer: retroachievements.txt is deleted. Achievements earned "
+                   "here stay, and go to the next account you log in with."))
+        ra_logout();
+}
+
 static void achievements_rows(void) {
     opt_section("Achievements");
     int n = ach_count(), earned = 0;
@@ -112,7 +183,15 @@ static void achievements_rows(void) {
                    "Off: none are earned and nothing pops up over the game. The ones already earned stay in the list.\n\n"
                    "Turned on in the middle of a game, they count from that moment on, as when a save is loaded."))
         settings_save();
+    if (!g_settings.achievements) opt_disable_next();
+    if (opt_toggle("Popups", &g_settings.ach_popups, true,
+                   "A popup at the bottom of the screen as each achievement is earned.\n\nOff: they're still earned "
+                   "(and sent to RetroAchievements when you're logged in below), without a popup over the game - for "
+                   "your own notifications instead."))
+        settings_save();
     opt_action("Earned", sum, intro.c_str());
+    retroachievements_rows();
+    opt_section("All achievements");
     static int filter = 0;
     static const char *const shows[] = {"All", "Earned", "Not yet"};
     opt_choice("Show", &filter, shows, 3, 0, "Which achievements the list shows: all of them, the ones you've earned, "
@@ -271,7 +350,7 @@ static double seconds(void) {
 bool achievements_popup_active(bool shown) {
     double now = seconds();
     if (g_pop >= 0 && now - g_pop_t0 > kPopSeconds) g_pop = -1;
-    if (!g_settings.achievements) {  // (off: nothing over the game, and none left waiting for later)
+    if (!g_settings.achievements || !g_settings.ach_popups) {  // (off: nothing over the game, none left for later)
         g_pop = -1;
         while (ach_next_popup() >= 0) {}
     } else if (g_pop < 0 && shown) {

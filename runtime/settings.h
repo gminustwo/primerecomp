@@ -182,6 +182,8 @@ typedef struct {
                          // percentage, the time played (runtime/discord.c; Gameplay tab "Discord status", issue #96)
     bool achievements;   // achievements are earned in play, each with its popup (runtime/hle/achievements.c; the
                          // Achievements tab). Off by default: nothing pops up over the game until it's turned on
+    bool ach_popups;     // ... each with its popup over the game (on by default; off: still earned, and sent to
+                         // RetroAchievements when logged in, without one - issue #156)
     bool completion_hidden;  // the Progress tab's completion counts hidden, for players who'd rather not see them (issue #101)
 } Settings;
 

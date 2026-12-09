@@ -33,6 +33,8 @@ bool opt_check(const char *label, bool on, const char *value, const char *desc, 
 // keyboard with a controller). True when Enter / the keyboard confirmed a change.
 #include <stddef.h>
 bool opt_text(const char *label, char *buf, size_t cap, const char *hint, const char *desc);
+// ... a password: shown as stars, typed unseen (the on-screen keyboard too)
+bool opt_password(const char *label, char *buf, size_t cap, const char *hint, const char *desc);
 // that text row is being edited (its buffer is the user's: don't overwrite it)
 bool opt_text_editing(const char *label);
 // the next row is shown greyed out and can't be changed (e.g. not used with the current choice above)
