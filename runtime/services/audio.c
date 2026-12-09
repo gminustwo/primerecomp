@@ -36,7 +36,7 @@ typedef struct {  // per channel resource, "VoiceUpdateState"
     float fraction;
     int16_t hist[HIST];
     int16_t pred_scale, h0, h1;
-    float bq[2][2];  // biquad filter state per voice filter
+    double bq[2][4];  // each voice filter's last two inputs and outputs (biquad_run)
     // depop: the last sample this channel left in each buffer of up to 4 mixes (a splitter's destinations)
     float last[4][MIXBUF_MAX];
     uint8_t last_mix[4], nlast;
@@ -59,7 +59,8 @@ typedef struct {
     uint16_t behaviour;
     uint8_t bq_on[2], bq_reset[2];
     uint8_t bq_was[2];  // the filter was applied last frame (switched on or off: faded over a frame, mix_voices)
-    float bq[2][5];  // a0 a1 a2 b1 b2 (the last enabled ones: a filter switched off fades out with them)
+    int16_t bq_q[2][5];  // the game's coefficients (Q14) and as they run (biquad_coefs) - the last enabled ones: a
+    double bq[2][5];     // filter switched off fades out with them
     WaveBuf wb[WB_COUNT];
 } Voice;
 
@@ -117,6 +118,35 @@ typedef struct {
 } Renderer;
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// Biquad filters (a voice's two and the biquad effect). The game's coefficients are Q14: numerator b0 b1 b2, then
+// a1 a2 of y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] + a1 y[n-1] + a2 y[n-2]. A root at z = -1 or +1 that the numerator
+// and denominator share is divided out first: the game's "no filter" setting (16382 32764 16382 / -32764 -16380, a
+// low-pass opened up to the Nyquist frequency) has a pole exactly at -1 that its zero cancels, and left in, that pole
+// rings on undamped at 24 kHz once a change of coefficients has started it.
+static void biquad_coefs(double *k, const int16_t *q) {
+    double b0 = q[0] / 16384.0, b1 = q[1] / 16384.0, b2 = q[2] / 16384.0, a1 = q[3] / 16384.0, a2 = q[4] / 16384.0;
+    for (int r = -1; r <= 1 && (q[2] || q[4]); r += 2)
+        if (q[0] + r * q[1] + q[2] == 0 && 16384 - r * q[3] - q[4] == 0) {
+            // numerator (z - r)(b0 z + b1 + r b0), denominator (z - r)(z - (a1 - r))
+            k[0] = b0, k[1] = b1 + r * b0, k[2] = 0, k[3] = a1 - r, k[4] = 0;
+            return;
+        }
+    k[0] = b0, k[1] = b1, k[2] = b2, k[3] = a1, k[4] = a2;
+}
+
+// One sample in direct form I: the state is the last two inputs and outputs (x1 x2 y1 y2), so new coefficients
+// carry on from the sound itself. The game moves a voice's filters every few milliseconds and, coming out of water,
+// swaps them outright; in transposed direct form II (before) the state belongs to the coefficients that made it, and
+// swapped under it, it came out as a swing to several times full scale - the "sonic boom" on surfacing (issue #107).
+static inline double biquad_run(const double *k, double *st, double in) {
+    double o = in * k[0] + st[0] * k[1] + st[1] * k[2] + st[2] * k[3] + st[3] * k[4];
+    st[1] = st[0], st[0] = in, st[3] = st[2], st[2] = o;
+    return o;
+}
+static void biquad_flush(double *st) {  // (a filter left with silence: no denormals)
+    for (int i = 0; i < 4; i++) if (fabs(st[i]) < 1e-20) st[i] = 0;
+}
 
 // One sample of DSP ADPCM at absolute sample index s (frames of 8 bytes: header + 14 nibbles).
 static int16_t adpcm_next(const uint8_t *data, uint64_t size, uint32_t s, const int16_t *coefs, ChanState *cs) {
@@ -269,6 +299,11 @@ static SplitDest *split_dest(Renderer *r, uint32_t id, uint32_t k, Mix **m) {
     return *m ? d : NULL;
 }
 
+// (debug) LARECOMP_AUDIO_PULSE=<level, 0..1 of full scale>: a frame whose output jumps past the level (and 6x the
+// recent frames' peaks) logs what made it: the voices and mixes behind it, their filters, gains and depop (#107).
+static float g_pulse = -1, pulse_ramp, pulse_ema, pulse_v[1024], pulse_dp[256], pulse_mp[256];
+static int pulse_vmix[1024];
+
 // Adds a voice channel's samples to a mix's buffers, ramping from last frame's gains to this frame's; notes the last
 // sample left in each buffer (depop) in the channel's state.
 static void mix_ramp(Renderer *r, ChanState *cs, Mix *dst, const float *smp, uint32_t N, float pv, float v,
@@ -282,6 +317,8 @@ static void mix_ramp(Renderer *r, ChanState *cs, Mix *dst, const float *smp, uin
         float *o = dst->buf + b * N, dg = (g1 - g0) / N;
         for (uint32_t i = 0; i < N; i++) o[i] += smp[i] * (g0 + dg * i);
         if (last) last[b] = smp[N - 1] * (g0 + dg * (N - 1));
+        if (g_pulse > 0)
+            for (uint32_t i = 0; i < N; i++) pulse_ramp = fmaxf(pulse_ramp, fabsf(smp[i] * (g0 + dg * i)));
     }
 }
 
@@ -297,7 +334,13 @@ static void voice_depop(Renderer *r, Voice *v) {
         ChanState *cs = &r->chst[v->chan_ids[c] % r->voices];
         for (int k = 0; k < cs->nlast; k++)
             if (cs->last_mix[k] < r->nmix)
-                for (int b = 0; b < MIXBUF_MAX; b++) r->mix[cs->last_mix[k]].depop[b] += cs->last[k][b];
+                for (int b = 0; b < MIXBUF_MAX; b++) {
+                    if (g_pulse > 0 && fabsf(cs->last[k][b]) > 8192)
+                        LOG("[pulse] f%llu v%ld stopped: depop %.0f into mix %u buffer %d (%u buffers, used %u)\n",
+                            (unsigned long long)r->elapsed_frames, (long)(v - r->voice), cs->last[k][b], cs->last_mix[k],
+                            b, r->mix[cs->last_mix[k]].bufs, r->mix[cs->last_mix[k]].used);
+                    r->mix[cs->last_mix[k]].depop[b] += cs->last[k][b];
+                }
         cs->nlast = 0;
     }
 }
@@ -731,7 +774,7 @@ struct Effect {
     Reverb rv;      // type 4
     Reverb3d r3;    // type 5
     Delay dly;      // type 3
-    float bq_k[5], bq_st[6][2];  // type 6: one biquad per channel
+    double bq_k[5], bq_st[6][4];  // type 6: one biquad per channel
     // type 2, aux: up to 24 channels; the send / return buffers' headers (the DSP's offsets at +0x40, samples at +0x80)
     uint8_t aux_in[24], aux_out[24], aux_ch;
     uint32_t aux_count;
@@ -818,7 +861,7 @@ static void effect_update(Effect *fx, const uint8_t *e) {
     if (fx->type == 6) {  // BiquadFilterEffectParameter: input, output, s16 numerator[3], denominator[2] (Q14), channels
         int16_t k[5];
         memcpy(k, d + 12, 10);
-        for (int i = 0; i < 5; i++) fx->bq_k[i] = k[i] / 16384.0f;
+        biquad_coefs(fx->bq_k, k);
         fx->ch = d[0x16] <= 6 ? d[0x16] : 0;
         if (e[1]) memset(fx->bq_st, 0, sizeof fx->bq_st);
         return;
@@ -916,15 +959,9 @@ static void apply_effects(Renderer *r, int32_t mix_id, Mix *m) {
             } else if (fx->enabled && fx->type == 3 && fx->dly.ready) {
                 delay_process(&fx->dly, in, out, N);
             } else if (fx->enabled && fx->type == 6) {
-                const float *k = fx->bq_k;
                 for (int c = 0; c < ch; c++) {
-                    float *st = fx->bq_st[c];
-                    for (uint32_t s = 0; s < N; s++) {
-                        float x = in[c][s], y = x * k[0] + st[0];
-                        st[0] = x * k[1] + y * k[3] + st[1];
-                        st[1] = x * k[2] + y * k[4];
-                        out[c][s] = y;
-                    }
+                    for (uint32_t s = 0; s < N; s++) out[c][s] = (float)biquad_run(fx->bq_k, fx->bq_st[c], in[c][s]);
+                    biquad_flush(fx->bq_st[c]);
                 }
             } else {
                 for (int c = 0; c < ch; c++) if (in[c] != out[c]) memcpy(out[c], in[c], N * sizeof(float));
@@ -944,6 +981,8 @@ static void render_frame(Renderer *r, float *sink) {
     uint32_t N = r->sample_count;
     for (uint32_t m = 0; m < r->nmix; m++)
         if (r->mix[m].buf) memset(r->mix[m].buf, 0, sizeof(float) * MIXBUF_MAX * N);
+    if (g_pulse < 0) g_pulse = getenv("LARECOMP_AUDIO_PULSE") ? (float)atof(getenv("LARECOMP_AUDIO_PULSE")) : 0;
+    if (g_pulse > 0) memset(pulse_v, 0, sizeof pulse_v), memset(pulse_dp, 0, sizeof pulse_dp), memset(pulse_mp, 0, sizeof pulse_mp);
     int16_t tmp[HIST + 4096];
     float smp[4096];
     for (uint32_t vi = 0; vi < r->voices; vi++) {
@@ -958,6 +997,15 @@ static void render_frame(Renderer *r, float *sink) {
             continue;
         }
         v->played = 1;
+        pulse_ramp = 0;
+        if (g_pulse > 0 && vi < 1024)
+            for (int fi = 0; fi < 2; fi++)
+                if (v->bq_on[fi] != v->bq_was[fi]) {
+                    const int16_t *q = v->bq_q[fi];
+                    LOG("[pulse] f%llu v%u filter %d switched %s: %d %d %d / %d %d, mix %d vol %.3f\n",
+                        (unsigned long long)r->elapsed_frames, vi, fi, v->bq_on[fi] ? "on" : "off", q[0], q[1], q[2], q[3],
+                        q[4], v->mix_id, v->volume);
+                }
         Mix *dst = find_mix(r, v->mix_id);
         float ratio = (float)v->rate / r->sample_rate * v->pitch;
         if (!(ratio > 0) || ratio > 8) ratio = 1;
@@ -990,19 +1038,25 @@ static void render_frame(Renderer *r, float *sink) {
             for (int fi = 0; fi < 2; fi++) {
                 bool on = v->bq_on[fi], was = v->bq_was[fi];
                 if (!on && !was) continue;
-                float *st = cs->bq[fi], *k = v->bq[fi];
-                if (v->bq_reset[fi]) st[0] = st[1] = 0;
-                float fade = on != was && N ? 1.0f / N : 0;
+                double *st = cs->bq[fi];
+                if (v->bq_reset[fi]) memset(st, 0, sizeof cs->bq[fi]);
+                float fade = on != was && N ? 1.0f / N : 0, dev = 0;
                 for (uint32_t i = 0; i < N; i++) {
-                    float in = smp[i], o = in * k[0] + st[0];
-                    st[0] = in * k[1] + o * k[3] + st[1];
-                    st[1] = in * k[2] + o * k[4];
+                    float in = smp[i], o = (float)biquad_run(v->bq[fi], st, in);
                     if (fade) {
                         float t = (float)(i + 1) * fade;
                         smp[i] = in + (o - in) * (on ? t : 1 - t);
                     } else {
                         smp[i] = o;
                     }
+                    if (g_pulse > 0) dev = fmaxf(dev, fabsf(o - in));
+                }
+                biquad_flush(st);
+                static uint64_t dev_logged[1024];  // (a filter's output far from its input: logged once a second)
+                if (g_pulse > 0 && vi < 1024 && dev > 65536 && r->elapsed_frames >= dev_logged[vi] + 200) {
+                    dev_logged[vi] = r->elapsed_frames;
+                    LOG("[pulse] f%llu v%u ch%d filter %d: filtered - dry up to %.0f\n", (unsigned long long)r->elapsed_frames,
+                        vi, c, fi, dev);
                 }
             }
             cs->fraction = cs->fraction + ratio * N - need;
@@ -1030,6 +1084,7 @@ static void render_frame(Renderer *r, float *sink) {
                 }
             }
         }
+        if (g_pulse > 0 && vi < 1024) pulse_v[vi] = pulse_ramp, pulse_vmix[vi] = v->mix_id;
         for (int c = 0; c < nch; c++) {
             ChanRes *cr = &r->chres[v->chan_ids[c] % r->voices];
             memcpy(cr->prev, cr->mix, sizeof cr->prev);
@@ -1076,8 +1131,10 @@ static void render_frame(Renderer *r, float *sink) {
         for (uint32_t m = 1; m < nm; m++) {
             Mix *s = &r->mix[m];
             if (!s->used || depth[m] != d) continue;
+            if (g_pulse > 0) for (uint32_t b = 0; b < s->bufs; b++) pulse_dp[m] = fmaxf(pulse_dp[m], fabsf(s->depop[b]));
             depop_apply(r, s);
             apply_effects(r, (int32_t)m, s);
+            if (g_pulse > 0) for (uint32_t i = 0; i < s->bufs * N; i++) pulse_mp[m] = fmaxf(pulse_mp[m], fabsf(s->buf[i]));
             Mix *t = find_mix(r, s->dest);
             if (t && t != s) {
                 for (uint32_t i = 0; i < s->bufs; i++)
@@ -1104,7 +1161,10 @@ static void render_frame(Renderer *r, float *sink) {
     }
     // final mix -> device sink (FL FR FC LFE BL BR)
     Mix *f = find_mix(r, 0);
+    if (f && g_pulse > 0) for (uint32_t b = 0; b < f->bufs; b++) pulse_dp[0] = fmaxf(pulse_dp[0], fabsf(f->depop[b]));
     if (f) depop_apply(r, f), apply_effects(r, 0, f);
+    float out_peak = 0;
+    uint32_t peak_at = 0;
     for (uint32_t i = 0; i < N; i++)
         for (int c = 0; c < 6; c++) {
             float s = 0;
@@ -1112,13 +1172,43 @@ static void render_frame(Renderer *r, float *sink) {
                 s = f->buf[r->sink_input[c] * N + i] * f->volume;
             sink[i * 6 + c] = s / 32768.f;
         }
+    if (g_pulse > 0)  // (on the stereo fold: speaker_layout's left / right)
+        for (uint32_t i = 0; i < N; i++) {
+            const float *s = sink + i * 6;
+            float lr[2] = {s[0] + 0.707f * s[2] + 0.251f * s[3] + 0.707f * s[4], s[1] + 0.707f * s[2] + 0.251f * s[3] + 0.707f * s[5]};
+            for (int c = 0; c < 2; c++)
+                if (fabsf(lr[c]) * 32768.f > out_peak) out_peak = fabsf(lr[c]) * 32768.f, peak_at = i;
+        }
+    if (g_pulse > 0) {
+        out_peak /= 32768.f;
+        if (out_peak > g_pulse && out_peak > 6 * pulse_ema) {
+            LOG("[pulse] f%llu: output peak %.2f at sample %u (recent frames %.3f)\n", (unsigned long long)r->elapsed_frames,
+                out_peak, peak_at, pulse_ema);
+            for (uint32_t vi = 0; vi < r->voices && vi < 1024; vi++) {
+                Voice *v = &r->voice[vi];
+                if (pulse_v[vi] < 0.1f * out_peak * 32768) continue;
+                ChanState *cs = &r->chst[v->chan_ids[0] % r->voices];
+                LOG("[pulse]   v%u: %.0f into mix %d (splitter %d) vol %.3f, filters %d%d (was %d%d) last outputs %.0f / %.0f, "
+                    "rate %u pitch %.3f fmt %u\n", vi, pulse_v[vi], pulse_vmix[vi], (int)v->splitter_id, v->volume,
+                    v->bq_on[0], v->bq_on[1], v->bq_was[0], v->bq_was[1], cs->bq[0][2], cs->bq[1][2], v->rate, v->pitch,
+                    v->fmt);
+            }
+            for (uint32_t m = 0; m < r->nmix && m < 256; m++)
+                if (pulse_dp[m] != 0 || pulse_mp[m] > 0.1f * out_peak * 32768)
+                    LOG("[pulse]   mix %u: peak %.0f, depop %.0f, used %u vol %.3f bufs %u dest %d\n", m, pulse_mp[m],
+                        pulse_dp[m], r->mix[m].used, r->mix[m].volume, r->mix[m].bufs, r->mix[m].dest);
+        }
+        pulse_ema = 0.95f * pulse_ema + 0.05f * out_peak;
+    }
 }
 
 // The sink's 5.1 (FL FR FC LFE BL BR, SDL's order for 6 channels too) as n interleaved output channels. 2: folded to
-// stereo, the centre and surrounds at -3 dB and the LFE at -12 dB in both sides. 6: as it is. 8 (SDL's 7.1: FL FR FC
+// stereo, the center and surrounds at -3 dB and the LFE at -12 dB in both sides. 6: as it is. 8 (SDL's 7.1: FL FR FC
 // LFE BL BR SL SR): each surround spread over its back and side speakers at -3 dB, heard between them - about where
 // a 5.1 surround speaker stands (the game has no 7.1 mix: the Switch's sink takes 6 channels at most).
-static void speaker_layout(const float *s, float *o, int n, uint32_t N) {
+// Returns the largest sample before the clamp (over 1: clipped).
+static float speaker_layout(const float *s, float *o, int n, uint32_t N) {
+    float peak = 0;
     for (uint32_t i = 0; i < N; i++, s += 6, o += n) {
         if (n == 2) {
             o[0] = s[0] + 0.707f * s[2] + 0.251f * s[3] + 0.707f * s[4];
@@ -1127,8 +1217,23 @@ static void speaker_layout(const float *s, float *o, int n, uint32_t N) {
             for (int c = 0; c < 6; c++) o[c] = s[c];
             if (n == 8) o[4] = o[6] = 0.707f * s[4], o[5] = o[7] = 0.707f * s[5];
         }
-        for (int c = 0; c < n; c++) o[c] = clampf(o[c], -1, 1);
+        for (int c = 0; c < n; c++) peak = fmaxf(peak, fabsf(o[c])), o[c] = clampf(o[c], -1, 1);
     }
+    return peak;
+}
+
+// The log: the sound going out over full scale (clipped), at most a line every 10 s with what came since the last -
+// a loud burst a player hears ("a sonic boom", issue #107) shows in the log they attach.
+static void clip_note(Renderer *r, float peak) {
+    static uint64_t last;
+    static uint32_t frames;
+    static float worst;
+    frames++;
+    if (peak > worst) worst = peak;
+    if (last && r->elapsed_frames < last + 2000) return;
+    LOG("[audren] the sound went over full scale (clipped): peak %.2f, %u frame%s of 5 ms over%s\n", worst, frames,
+        frames == 1 ? "" : "s", last ? " since the last report" : "");
+    last = r->elapsed_frames, frames = 0, worst = 0;
 }
 
 // The output's channels for the Speakers setting. Auto: the device's own format - on Windows its speaker setup
@@ -1234,13 +1339,15 @@ static void *renderer_tick(void *arg) {
         }
         pthread_mutex_unlock(&r->lock);
         if (r->stream) {
-            speaker_layout(sink, out, r->out_ch, N);
+            float peak = speaker_layout(sink, out, r->out_ch, N);
+            if (peak > 1.0f && playing) clip_note(r, peak);
             apply_gain(r->stream);
             SDL_PutAudioStreamData(r->stream, out, (int)(N * r->out_ch * sizeof(float)));
         }
         if (r->wav && playing) {
             int bytes = (int)(N * r->wav_ch * sizeof(float));
-            speaker_layout(sink, wav, r->wav_ch, N);
+            float peak = speaker_layout(sink, wav, r->wav_ch, N);
+            if (peak > 1.0f && !r->stream) clip_note(r, peak);  // (a muted test run's recording)
             fwrite(wav, 1, bytes, r->wav);
             r->wav_bytes += bytes;
             if ((r->elapsed_frames & 255) == 0) { wav_header(r->wav, r->wav_ch, r->wav_bytes); fflush(r->wav); }
@@ -1294,11 +1401,19 @@ static void update_voice(Renderer *r, Voice *v, const uint8_t *p, uint8_t *out) 
                 LOG("[audren] v%ld biquad%d on: %d %d %d / %d %d\n", (long)(v - r->voice), f, k[0], k[1], k[2], k[3], k[4]);
             }
         }
-        v->bq_on[f] = b[0];
         int16_t c[5];
         memcpy(c, b + 2, 10);
-        if (b[0])
-            for (int k = 0; k < 5; k++) v->bq[f][k] = c[k] / 16384.0f;
+        if (g_pulse > 0 && b[0] && v->bq_on[f] && memcmp(c, v->bq_q[f], sizeof c)) {  // (LARECOMP_AUDIO_PULSE)
+            const double *st = r->chst[v->chan_ids[0] % r->voices].bq[f];
+            LOG("[pulse] f%llu v%ld filter %d now %d %d %d / %d %d (was %d %d %d / %d %d; last outputs %.0f %.0f)\n",
+                (unsigned long long)r->elapsed_frames, (long)(v - r->voice), f, c[0], c[1], c[2], c[3], c[4], v->bq_q[f][0],
+                v->bq_q[f][1], v->bq_q[f][2], v->bq_q[f][3], v->bq_q[f][4], st[2], st[3]);
+        }
+        v->bq_on[f] = b[0];
+        if (b[0] && (memcmp(c, v->bq_q[f], sizeof c) || v->bq_reset[f])) {
+            memcpy(v->bq_q[f], c, sizeof c);
+            biquad_coefs(v->bq[f], c);
+        }
     }
     ChanState *cs0 = &r->chst[v->chan_ids[0] % r->voices];
     if (is_new)
