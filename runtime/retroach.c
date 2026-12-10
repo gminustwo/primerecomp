@@ -56,24 +56,34 @@ static const rc_api_host_t *host(void) {  // (LARECOMP_RA_HOST: a test server; e
     return &h;
 }
 
-// Each of ours (runtime/hle/achievements.c) and its achievement in the set: 0 until it's placed
+// Each of ours (runtime/hle/achievements.c) and its achievement in the set (2026-12-09, from the set as the server
+// gave it: each matched by what it asks). The set's other 6 have none of ours: five boss-fight challenges (the
+// Parasite Queen before her plasma breath 434917, Flaahgra's mirrors 443049, the Omega Pirate's armor 434933, Meta
+// Ridley without damage 432201, Metroid Prime's Essence 434916) and its "Unknown Emulator" notice (101000001)
 static const struct {
     const char *ours;
     uint32_t id;
 } k_ids[] = {
-    {"queen", 0}, {"escape", 0}, {"hive_totem", 0}, {"ridley", 0}, {"prime", 0},
-    {"morph_ball", 0}, {"charge_beam", 0}, {"bombs", 0}, {"varia", 0}, {"boost_ball", 0}, {"space_jump", 0},
-    {"wave_beam", 0}, {"super_missile", 0}, {"thermal", 0}, {"spider_ball", 0}, {"ice_beam", 0}, {"gravity", 0},
-    {"power_bombs", 0}, {"grapple", 0}, {"xray", 0}, {"plasma_beam", 0}, {"phazon_suit", 0}, {"wavebuster", 0},
-    {"ice_spreader", 0}, {"flamethrower", 0}, {"artifacts", 0},
-    {"escape_fast", 0}, {"charge_late", 0}, {"space_jump_first", 0}, {"nature_first", 0}, {"thardus_cold", 0},
-    {"fast_finish", 0},
-    {"hard_queen", 0}, {"hard_hive_totem", 0}, {"hard_incinerator", 0}, {"hard_flaahgra", 0}, {"hard_sheegoth", 0},
-    {"hard_thardus", 0}, {"hard_omega_pirate", 0}, {"hard_ridley", 0}, {"hard_prime", 0},
-    {"map_frigate", 0}, {"rooms_tallon", 0}, {"map_chozo", 0}, {"rooms_chozo", 0}, {"rooms_magmoor", 0},
-    {"map_phendrana", 0}, {"rooms_phendrana", 0}, {"map_mines", 0}, {"rooms_mines", 0},
-    {"items_25", 0}, {"items_50", 0}, {"items_100", 0}, {"scans_25", 0}, {"scans_50", 0}, {"scans_100", 0},
-    {"research", 0},
+    {"queen", 403538}, {"escape", 403539}, {"hive_totem", 403540}, {"ridley", 403547}, {"prime", 437022},
+    {"morph_ball", 437019}, {"charge_beam", 410522}, {"bombs", 403541}, {"varia", 432198}, {"boost_ball", 410524},
+    {"space_jump", 403542},
+    {"wave_beam", 437020}, {"super_missile", 410525}, {"thermal", 403543}, {"spider_ball", 432199},
+    {"ice_beam", 410526}, {"gravity", 403544},
+    {"power_bombs", 437021}, {"grapple", 410527}, {"xray", 403545}, {"plasma_beam", 432200}, {"phazon_suit", 410528},
+    {"wavebuster", 403546},
+    {"ice_spreader", 437025}, {"flamethrower", 410533}, {"artifacts", 431406},
+    {"escape_fast", 420453}, {"charge_late", 437028}, {"space_jump_first", 410523}, {"nature_first", 447128},
+    {"thardus_cold", 403663},
+    {"fast_finish", 428437},
+    {"hard_queen", 437023}, {"hard_hive_totem", 410529}, {"hard_incinerator", 106438}, {"hard_flaahgra", 437024},
+    {"hard_sheegoth", 410531},
+    {"hard_thardus", 111504}, {"hard_omega_pirate", 432202}, {"hard_ridley", 410532}, {"hard_prime", 206016},
+    {"map_frigate", 403548}, {"rooms_tallon", 432203}, {"map_chozo", 426349}, {"rooms_chozo", 403549},
+    {"rooms_magmoor", 437027},
+    {"map_phendrana", 426350}, {"rooms_phendrana", 403550}, {"map_mines", 432204}, {"rooms_mines", 426351},
+    {"items_25", 437026}, {"items_50", 410530}, {"items_100", 403551}, {"scans_25", 410534}, {"scans_50", 403552},
+    {"scans_100", 432205},
+    {"research", 434919},
 };
 #define N_IDS ((int)(sizeof k_ids / sizeof *k_ids))
 

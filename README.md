@@ -102,8 +102,9 @@ screen).
   Ghal416), in our own words; what a save already holds when it's loaded doesn't count, cheats don't stop them.
   Popups can be turned off on their own (still earned). Started by kryptalivian
 - RetroAchievements (Achievements tab): log in with your retroachievements.org account and the achievements you earn go
-  to it, to that GameCube set, in Casual mode (RetroAchievements lets ports use their sets that way); ones earned
-  before logging in, or offline, go when the server can be reached. Only a login token is kept, in
+  to it, to that GameCube set, in Casual mode (RetroAchievements lets ports use their sets that way): 57 of its 62 -
+  its five boss-fight challenges aren't checked here. Ones earned before logging in, or offline, go when the server
+  can be reached. Only a login token is kept, in
   `retroachievements.txt` next to the `save` folder, not your password. Or log in with your phone: the tab shows a QR
   code that opens a login page the game serves on your home network while the code is shown (the phone needs to be
   on the same network; Windows may ask once to let PrimeRecomp use it). Not on Android yet
