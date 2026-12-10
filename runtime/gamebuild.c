@@ -166,6 +166,9 @@ typedef struct {
     int exit;                // -1 while running
     int files;               // chunk files written so far (complete)
     unsigned long long ci, n;  // functions written / all
+    // functions written when file k (1-based) was, +1 (0: not seen): file k holds fns_after[k] - fns_after[k - 1] of
+    // them - 0 or 1 for a file of one big function (tools/gen.py --big-fn; its count was taken before the file before)
+    unsigned fns_after[4096];
 } Gen;
 
 static void read_gen_log(Gen *g) {
@@ -180,9 +183,13 @@ static void read_gen_log(Gen *g) {
     fclose(f);
     buf[n] = 0;
     const char *last = NULL;
-    for (const char *p = strstr(buf, ": progress "); p; p = strstr(p + 1, ": progress ")) last = p;
     unsigned long long ci, all;
     int files;
+    for (const char *p = strstr(buf, ": progress "); p; p = strstr(p + 1, ": progress ")) {
+        last = p;
+        if (sscanf(p, ": progress %llu/%llu files %d", &ci, &all, &files) == 3 && files >= 1 && files < 4096)
+            g->fns_after[files] = (unsigned)ci + 1;
+    }
     if (last && sscanf(last, ": progress %llu/%llu files %d", &ci, &all, &files) == 3) {
         g->ci = ci, g->n = all;
         if (files > g->files) g->files = files;
@@ -210,6 +217,8 @@ typedef struct {
     char src[1100], obj[1100], log[1100];
     unsigned long long bytes;
     int tries;  // compiles started again after a failure
+    bool heavy;    // one big function: compiled before the files queued ahead of it (gamebuild_run)
+    bool started;  // its compile was started
 } Unit;
 
 typedef struct {
@@ -227,6 +236,7 @@ static void add_unit(Units *us, const char *src, const char *work, const char *s
     snprintf(u->obj, sizeof u->obj, "%s" SEP "%s.o", work, stem);
     snprintf(u->log, sizeof u->log, "%s" SEP "%s.log", work, stem);
     u->tries = 0;
+    u->heavy = u->started = false;
     struct stat st;
     u->bytes = stat(src, &st) == 0 ? (unsigned long long)st.st_size : 0;
 }
@@ -423,6 +433,7 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
     // (for the log: when each step ran, in ns since t0)
     uint64_t gen_end[GAME_NMODULES] = {0}, first_compile = 0, last_compile = 0, compile_sum = 0, longest = 0;
     char longest_name[64] = "-";
+    int heavy_n = 0;  // files of one big function (compiled first)
     double shown = 0;
     {
         add_unit(&units, t.entry, work, "gamelib_entry");
@@ -457,6 +468,9 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
                 snprintf(stem, sizeof stem, "%s_%03d", g->name, queued[i]);
                 snprintf(src, sizeof src, "%s" SEP "%s.c", g->out, stem);
                 add_unit(&units, src, work, stem);
+                int k = queued[i] + 1;  // (its progress line's file count)
+                unsigned before = k == 1 ? 1 : k - 1 < 4096 ? g->fns_after[k - 1] : 0, after = k < 4096 ? g->fns_after[k] : 0;
+                if (before && after && after - before <= 1) units.u[units.n - 1].heavy = true, heavy_n++;
             }
             if (g->exit == 0 && !tables[i]) {
                 char src[1100], stem[64];
@@ -470,13 +484,23 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         if (!ok) break;
         for (int k = 0; k < units.n; k++) written += units.u[k].bytes;
 
-        // compiles
+        // compiles: files of one big function first, the biggest first, then the rest in order (next: the first not
+        // started). One such function can take longer than a file of hundreds: Origami King's main_411.c, 133 s, waited
+        // 70 s behind 400 files and was the setup's last two minutes (2026-12-10, 32 compiles at once); taken in order
+        // of writing, it still came after 200 others of one function (the generator writes all of main's in 6 s).
         while (nrun < jobs && next < units.n) {
-            PlatProc p = start_compile(&t, &units.u[next]);
+            int pick = next;
+            for (int k = next; k < units.n; k++) {
+                const Unit *c = &units.u[k], *b = &units.u[pick];
+                if (c->heavy && !c->started && (!b->heavy || c->bytes > b->bytes)) pick = k;
+            }
+            PlatProc p = start_compile(&t, &units.u[pick]);
             if (!p) { snprintf(why, why_size, "the compiler didn't start"); ok = false; break; }
-            run[nrun].p = p, run[nrun].unit = next++, run[nrun].t = plat_now_ns() - t0;
-            if (next > 1 && !first_compile) first_compile = run[nrun].t;  // (the first generated file's)
+            units.u[pick].started = true;
+            run[nrun].p = p, run[nrun].unit = pick, run[nrun].t = plat_now_ns() - t0;
+            if (pick > 0 && !first_compile) first_compile = run[nrun].t;  // (the first generated file's)
             nrun++;
+            while (next < units.n && units.u[next].started) next++;
         }
         for (int k = 0; k < nrun; k++) {
             int r = finished(run[k].p);
@@ -610,9 +634,10 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         for (int i = 0, n = 0; i < GAME_NMODULES; i++)
             n += snprintf(gens_s + n, sizeof gens_s - n, "%s%s %.1f s", i ? ", " : "", gens[i].name,
                           (double)gen_end[i] / 1e9);
-        LOG("[gamebuild] generator done at: %s; %d files compiled from %.1f s to %.1f s (%.0f s of compiling, longest "
-            "%.1f s: %s); linked in %.1f s\n", gens_s, units.n - 1, (double)first_compile / 1e9,
-            (double)last_compile / 1e9, (double)compile_sum / 1e9, (double)longest / 1e9, longest_name, link_secs);
+        LOG("[gamebuild] generator done at: %s; %d files compiled from %.1f s to %.1f s (%d of one function first; %.0f s "
+            "of compiling, longest %.1f s: %s); linked in %.1f s\n", gens_s, units.n - 1, (double)first_compile / 1e9,
+            (double)last_compile / 1e9, heavy_n, (double)compile_sum / 1e9, (double)longest / 1e9, longest_name,
+            link_secs);
     }
     free(units.u);
     if (ok && o->progress) o->progress(1, "Finishing...");
