@@ -137,7 +137,10 @@ static void teardown(void) {
     LOG("[reboot] game torn down in %llums (%d reset hooks)\n", (unsigned long long)((plat_now_ns() - t0) / 1000000), n);
 }
 
-static void boot(const char *root) {
+// false: the game code didn't load - back to the start screen, which builds it again (issue #148: a library its id file
+// called current was another version's; that used to end the program at PLAY, from RecompLauncher straight past the
+// start screen)
+static bool boot(const char *root) {
     char exefs[1024], romfs[1024], npdm_path[1024];
     snprintf(exefs, sizeof exefs, "%s/exefs", root);
     snprintf(romfs, sizeof romfs, "%s/romfs", root);
@@ -145,7 +148,10 @@ static void boot(const char *root) {
     if (!g_romfs_dir) g_romfs_dir = strdup(romfs);
 
     char why[512];
-    if (!gamelib_load(root, why, sizeof why)) FATAL("%s\n", why);
+    if (!gamelib_load(root, why, sizeof why)) {
+        LOG("[gamelib] the game code didn't load: %s - to the start screen\n", why);
+        return false;
+    }
     loader_load(exefs);
     { extern void settings_load(void); settings_load(); }
     {   // the game's memory layout (Graphics tab "Game memory"): from this start on (runtime/kernel.c)
@@ -178,6 +184,7 @@ static void boot(const char *root) {
     uint64_t fini = hle_register("<rtld_fini>", rtld_fini);
     KThread *t = kernel_create_main_thread(start, stack_size, prio);
     kernel_run_main(t, t->handle, 0, init_sdk, init_main, fini);
+    return true;
 }
 
 void rt_log(const char *fmt, ...) {
@@ -291,7 +298,10 @@ int main(int argc, char **argv) {
             launcher_run(root);
         }
         recomp_saves_before_boot();  // (waits a few seconds at most for the server's answer; the save is the game's then)
-        boot(root);
+        if (!boot(root)) {
+            title = true;
+            continue;
+        }
         int kind = ui_run();  // window and input on the main thread; returns when a reboot is requested
         teardown();
         title = kind == RT_REBOOT_TITLE;

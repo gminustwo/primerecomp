@@ -35,6 +35,7 @@ extern "C" {
 #include "gamebuild.h"
 #include "launcher_cli.h"
 #include "gamelib.h"
+extern "C" const char *gamelib_failure(void);  // (runtime/gamelib.c; not in gamelib.h: that's part of the game code's id)
 #include "romfs_build.h"
 #include "nup.h"
 #include "saveimport.h"
@@ -1676,6 +1677,10 @@ extern "C" void launcher_run(const char *root) {
         set_job("Game packages can't be used anymore", true, "PrimeRecomp takes the game's extracted exefs and romfs "
                 "folders now: choose the folder that holds them, then Set up. Your saves and settings stay.");
     if (status == FILES_INCOMPLETE) set_failure(FAIL_MISSING, incomplete);  // (not set up by itself: it'd fail the same)
+    if (*gamelib_failure() && !status.empty())  // (back from PLAY: the game code didn't load - issue #148)
+        set_job("The game code has to be built again", true,
+                std::string("It didn't load (") + gamelib_failure() + "). Set up builds it again from your game files, "
+                "already here: nothing to choose.");
     bool play = false;
     // LARECOMP_LAUNCHER_SHOT=<frame>[:<page>] (test): save build/launcher.png at that frame and exit; page: settings[:<tab>] / askdelete / setup
     long shot_at = getenv("LARECOMP_LAUNCHER_SHOT") ? atol(getenv("LARECOMP_LAUNCHER_SHOT")) : 0, frame = 0;
