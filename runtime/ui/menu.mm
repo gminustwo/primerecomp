@@ -836,7 +836,7 @@ static void tab_graphics(void) {
         size_t n = (size_t)snprintf(d, sizeof d,
                  "How the game image is scaled to the window when its resolution isn't the screen's: below Match "
                  "display, above it (150%%, 200%%, 8K: scaled down), or a fixed height.\n\nAMD FSR 1: edge-aware "
-                 "upscaling with its own sharpening (scaling down, it's Area). Bilinear: plain and soft. Nearest "
+                 "upscaling, sharpened as Sharpening says (scaling down, it's Area). Bilinear: plain and soft. Nearest "
                  "neighbor: blocky, every pixel as it is. Bicubic: sharp, faint halos at hard edges. Zero tangent: "
                  "smoother than bicubic, no halos. Mitchell: between sharp and smooth. B-spline: the smoothest, soft. "
                  "Lanczos: the sharpest, with some ringing. Gaussian: soft, no halos. Area: each pixel the average of "
@@ -857,8 +857,8 @@ static void tab_graphics(void) {
             "Sharpens the final image at any resolution, also at Match display and after DLSS or FSR 3 / 4: AMD's "
             "contrast-adaptive sharpening (RCAS, FSR 1's sharpening half), which brings out edges and texture detail "
             "while leaving flat areas alone. Higher: crisper; too high shows halos and noise. 90% is AMD's own "
-            "amount.\n\nOff: none of its own (the AMD FSR 1 scaling filter still sharpens as it scales up, by AMD's "
-            "amount). Set to an amount, FSR 1 sharpens by that amount instead.",
+            "amount.\n\nOff: none, also when the AMD FSR 1 scaling filter scales up. Set to an amount, FSR 1 sharpens "
+            "by that amount.",
             "Off");
     opt_section("Detail");
     if (dl_on || fsr_t) opt_disable_next();
@@ -945,15 +945,16 @@ static void tab_graphics(void) {
     opt_section(settings_on_steam_deck() ? "Steam Deck" : "Steam Deck / handhelds");
     if (opt_button("Preset: steady 30 fps",
                    "Sets the Display and Graphics options for a Steam Deck (or a similar handheld): 30 fps at full "
-                   "game speed, rendered at the screen's own resolution (1280 x 720 on the Deck), 4x texture "
+                   "game speed, rendered at 900p (the Switch's own) and scaled down to the screen, 4x texture "
                    "filtering, no anti-aliasing or sharpening, the game's own model detail. The smoothest choice when "
                    "60 isn't steady."))
         settings_steam_deck_preset(30);
     if (opt_button("Preset: 60 fps",
-                   "Sets the Display and Graphics options for 60 fps on a Steam Deck: rendered at 75% of the screen's "
-                   "resolution (960 x 540 on the Deck) and scaled up with AMD FSR 1, 2x texture filtering, no "
-                   "anti-aliasing or sharpening, the game's own model detail. Turn on Show FPS to see whether it holds "
-                   "60 where you play; if not, the 30 fps preset is smoother."))
+                   "Sets the Display and Graphics options for 60 fps on a Steam Deck: rendered at 900p (the Switch's "
+                   "own) and scaled down to the screen - at lower resolutions fine texture shimmers in a faint grid as "
+                   "the camera turns - 2x texture filtering, no anti-aliasing or sharpening, the game's own model "
+                   "detail. Turn on Show FPS to see whether it holds 60 where you play; if not, the 30 fps preset is "
+                   "smoother."))
         settings_steam_deck_preset(60);
     opt_end();
 }
