@@ -38,6 +38,9 @@ int ra_login_outcome(unsigned n, char *msg, size_t cap);  // 0 not done yet, 1 l
 void ra_logout(void);
 void ra_status(RaStatus *out);
 void ra_earned(void);                                    // (runtime/hle/achievements.c) one was just earned
+// The set's own name and description for one of ours (runtime/hle/achievements.c's id), while logged in and once the
+// set's known (from the server, kept in cache/): false - show ours
+bool ra_names(const char *ours, char *title, size_t tcap, char *desc, size_t dcap);
 
 // Logging in from a phone (runtime/ra_phone.c): a QR code that opens a login page this computer serves on its local
 // network while the tab shows the code

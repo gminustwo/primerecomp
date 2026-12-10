@@ -116,6 +116,19 @@ static int row(const char *label, const std::string &value, bool changed, const 
     std::string t = label;
     if (upper)
         for (char &c : t) c = (char)toupper((unsigned char)c);
+    {   // a label too long for the room the value leaves (a RetroAchievements name): cut short with "...", the whole of
+        // it in the description
+        float room = w - 2 * pad - (check >= 0 ? fs * 1.45f : 0) - fs * 0.8f;
+        if (!value.empty())
+            room -= ImGui::CalcTextSize(value.c_str()).x + (arrows ? fs * 0.42f * 2 + fs * 0.55f * 2 : 0);
+        ImFont *font = ImGui::GetFont();
+        if (room > fs && font->CalcTextSizeA(fs, FLT_MAX, 0, t.c_str()).x > room) {
+            const char *rest = NULL;
+            float dots = font->CalcTextSizeA(fs, FLT_MAX, 0, "...").x;
+            font->CalcTextSizeA(fs, room - dots, 0, t.c_str(), NULL, &rest);
+            t = std::string(t.c_str(), rest) + "...";
+        }
+    }
     float ty = p.y + (h - fs) * 0.5f;
     ImU32 label_col = off ? IM_COL32(135, 110, 90, 255) : theme::u32(theme::mp_text);  // (greyed out: clearly dim)
     dl->AddText(ImVec2(p.x + pad, ty), label_col, t.c_str());

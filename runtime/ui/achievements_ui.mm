@@ -260,6 +260,13 @@ static void achievements_rows(void) {
         "scans, Hard mode, and a few challenges. They follow RetroAchievements' Metroid Prime set for the GameCube.\n\n"
         "What a save already holds when you load it doesn't count: from there on, each one is earned as it happens. "
         "Cheats don't stop them.\n\nThey're kept in achievements.txt, next to the save folder, apart from your saves.";
+    {
+        RaStatus rs;
+        ra_status(&rs);
+        if (rs.logged_in)
+            intro += "\n\nWhile you're logged in to RetroAchievements (below), the list and the popups show the set's "
+                     "own names and descriptions.";
+    }
     if (ach_file_error()) intro += "\n\nachievements.txt couldn't be read or written: new ones are shown but may not be kept.";
     if (opt_toggle("Achievements", &g_settings.achievements, false,
                    "Earn achievements as you play, each with a popup at the bottom of the screen as it's earned.\n\n"
@@ -291,7 +298,11 @@ static void achievements_rows(void) {
             int have = 0, need = 0;
             bool pct = false, counted = ach_progress(i, &have, &need, &pct);
             char value[32] = "";
-            std::string desc = a->desc;
+            // (logged in to RetroAchievements: the set's own name and description - the whole name on top, as a long
+            // one is cut short in the row)
+            char ra_title[128], ra_desc[256];
+            bool ra = ra_names(a->id, ra_title, sizeof ra_title, ra_desc, sizeof ra_desc);
+            std::string desc = ra ? std::string(ra_title) + "\n\n" + ra_desc : std::string(a->desc);
             if (when) {
                 desc += "\n\nEarned " + when_text(when) + ".";
             } else {
@@ -305,7 +316,7 @@ static void achievements_rows(void) {
                     desc += so;
                 }
             }
-            opt_check(a->title, when != 0, value, desc.c_str());
+            opt_check(ra ? ra_title : a->title, when != 0, value, desc.c_str());
         }
     }
     if (!shown) {
@@ -471,8 +482,11 @@ void achievements_popup_draw(ImVec2 disp, ImFont *font, ImFont *big, float scale
     if (alpha <= 0) return;
     float k = scale, s_small = font->FontSize * k * 0.62f, s_title = big->FontSize * k * 0.62f, s_desc = font->FontSize * k * 0.72f;
     const char *label = "ACHIEVEMENT";
-    float tw = fmaxf(font->CalcTextSizeA(s_small, FLT_MAX, 0, label).x, big->CalcTextSizeA(s_title, FLT_MAX, 0, a->title).x);
-    float dw = font->CalcTextSizeA(s_desc, FLT_MAX, 0, a->desc).x;
+    char ra_title[128], ra_desc[256];  // (logged in to RetroAchievements: the set's own name and description)
+    bool ra = ra_names(a->id, ra_title, sizeof ra_title, ra_desc, sizeof ra_desc);
+    const char *title = ra ? ra_title : a->title, *desc = ra ? ra_desc : a->desc;
+    float tw = fmaxf(font->CalcTextSizeA(s_small, FLT_MAX, 0, label).x, big->CalcTextSizeA(s_title, FLT_MAX, 0, title).x);
+    float dw = font->CalcTextSizeA(s_desc, FLT_MAX, 0, desc).x;
     float maxw = disp.x * 0.62f, icon = 74 * k, pad = 18 * k;
     float textw = fminf(fmaxf(tw, dw), maxw - icon - 3 * pad);
     float w = icon + 3 * pad + textw;
@@ -494,8 +508,8 @@ void achievements_popup_draw(ImVec2 disp, ImFont *font, ImFont *big, float scale
     // the words
     float tx = ib.x + pad, ty = y + (h - (s_small + s_title + s_desc + 6 * k)) * 0.5f;
     dl->AddText(font, s_small, ImVec2(tx, ty), theme::u32(theme::mp_text_dim, alpha), label);
-    dl->AddText(big, s_title, ImVec2(tx, ty + s_small + 2 * k), theme::u32(theme::mp_bright, alpha), a->title);
-    dl->PushClipRect(ImVec2(tx, y), ImVec2(tx + textw, y + h), true);
-    dl->AddText(font, s_desc, ImVec2(tx, ty + s_small + s_title + 6 * k), theme::u32(theme::mp_text, alpha), a->desc);
+    dl->PushClipRect(ImVec2(tx, y), ImVec2(tx + textw, y + h), true);  // (a long name or description: cut at the edge)
+    dl->AddText(big, s_title, ImVec2(tx, ty + s_small + 2 * k), theme::u32(theme::mp_bright, alpha), title);
+    dl->AddText(font, s_desc, ImVec2(tx, ty + s_small + s_title + 6 * k), theme::u32(theme::mp_text, alpha), desc);
     dl->PopClipRect();
 }

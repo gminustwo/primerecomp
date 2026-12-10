@@ -103,7 +103,8 @@ screen).
   Popups can be turned off on their own (still earned). Started by kryptalivian
 - RetroAchievements (Achievements tab): log in with your retroachievements.org account and the achievements you earn go
   to it, to that GameCube set, in Casual mode (RetroAchievements lets ports use their sets that way): all 62 of its
-  achievements. Ones earned before logging in, or offline, go when the server can be reached. Only a login token is kept, in
+  achievements. Ones earned before logging in, or offline, go when the server can be reached. While you're logged in,
+  the tab and the popups show the set's own names and descriptions. Only a login token is kept, in
   `retroachievements.txt` next to the `save` folder, not your password. Or log in with your phone: the tab shows a QR
   code that opens a login page the game serves on your home network while the code is shown (the phone needs to be
   on the same network; Windows may ask once to let PrimeRecomp use it). Not on Android yet

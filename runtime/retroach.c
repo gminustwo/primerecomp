@@ -317,6 +317,44 @@ static int t_nunlocked;
 static uint32_t t_refused[64];         // refused by the server this session (not sent again until the next)
 static int t_nrefused;
 
+// The set's own names and descriptions (g_lock): shown in the tab and the popups instead of ours while logged in
+// (ra_names; user 2026-12-09). From the set as the server sends it - kept in cache/, so they're known offline too -
+// never from our own code.
+static struct {
+    uint32_t id;
+    char title[128], desc[256];
+} g_names[128];
+static int g_nnames;
+
+static void names_from(const rc_api_fetch_game_data_response_t *resp) {
+    pthread_mutex_lock(&g_lock);
+    g_nnames = 0;
+    for (uint32_t i = 0; i < resp->num_achievements && g_nnames < (int)(sizeof g_names / sizeof *g_names); i++) {
+        const rc_api_achievement_definition_t *a = &resp->achievements[i];
+        if (a->category != RC_ACHIEVEMENT_CATEGORY_PROMOTED || !a->title || !a->title[0]) continue;
+        g_names[g_nnames].id = a->id;
+        snprintf(g_names[g_nnames].title, sizeof g_names[g_nnames].title, "%s", a->title);
+        snprintf(g_names[g_nnames].desc, sizeof g_names[g_nnames].desc, "%s", a->description ? a->description : "");
+        g_nnames++;
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
+static void names_from_cache(void) {  // (the set kept from the last time: cache/retroachievements-set.json)
+    char path[1100];
+    snprintf(path, sizeof path, "%s/cache/retroachievements-set.json", rt_data_root());
+    size_t len;
+    char *body = read_all(path, &len);
+    if (!body) return;
+    rc_api_server_response_t sr = {body, len, 200};
+    rc_api_fetch_game_data_response_t resp;
+    if (rc_api_process_fetch_game_data_server_response(&resp, &sr) == RC_OK && resp.response.succeeded &&
+        resp.id == RA_GAME_ID)
+        names_from(&resp);
+    rc_api_destroy_fetch_game_data_response(&resp);
+    free(body);
+}
+
 static bool in_list(const uint32_t *l, int n, uint32_t id) {
     for (int i = 0; i < n; i++)
         if (l[i] == id) return true;
@@ -379,6 +417,7 @@ static int fetch_set(int ours_placed) {
     rc_api_server_response_t sr = server_reply(&r);
     int res = rc_api_process_fetch_game_data_server_response(&resp, &sr), out = OK;
     if (res == RC_OK && resp.response.succeeded) {
+        names_from(&resp);
         t_nset = 0;
         uint32_t points = 0;
         for (uint32_t i = 0; i < resp.num_achievements; i++) {
@@ -531,6 +570,7 @@ static void *ra_thread(void *arg) {
     uint64_t next_try = 0, next_ping = 0;
     int delay_s = 30;
     LOG("[retroachievements] user agent: %s%s\n", user_agent(), host() ? " (LARECOMP_RA_HOST: a test server)" : "");
+    names_from_cache();
     for (;;) {
         pthread_mutex_lock(&g_lock);
         if (!g_ask_login && !g_ask_logout && !g_poke) {
@@ -609,15 +649,15 @@ static void *ra_thread(void *arg) {
             g_st.session = false;
             pthread_mutex_unlock(&g_lock);
         }
+        if (r == OK && t_nset < 0) {  // (once logged in, playing or not: the tab shows the set's names from then on)
+            int placed = 0;
+            for (int i = 0; i < N_IDS; i++) placed += set_id_of(k_ids[i].ours) != 0;
+            r = fetch_set(placed);
+            if (r == REFUSED) t_nset = 0;  // (nothing has its place then: nothing's sent)
+            if (r == REFUSED) r = OK;
+        }
         if (r == OK && playing && !session) {
-            if (t_nset < 0) {
-                int placed = 0;
-                for (int i = 0; i < N_IDS; i++) placed += set_id_of(k_ids[i].ours) != 0;
-                r = fetch_set(placed);
-                if (r == REFUSED) t_nset = 0;  // (nothing has its place then: nothing's sent)
-                if (r == REFUSED) r = OK;
-            }
-            if (r == OK) r = start_session();
+            r = start_session();
             if (r == OK) {
                 session = true, next_ping = 0;
                 pthread_mutex_lock(&g_lock);
@@ -721,6 +761,21 @@ void ra_status(RaStatus *out) {
     *out = g_st;
     out->logged_in = g_token[0] != 0;
     pthread_mutex_unlock(&g_lock);
+}
+
+bool ra_names(const char *ours, char *title, size_t tcap, char *desc, size_t dcap) {
+    uint32_t id = set_id_of(ours);
+    bool found = false;
+    pthread_mutex_lock(&g_lock);
+    if (g_token[0] && id)
+        for (int i = 0; i < g_nnames && !found; i++)
+            if (g_names[i].id == id) {
+                found = true;
+                if (title && tcap) snprintf(title, tcap, "%s", g_names[i].title);
+                if (desc && dcap) snprintf(desc, dcap, "%s", g_names[i].desc);
+            }
+    pthread_mutex_unlock(&g_lock);
+    return found;
 }
 
 void ra_earned(void) {
