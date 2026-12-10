@@ -857,6 +857,9 @@ bool vk_frame_begin(const float clear[4]) {
     slot = (slot + 1) % FRAMES;
     if (!acquire_sem[slot]) acquire_sem[slot] = binary_semaphore();
     vk_wait_seq(slot_seq[slot]);
+    extern void vk_test_gpu_wait(uint64_t frame);  // (test: LARECOMP_TEST_GPU_WAIT_MS)
+    extern uint64_t renderer_present_count(void);
+    vk_test_gpu_wait(renderer_present_count());
     uint64_t t_acquire = SDL_GetTicksNS();
     VkResult r = vkAcquireNextImageKHR(g_vk.dev, g_vk.swapchain, UINT64_MAX, acquire_sem[slot], VK_NULL_HANDLE, &cur_frame.image);
     if (r == VK_ERROR_OUT_OF_DATE_KHR) {
