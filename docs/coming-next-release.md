@@ -17,7 +17,8 @@ leaves out the map's edge-smoothing pass on RX 7000 cards with RADV, which made 
 edges are a little rougher there). RX 9000 cards (RDNA 4) showed the same on the map, and in play: near-black
 stair-stepped pixels along every glowing edge - door rims, the arm cannon's stripes, holograms - from the
 edge-smoothing pass over the visor's glow. v0.2.0 leaves out the map's pass on RX 7000 and RX 9000 cards with
-RADV, and the glow's pass on RX 9000 cards. The cause in the driver is still unknown. If you still see the blocks or
+RADV, and the glow's pass on RX 9000 cards; v0.2.1 leaves the glow's pass out on RX 7000 cards too
+([#155](https://github.com/gminustwo/primerecomp/issues/155)). The cause in the driver is still unknown. If you still see the blocks or
 dark edges, please add your `primerecomp.log` to the issue.
 
 ### Rising lava in Magmoor Caverns doesn't stop or burn ([#54](https://github.com/gminustwo/primerecomp/issues/54))
@@ -29,3 +30,5 @@ does nothing. We're aware of it and know where it happens, so there's no need to
 
 Since v0.0.11 the underwater sound filter fades in and out over 5 ms instead of switching instantly, which should
 remove the pop. We couldn't hear or measure the pop in our own recordings, so please tell us whether it's gone.
+v0.2.1 also removes a loud burst when surfacing ([#107](https://github.com/gminustwo/primerecomp/issues/107)): the
+voice filters' state carried over when the underwater filter switched off.
