@@ -120,7 +120,7 @@ static float phone_code_draw(ImDrawList *dl, ImVec2 at, float w, float h, void *
             hint += std::string(" The page won't open? Press again for this computer's next address (this is ") +
                     ph.where + ", " + std::to_string(ph.where_n) + " of " + std::to_string(ph.where_count) + ").";
         else if (ph.where[0])
-            hint += std::string(" (The code is for ") + ph.where + ".)";
+            hint += std::string(" The code is for this computer's address ") + ph.where + ".";
     }
     float hs = fs * 0.8f, th = font->CalcTextSizeA(fs, FLT_MAX, w, line).y, y = at.y,
           hh = hint.empty() ? 0 : font->CalcTextSizeA(hs, FLT_MAX, w, hint.c_str()).y + fs * 0.5f;

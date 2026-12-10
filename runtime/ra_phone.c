@@ -189,16 +189,18 @@ static bool virtual_adapter(const char *name) {
 typedef struct {
     uint32_t ip;
     int score;
+    bool virt;  // a VPN's, a virtual machine's (virtual_adapter)
 } Cand;
 
-static void add_cand(Cand *c, int *n, int cap, uint32_t ip, int score) {
+static void add_cand(Cand *c, int *n, int cap, uint32_t ip, int score, bool virt) {
     if (!usable_ip(ip)) return;
     for (int i = 0; i < *n; i++)
         if (c[i].ip == ip) {
             if (score > c[i].score) c[i].score = score;
+            c[i].virt = c[i].virt && virt;
             return;
         }
-    if (*n < cap) c[*n].ip = ip, c[*n].score = score, (*n)++;
+    if (*n < cap) c[*n].ip = ip, c[*n].score = score, c[*n].virt = virt, (*n)++;
 }
 
 // This computer's addresses a phone on its network might reach, best first (see the top). 0: none - no network.
@@ -224,13 +226,13 @@ static int lan_candidates(uint32_t *out, int cap) {
         char name[256] = "", desc[256] = "";
         if (a->FriendlyName) WideCharToMultiByte(CP_UTF8, 0, a->FriendlyName, -1, name, sizeof name, NULL, NULL);
         if (a->Description) WideCharToMultiByte(CP_UTF8, 0, a->Description, -1, desc, sizeof desc, NULL, NULL);
+        bool virt = virtual_adapter(name) || virtual_adapter(desc);
         int score = (a->FirstGatewayAddress ? 4 : 0) +
-                    (a->IfType == IF_TYPE_IEEE80211 || a->IfType == IF_TYPE_ETHERNET_CSMACD ? 2 : 0) -
-                    (virtual_adapter(name) || virtual_adapter(desc) ? 8 : 0);
+                    (a->IfType == IF_TYPE_IEEE80211 || a->IfType == IF_TYPE_ETHERNET_CSMACD ? 2 : 0) - (virt ? 8 : 0);
         for (IP_ADAPTER_UNICAST_ADDRESS *u = a->FirstUnicastAddress; u; u = u->Next) {
             if (!u->Address.lpSockaddr || u->Address.lpSockaddr->sa_family != AF_INET) continue;
             uint32_t ip = ntohl(((struct sockaddr_in *)u->Address.lpSockaddr)->sin_addr.s_addr);
-            add_cand(c, &n, 16, ip, score + range_score(ip));
+            add_cand(c, &n, 16, ip, score + range_score(ip), virt);
         }
     }
     free(aa);
@@ -250,7 +252,7 @@ static int lan_candidates(uint32_t *out, int cap) {
                 if (!strncmp(nm, vprefix[k], strlen(vprefix[k]))) virt = true;
             bool lan = !strncmp(nm, "wl", 2) || !strncmp(nm, "en", 2) || !strncmp(nm, "eth", 3);
             uint32_t ip = ntohl(((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr);
-            add_cand(c, &n, 16, ip, (lan ? 2 : 0) - (virt ? 8 : 0) + range_score(ip));
+            add_cand(c, &n, 16, ip, (lan ? 2 : 0) - (virt ? 8 : 0) + range_score(ip), virt);
         }
         freeifaddrs(ifs);
     }
@@ -258,14 +260,19 @@ static int lan_candidates(uint32_t *out, int cap) {
     uint32_t r = route_ip();  // (the way out: a tie-break, and the only one found if the lists gave none)
     for (int i = 0; i < n; i++)
         if (c[i].ip == r) c[i].score += 1;
-    if (!n) add_cand(c, &n, 16, r, 0);
+    if (!n) add_cand(c, &n, 16, r, 0, false);
     for (int i = 1; i < n; i++)  // (best first; equal ones as found)
         for (int j = i; j > 0 && c[j].score > c[j - 1].score; j--) {
             Cand t = c[j];
             c[j] = c[j - 1], c[j - 1] = t;
         }
+    // (a VPN's or virtual machine's never works for a phone: left out when there's any other - user 2026-12-09, a
+    // second press had moved the code to NordVPN's)
+    bool any_real = false;
+    for (int i = 0; i < n; i++) any_real |= !c[i].virt;
     int k = 0;
-    for (; k < n && k < cap; k++) out[k] = c[k].ip;
+    for (int i = 0; i < n && k < cap; i++)
+        if (!c[i].virt || !any_real) out[k++] = c[i].ip;
     return k;
 }
 
@@ -489,7 +496,7 @@ static void *phone_thread(void *arg) {
     uint8_t pad[PAD_LEN], secret[SECRET_LEN];
     char path[40] = "";
     bool fresh = true;  // a new code wanted
-    int opened = 0, strays = 0;
+    int opened = 0, strays = 0, odd = 0;
     uint64_t deadline = 0;
     if (!fail) LOG("[retroachievements] phone login: the page is up on port %d (%s), for %d minutes at most; %d "
                    "address%s of this computer to show, the first %s\n", port,
@@ -535,9 +542,9 @@ static void *phone_thread(void *arg) {
         if (stop) { why = "stopped"; break; }
         if (now >= deadline) { why = "the code ran out"; break; }
         if (now > seen + UNSEEN_SECS * NS) { why = "the tab was closed"; break; }
-        if (next && nips > 1) {  // (the row pressed again: the next address, a new code)
+        if (next) {  // (the row pressed again: a new code, for the next address if there's another)
             pick = (pick + 1) % nips, fresh = true;
-            LOG("[retroachievements] phone login: address %d of %d\n", pick + 1, nips);
+            LOG("[retroachievements] phone login: a new code, address %d of %d\n", pick + 1, nips);
             continue;
         }
 
@@ -553,7 +560,14 @@ static void *phone_thread(void *arg) {
         setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
         char buf[8192], *method, *rpath, *body;
-        if (read_request(c, buf, sizeof buf, &method, &rpath, &body)) {
+        buf[0] = 0;
+        bool whole = read_request(c, buf, sizeof buf, &method, &rpath, &body);
+        if (!whole && odd++ < 5)  // (what a phone that can't open the page does, for the log: a browser trying https?)
+            LOG("[retroachievements] phone login: a connection that sent no web request (%s)\n",
+                (unsigned char)buf[0] == 0x16 ? "a secure https one: the page is plain http"
+                : !buf[0]                       ? "nothing sent"
+                                                : "not one it could read");
+        if (whole) {
             if (strcmp(rpath, path)) {  // (another address: the old code's, a browser's favicon, anyone else on the network)
                 if (!strays++) LOG("[retroachievements] phone login: a request for another address, not answered "
                                    "(more aren't logged)\n");
