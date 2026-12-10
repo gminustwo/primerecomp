@@ -182,15 +182,16 @@ static void set_job(const std::string &s, bool failed = false, const std::string
     pthread_mutex_unlock(&g_lock);
 }
 
-// Setup failures: a short headline and what to do next (also LARECOMP_LAUNCHER_SHOT=<f>:fail<1-9>, screenshots);
+// Setup failures: a short headline and what to do next (also LARECOMP_LAUNCHER_SHOT=<f>:fail<1-11>, screenshots);
 // detail: which files, after the hint
 enum { FAIL_NOT_FOUND = 1, FAIL_UNUSABLE, FAIL_COPY, FAIL_VERSION, FAIL_MISSING, FAIL_BUILD, FAIL_NO_EXEFS, FAIL_NO_ROMFS,
-       FAIL_PACKAGE, FAIL_COUNT };
+       FAIL_PACKAGE, FAIL_BUILD_ALL_CORES, FAIL_CUT_SHORT, FAIL_COUNT };
 static void set_failure(int k, const std::string &detail = "") {
     static const char *const head[] = {"", "No game files found in that folder", "Those files can't be used",
                                        "Setup didn't finish", "Wrong version of the game", "Game files incomplete",
                                        "The game code didn't build", "Found the romfs, but no exefs",
-                                       "Found the exefs, but no romfs", "That game package can't be read"};
+                                       "Found the exefs, but no romfs", "That game package can't be read",
+                                       "The game code didn't build", "Setup didn't finish last time"};
     static const char *const hint[] = {
         "",
         "Choose the folder that holds the game's extracted exefs and romfs folders.",
@@ -209,7 +210,13 @@ static void set_failure(int k, const std::string &detail = "") {
         "right-click the game, Extract Data -> RomFS. Put the exefs and romfs folders side by side and choose either "
         "one, or the folder holding both.",
         "It may be incomplete or damaged: copy it again, or choose the folder with the game's extracted exefs and "
-        "romfs instead."};
+        "romfs instead.",
+        // (all cores at full load: what an unstable processor fails under - build_game_code)
+        "Setup used all of your processor's cores, which some PCs can't keep up. Turn off \"Use all processor cores\" "
+        "and set up again: it takes longer but is easier on the processor. If it still fails, make sure there's about "
+        "2 GB free, and report it on GitHub.",
+        "PrimeRecomp closed while setup was using all of your processor's cores. If your PC froze, restarted or shut "
+        "down, turn off \"Use all processor cores\" and set up again: it takes longer but is easier on the processor."};
     static_assert(sizeof head / sizeof *head == FAIL_COUNT && sizeof hint / sizeof *hint == FAIL_COUNT, "a line each");
     if (k >= 1 && k < FAIL_COUNT) set_job(head[k], true, detail.empty() ? hint[k] : std::string(hint[k]) + " (" + detail + ")");
 }
@@ -286,10 +293,17 @@ static float extract_progress(void) {  // (the copy and the build can run at onc
 }
 
 // Builds the game code from the copied files (a few minutes); false = failed (the job line says so).
-// Compiles at once: half the logical cores (about one per physical core; at most 16), a GB of RAM each with 2 left
-// over. Not one per logical core: every core at full load for minutes is what brings down a PC with an unstable CPU
+// Compiles at once, a GB of RAM each with 2 left over: with "Use all processor cores" (on by default: the Setup page,
+// Settings > Prelaunch) one per logical core - a 9950X3D's setup 96 s -> 64 s (2026-12-10) - else half of them, about
+// one per physical core, at most 16: every core at full load for minutes is what brings down a PC with an unstable CPU
 // (2026-10-31, an i9-14900K on a 2023 BIOS: 32 compiles, corrected machine-check errors all through, then a fatal one
 // and a reboot, twice), and the PC stays usable meanwhile. LARECOMP_BUILD_JOBS=<n> sets it.
+// A build on all cores leaves ALL_CORES_MARK until it ends or PrimeRecomp quits: still there at the next start, that
+// setup was cut short (a crash, a freeze, a restart), and the start screen says to turn the option off instead of
+// setting up again by itself; a headless setup (--prepare) takes half the cores that once.
+static const char *const ALL_CORES_MARK = ".primerecomp-setup-all-cores";  // (in the data root)
+static void remove_all_cores_mark(void) { remove(ALL_CORES_MARK); }
+static bool g_half_cores_once;  // (--prepare after a setup on all cores was cut short)
 static std::string g_prepare_source;  // headless setup's validated source
 static bool note_setup_source(void) {
     if (g_prepare_source.empty()) return true;
@@ -304,18 +318,28 @@ static bool build_game_code(void) {
     // Only record a source after its staged files passed validation. A failed pick must never certify old files.
     if (!note_setup_source()) { set_failure(FAIL_COPY); return false; }
     int cores = SDL_GetNumLogicalCPUCores(), ram_gb = SDL_GetSystemRAM() / 1024;
-    int jobs = cores / 2;
-    if (jobs > 16) jobs = 16;
+    const char *e = getenv("LARECOMP_BUILD_JOBS");
+    bool all = g_settings.setup_all_cores && !g_half_cores_once && !e;
+    int jobs = all ? cores : cores / 2 > 16 ? 16 : cores / 2;
     if (jobs > ram_gb - 2) jobs = ram_gb - 2;
-    if (const char *e = getenv("LARECOMP_BUILD_JOBS")) jobs = atoi(e);
+    if (e) jobs = atoi(e);
     if (jobs < 1) jobs = 1;
+    fprintf(stderr, "[launcher] game code: %d compiles at once (%s; %d logical cores, %d GB of RAM)\n", jobs,
+            e ? "LARECOMP_BUILD_JOBS" : all ? "all processor cores" : "half the processor cores", cores, ram_gb);
+    remove_all_cores_mark();  // (an earlier setup's, cut short: this one is under way)
+    if (all) {
+        static bool registered;
+        if (!registered) registered = true, atexit(remove_all_cores_mark);  // (quitting mid-setup isn't a crash)
+        if (FILE *f = fopen(ALL_CORES_MARK, "wb")) fprintf(f, "%d compiles\n", jobs), fclose(f);
+    }
     GameBuildOpts o = {build_progress, jobs};
     char why[256] = "";
     g_build_frac = 0;
     bool ok = gamebuild_run(g_root.c_str(), &o, why, sizeof why);
+    if (all) remove_all_cores_mark();
     if (!ok) {
         fprintf(stderr, "[launcher] game code: %s\n", why);
-        set_failure(FAIL_BUILD);
+        set_failure(all ? FAIL_BUILD_ALL_CORES : FAIL_BUILD);
     }
     return ok;
 }
@@ -544,6 +568,11 @@ extern "C" int prime_prepare(const char *source) {
     g_job.clear();
     g_job_hint.clear();
     remove_package_setup();
+    if (file_exists(ALL_CORES_MARK)) {  // (no one to ask here: half of them, once - build_game_code)
+        remove_all_cores_mark();
+        g_half_cores_once = true;
+        fprintf(stderr, "[launcher] the last setup, on all processor cores, didn't finish: this one uses half of them\n");
+    }
     std::string stamp = setup_source(source), previous;
     if (FILE *f = fopen(".primerecomp-setup-source", "rb")) {
         char buf[1024]; size_t n;
@@ -1560,6 +1589,11 @@ static void prelaunch_tab(float sc) {
             ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
+    {
+        bool on = g_settings.setup_all_cores;
+        if (ImGui::Checkbox("Use all processor cores to set up", &on)) g_settings.setup_all_cores = on, settings_save();
+        ImGui::TextDisabled("Setup finishes sooner. Turn it off if setup fails, or your PC freezes or restarts during it.");
+    }
     ImGui::Spacing();
     ImGui::Spacing();
     heading("Saves");
@@ -1716,6 +1750,14 @@ extern "C" void launcher_run(const char *root) {
         set_job("The game code has to be built again", true,
                 std::string("It didn't load (") + gamelib_failure() + "). Set up builds it again from your game files, "
                 "already here: nothing to choose.");
+    // the last setup on all processor cores was cut short (build_game_code's mark, kept until a setup starts again):
+    // said, and not set up by itself again (a PC that restarted under full load would restart again)
+    bool cut_short = file_exists(ALL_CORES_MARK);
+    if (cut_short && status.empty()) remove_all_cores_mark(), cut_short = false;  // (set up since: stale)
+    if (cut_short) {
+        fprintf(stderr, "[launcher] the last setup, on all processor cores, didn't finish: not started again by itself\n");
+        set_failure(FAIL_CUT_SHORT);
+    }
     bool play = false;
     // LARECOMP_LAUNCHER_SHOT=<frame>[:<page>] (test): save build/launcher.png at that frame and exit; page: settings[:<tab>] / askdelete / setup
     long shot_at = getenv("LARECOMP_LAUNCHER_SHOT") ? atol(getenv("LARECOMP_LAUNCHER_SHOT")) : 0, frame = 0;
@@ -1744,8 +1786,8 @@ extern "C" void launcher_run(const char *root) {
     bool autoplay = (ap || (g_cli_preload_shaders && !runs)) && status.empty() && !(runs && ap && !strcmp(ap, "once"));
     runs++;
     // an update (game files there, the game code not built for this version) or an earlier copy found: set up by itself
-    bool auto_setup = (check_copied_files(g_root).empty() && !status.empty() && status != FILES_INCOMPLETE) ||
-                      !g_earlier.empty();
+    bool auto_setup = !cut_short && ((check_copied_files(g_root).empty() && !status.empty() && status != FILES_INCOMPLETE) ||
+                                     !g_earlier.empty());
     if (const char *t = getenv("LARECOMP_LAUNCHER_EXTRACT")) {  // (test) <folder>, or auto: what the start screen
         g_src = strcmp(t, "auto") ? t : "";                     // starts by itself; set the game files up, log, exit
         g_busy = true;
@@ -2208,6 +2250,12 @@ extern "C" void launcher_run(const char *root) {
                         SDL_ShowOpenFileDialog(picked, NULL, win, nup_filter, 1, NULL, false);
                     check_left_of_value(pkg_v);
                     opt_section("Set up");
+                    if (busy) opt_disable_next();
+                    if (opt_toggle("Use all processor cores", &g_settings.setup_all_cores, true,
+                                   "Recompiles on every core of your processor, so setup finishes sooner.\n\nTurn it off "
+                                   "if setup fails, or your PC freezes or restarts during it: half the cores, slower but "
+                                   "easier on the processor."))
+                        settings_save();
                     if (busy || (src.empty() && g_earlier.empty() &&
                                  (!check_copied_files(g_root).empty() || status == FILES_INCOMPLETE)))
                         opt_disable_next();
