@@ -34,6 +34,7 @@
 #include "../completion.h"
 #include "../hle.h"
 #include "../paths.h"
+#include "../retroach.h"
 #include "../settings.h"
 
 #define GUEST_PTR_OK(p) ((p) >= GUEST_LO && (p) < GUEST_HI && !((p) & 7))
@@ -257,6 +258,7 @@ static void award(int i, const char *why) {
     if (g_npopup < (int)(sizeof g_popup / sizeof *g_popup)) g_popup[g_npopup++] = i;
     pthread_mutex_unlock(&g_lock);
     LOG("[achievements] earned \"%s\" (%s)%s\n", k_ach[i].info.title, why, ok ? "" : " - achievements.txt not written");
+    ra_earned();  // (logged in to RetroAchievements: sent to the account, runtime/retroach.c)
 }
 
 // ------------------------------------------------------------------ what's read each frame

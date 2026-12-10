@@ -37,7 +37,8 @@ void controls_bindings_draw(float scale);  // controls_ui.mm
 #include "../save_sync.h"
 }
 // (runtime/ui/achievements_ui.mm)
-void progress_tab(float scale);  // (runtime/ui/achievements_ui.mm: completion and achievements)
+void progress_tab(float scale);      // (runtime/ui/achievements_ui.mm: completion)
+void achievements_tab(float scale);  // (... the achievements and RetroAchievements)
 bool achievements_popup_active(bool shown);
 void achievements_popup_draw(ImVec2 disp, ImFont *font, ImFont *big, float scale);
 
@@ -2054,13 +2055,14 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
     // (Cosmetics, id 7: LAS Recomp's tunic / heart colors - nothing to recolor in Metroid Prime, so not shown)
     // (Mods, id 2: emulator mods and texture mods)
     // (Report bugs, id 10: runtime/report.c - a bug report to GitHub Issues with the log)
-    // (Progress, id 11: completion and achievements, runtime/ui/achievements_ui.mm - 12 was Completion's own tab)
+    // (Progress, id 11: completion, runtime/ui/achievements_ui.mm - 12 was Completion's own tab; Achievements, id 15:
+    // the achievements and RetroAchievements, back on a tab of their own - user 2026-12-09)
     // (Display, id 0, was Video; Graphics, id 13, its rendering half; Input, id 14, the Controls tab's sticks, mouse
     // and Wii Remote with Gameplay's gyro and Audio's rumble - user 2026-11-29: less on each tab)
     static const char *names[] = {"Display", "Audio", "Mods", "", "", "Cheats", "Gameplay", "", "Controls", "Quit",
-                                  "Report bugs", "Progress", "", "Graphics", "Input"};
-    // Gameplay, Display, Graphics, Audio, Controls, Input, Mods, Cheats, Progress, Report bugs, Quit
-    static const int order[] = {6, 0, 13, 1, 8, 14, 2, 5, 11, 10, 9};
+                                  "Report bugs", "Progress", "", "Graphics", "Input", "Achievements"};
+    // Gameplay, Display, Graphics, Audio, Controls, Input, Mods, Cheats, Progress, Achievements, Report bugs, Quit
+    static const int order[] = {6, 0, 13, 1, 8, 14, 2, 5, 11, 15, 10, 9};
     if (g_tab == 12) g_tab = 11;
     if (g_tab_request == 12) g_tab_request = 11;
     if (g_tab_request_ext == 12) g_tab_request_ext = 11;
@@ -2184,6 +2186,7 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
                 case 9: tab_quit(scale, in_game); break;
                 case 10: tab_report(in_game); break;
                 case 11: progress_tab(ImGui::GetFontSize() / 34); break;
+                case 15: achievements_tab(ImGui::GetFontSize() / 34); break;
                 }
                 if (t.id == -1 || t.id == 8 || t.id == 14) {
                     // pages of ImGui's own controls (Prelaunch, Controls, Input): Down with nowhere further down to go - text

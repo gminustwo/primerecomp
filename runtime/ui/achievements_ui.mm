@@ -1,4 +1,4 @@
-// The Progress tab (F1 menu; the start screen's Settings) and the popup when one is earned, in the pause screens'
+// The Progress and Achievements tabs (F1 menu; the start screen's Settings) and the popup when one is earned, in the pause screens'
 // style (theme.h) - runtime/achievements.h. The popup's pictures and its timing started from kryptalivian's pull
 // request #100.
 #include <float.h>
@@ -16,6 +16,7 @@
 
 #include "../achievements.h"
 #include "../completion.h"
+#include "../retroach.h"
 extern "C" {
 #include "../settings.h"
 }
@@ -95,6 +96,159 @@ static std::string when_text(int64_t t) {
     return buf;
 }
 
+// ------------------------------------------------------------------ RetroAchievements (runtime/retroach.c)
+// "Log in with your phone"'s QR code, under its description, and how it's going (runtime/ra_phone.c). Black on white
+// with the 4 modules of white around it readers need, each module whole pixels (sharp edges).
+static float phone_code_draw(ImDrawList *dl, ImVec2 at, float w, float h, void *) {
+    RaPhone ph;
+    ra_phone_status(&ph);
+    ImFont *font = ImGui::GetFont();
+    float fs = ImGui::GetFontSize();
+    char line[400];  // (under the code: a login turned down, the time left)
+    if (ph.state == RA_PHONE_LOGGING_IN) snprintf(line, sizeof line, "Logging in...");
+    else if (ph.state == RA_PHONE_WAITING && ph.size)
+        snprintf(line, sizeof line, "%s%sWaiting for your phone: %d:%02d left.", ph.msg, ph.msg[0] ? "\n\n" : "",
+                 ph.secs_left / 60, ph.secs_left % 60);
+    else if (ph.state == RA_PHONE_WAITING) snprintf(line, sizeof line, "Making the code...");
+    else return 0;
+    // ... and, smaller, what to do if the page won't open
+    std::string hint;
+    if (ph.state == RA_PHONE_WAITING && ph.size) {
+        hint = "Your phone needs to be on this computer's network: its Wi-Fi, not mobile data. A VPN on this computer "
+               "or a guest Wi-Fi can keep it out.";
+        if (ph.where_count > 1)
+            hint += std::string(" The page won't open? Press again for this computer's next address (this is ") +
+                    ph.where + ", " + std::to_string(ph.where_n) + " of " + std::to_string(ph.where_count) + ").";
+        else if (ph.where[0])
+            hint += std::string(" The code is for this computer's address ") + ph.where + ".";
+    }
+    float hs = fs * 0.8f, th = font->CalcTextSizeA(fs, FLT_MAX, w, line).y, y = at.y,
+          hh = hint.empty() ? 0 : font->CalcTextSizeA(hs, FLT_MAX, w, hint.c_str()).y + fs * 0.5f;
+    if (ph.size && ph.state == RA_PHONE_WAITING) {
+        int total = ph.size + 8, m = (int)floorf(fminf(fminf(w, h - th - hh - fs), fs * 16) / total);
+        if (m < 2) m = 2;
+        float x0 = floorf(at.x), y0 = floorf(at.y), side = (float)(m * total);
+        dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + side, y0 + side), IM_COL32_WHITE);
+        for (int yy = 0; yy < ph.size; yy++)
+            for (int xx = 0; xx < ph.size;) {  // (a row's runs of dark modules, a rectangle each)
+                if (!ra_phone_dark(&ph, xx, yy)) { xx++; continue; }
+                int x1 = xx;
+                while (x1 < ph.size && ra_phone_dark(&ph, x1, yy)) x1++;
+                dl->AddRectFilled(ImVec2(x0 + (float)((4 + xx) * m), y0 + (float)((4 + yy) * m)),
+                                  ImVec2(x0 + (float)((4 + x1) * m), y0 + (float)((5 + yy) * m)), IM_COL32_BLACK);
+                xx = x1;
+            }
+        y = y0 + side + fs * 0.5f;
+    }
+    dl->AddText(font, fs, ImVec2(at.x, y), theme::u32(theme::mp_bright), line, NULL, w);
+    y += th;
+    if (!hint.empty()) {
+        dl->AddText(font, hs, ImVec2(at.x, y + fs * 0.5f), theme::u32(theme::mp_text_dim), hint.c_str(), NULL, w);
+        y += hh;
+    }
+    return y + fs * 0.4f - at.y;
+}
+
+// The account the achievements earned here go to: logged out, its name and password (sent once, for a token); logged
+// in, what's on the account and Log out.
+static void retroachievements_rows(void) {
+    static char user[64], pass[256];
+    opt_section("RetroAchievements");
+    RaStatus st;
+    ra_status(&st);
+    RaPhone ph;
+    ra_phone_status(&ph);
+    static unsigned phone_done;
+    if (ph.done != phone_done) {  // (logged in from the phone: achievements on, as the Log in button does)
+        phone_done = ph.done;
+        g_settings.achievements = true;
+        settings_save();
+    }
+    if (st.logged_in && ph.state == RA_PHONE_WAITING) ra_phone_stop();  // (logged in here meanwhile)
+    std::string about =
+        "Sends the achievements you earn here to your RetroAchievements account (retroachievements.org), to its Metroid "
+        "Prime set for the GameCube, which these follow. They count there in Casual mode, as RetroAchievements allows "
+        "for ports like this one; achievements you earned here before logging in go too.\n\nOnly a login token is "
+        "kept, in retroachievements.txt next to the save folder - not your password.";
+    if (st.state == RA_UNAVAILABLE) {
+        opt_disable_next();
+        opt_action("Account", "", (about + "\n\n" + st.msg).c_str());
+        return;
+    }
+    if (!st.logged_in) {
+        std::string d = about + "\n\nNo account yet? Make one at retroachievements.org.";
+        if (!user[0] && st.user[0] && !opt_text_editing("Username")) snprintf(user, sizeof user, "%s", st.user);
+        if (opt_text("Username", user, sizeof user, "Not filled in", d.c_str())) {}
+        bool enter = opt_password("Password", pass, sizeof pass, "Not filled in", d.c_str());
+        bool busy = st.state == RA_WORKING, ready = user[0] && pass[0] && !busy;
+        if (!ready) opt_disable_next();
+        if ((opt_button(busy ? "Logging in..." : "Log in", (about + "\n\nLogging in turns achievements on.").c_str()) ||
+             enter) && ready) {
+            g_settings.achievements = true;
+            settings_save();
+            ra_login(user, pass);
+            memset(pass, 0, sizeof pass);
+        }
+        // ... or from a phone: a QR code opens a login page the game serves on this network (runtime/ra_phone.c)
+        const char *pv = "";
+        std::string pd;
+        if (ph.state == RA_PHONE_WAITING || ph.state == RA_PHONE_LOGGING_IN) {
+            pv = ph.state == RA_PHONE_LOGGING_IN ? "Logging in..." : "Code shown";
+            pd = "Scan this code with your phone's camera, then log in on the page it opens.";  // (more under the code)
+        } else {
+            pd = "Type your name and password on your phone instead, with its own keyboard and saved passwords: press "
+                 "to show a code, scan it with your phone's camera, and a login page opens there. Your phone needs to be "
+                 "on the same network as this computer (the same Wi-Fi or router).\n\nThe game itself serves that page, "
+                 "on your network only, while the code is shown (5 minutes at most). Your password comes to the game "
+                 "scrambled with a key only the code holds, and goes from here to RetroAchievements as when you type it "
+                 "here.";
+#ifdef _WIN32
+            pd += "\n\nThe first time, Windows may ask whether PrimeRecomp may use your network: allow it, or your phone "
+                  "can't reach the page.";
+#endif
+            if (ph.state == RA_PHONE_FAILED && ph.msg[0]) pd = std::string(ph.msg) + "\n\n" + pd;
+        }
+        if (busy && ph.state != RA_PHONE_LOGGING_IN) opt_disable_next();
+        if (opt_action("Log in with your phone", pv, pd.c_str()) && !busy) ra_phone_start();
+        opt_desc_picture(phone_code_draw, NULL);
+        if (st.msg[0] && !busy) {
+            opt_disable_next();
+            opt_action(st.state == RA_REFUSED ? "Logged out" : "Not logged in", "", st.msg);
+        }
+        return;
+    }
+    std::string d = about;
+    if (st.msg[0]) d += std::string("\n\n") + st.msg;
+    opt_action("Account", st.user, d.c_str());
+    if (st.points) {
+        char v[32];
+        snprintf(v, sizeof v, "%u", st.points);
+        opt_action("Casual points", v, "Your account's points in Casual mode, as RetroAchievements counts them.");
+    }
+    if (st.counted) {
+        char v[48];
+        snprintf(v, sizeof v, "%d", st.on_account);
+        std::string od = "Achievements earned here that your account has.";
+        if (st.waiting) od += "\n\n" + std::to_string(st.waiting) + " more still to send: " +
+                              (st.state == RA_OFFLINE ? "they go once RetroAchievements can be reached." : "on their way.");
+        if (st.unplaced) od += "\n\n" + std::to_string(st.unplaced) + " earned here have no matching achievement in the "
+                               "set, so they aren't sent.";
+        opt_action("On your account", v, od.c_str());
+    } else {
+        opt_disable_next();
+        opt_action("On your account", "", st.state == RA_OFFLINE ? st.msg : "Shown once you're playing: the game tells "
+                   "RetroAchievements you're playing it and sends what's yours.");
+    }
+    if (!g_settings.achievements) {
+        opt_disable_next();
+        opt_action("Achievements are off", "", "Turn on Achievements above: while they're off nothing is earned, so "
+                   "nothing is sent.");
+    }
+    if (opt_button("Log out", "Forget the login on this computer: retroachievements.txt is deleted. Achievements earned "
+                   "here stay, and go to the next account you log in with."))
+        ra_logout();
+}
+
 static void achievements_rows(void) {
     opt_section("Achievements");
     int n = ach_count(), earned = 0;
@@ -112,7 +266,15 @@ static void achievements_rows(void) {
                    "Off: none are earned and nothing pops up over the game. The ones already earned stay in the list.\n\n"
                    "Turned on in the middle of a game, they count from that moment on, as when a save is loaded."))
         settings_save();
+    if (!g_settings.achievements) opt_disable_next();
+    if (opt_toggle("Popups", &g_settings.ach_popups, true,
+                   "A popup at the bottom of the screen as each achievement is earned.\n\nOff: they're still earned "
+                   "(and sent to RetroAchievements when you're logged in below), without a popup over the game - for "
+                   "your own notifications instead."))
+        settings_save();
     opt_action("Earned", sum, intro.c_str());
+    retroachievements_rows();
+    opt_section("All achievements");
     static int filter = 0;
     static const char *const shows[] = {"All", "Earned", "Not yet"};
     opt_choice("Show", &filter, shows, 3, 0, "Which achievements the list shows: all of them, the ones you've earned, "
@@ -249,10 +411,17 @@ static void completion_rows(void) {
     }
 }
 
-// The Progress tab: the latest play's completion, then the achievements (one page since 2026-11-29: fewer tabs)
+// The Progress tab: the latest play's completion. (The achievements shared it from 2026-11-29, for fewer tabs, until
+// the user asked for their own again, 2026-12-09.)
 void progress_tab(float scale) {
     opt_begin("##progress", scale);
     completion_rows();
+    opt_end();
+}
+
+// The Achievements tab: on or off, their popups, RetroAchievements, and the list
+void achievements_tab(float scale) {
+    opt_begin("##achievements", scale);
     achievements_rows();
     opt_end();
 }
@@ -271,7 +440,7 @@ static double seconds(void) {
 bool achievements_popup_active(bool shown) {
     double now = seconds();
     if (g_pop >= 0 && now - g_pop_t0 > kPopSeconds) g_pop = -1;
-    if (!g_settings.achievements) {  // (off: nothing over the game, and none left waiting for later)
+    if (!g_settings.achievements || !g_settings.ach_popups) {  // (off: nothing over the game, none left for later)
         g_pop = -1;
         while (ach_next_popup() >= 0) {}
     } else if (g_pop < 0 && shown) {

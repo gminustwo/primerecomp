@@ -1297,6 +1297,7 @@ void ui_window_init(void) {
     settings_load();
     { extern void kernel_set_memory_layout(int gb); kernel_set_memory_layout(g_settings.game_memory); }  // (once)
     { extern void discord_start(void); discord_start(); }  // (the Discord status: runtime/discord.c)
+    { extern void ra_start(void); ra_start(); }  // (RetroAchievements: runtime/retroach.c)
     // primerecomp.ini steam_controller_direct = 1: SDL drives a Steam Controller itself (its gyro too: Steam Input's
     // virtual pad has none) - for Steam Input turned off for this game (runtime/hle/motion.c)
     if (g_settings.steam_controller_direct) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");

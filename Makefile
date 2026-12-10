@@ -150,7 +150,7 @@ OSFLAGS  := -D_FILE_OFFSET_BITS=64 -D_POSIX_THREAD_SAFE_FUNCTIONS -D_CRT_RAND_S 
 GENARCH  ?= -march=x86-64-v3  # AVX2 + FMA for the lifted FP/SIMD code (simd.h); x86-64-v2 at setup without them
 GENFLAGS += -D_FILE_OFFSET_BITS=64 $(GENARCH)
 LDFLAGS  := -fuse-ld=lld -Wl,--stack,16777216 $(if $(DEPS),-L$(DEPS)/lib) -lSDL3 -lavformat -lavcodec -lavutil -lswscale \
-            -lwinmm -lole32 -lshell32 -lcomdlg32 -luuid -lshaderc_shared -lcfgmgr32 -lws2_32 \
+            -lwinmm -lole32 -lshell32 -lcomdlg32 -luuid -lshaderc_shared -lcfgmgr32 -lws2_32 -liphlpapi \
             $(if $(RELEASE),-Wl$(comma)--subsystem$(comma)windows)  # release: no console window (log -> primerecomp.log)
 BACKEND_SRC := $(wildcard runtime/nvn/vulkan/*.c) $(wildcard runtime/nvn/vulkan/*.cpp)
 BACKEND_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(patsubst runtime/%.c,$(B)/rt/%.o,$(BACKEND_SRC)))
@@ -233,6 +233,11 @@ $(B)/rt/nvn/inflate.o: $(wildcard third_party/miniz/*.h) third_party/miniz/miniz
 $(B)/rt/zstd_unity.o: $(wildcard third_party/zstd/*.h) $(wildcard third_party/zstd/*/*.h) $(wildcard third_party/zstd/*/*.c)
 $(B)/rt/zstd_unity.o: RTFLAGS += -DZSTD_DISABLE_ASM -DXXH_NAMESPACE=ZSTD_
 $(B)/rt/nup.o: third_party/zstd/zstd.h
+# RetroAchievements' server API (third_party/rcheevos, MIT) for runtime/retroach.c, in runtime/rcheevos_unity.c
+$(B)/rt/rcheevos_unity.o: $(wildcard third_party/rcheevos/include/*.h) $(wildcard third_party/rcheevos/src/*/*)
+$(B)/rt/rcheevos_unity.o $(B)/rt/retroach.o: RTFLAGS += -Ithird_party/rcheevos/include
+# The QR code generator (third_party/qrcodegen, MIT) for runtime/ra_phone.c, in runtime/qrcodegen_unity.c
+$(B)/rt/qrcodegen_unity.o $(B)/rt/ra_phone.o: $(wildcard third_party/qrcodegen/*.c third_party/qrcodegen/*.h)
 
 $(B)/rt/%.o: runtime/%.cpp $(RT_HDRS)
 	@mkdir -p $(dir $@)
