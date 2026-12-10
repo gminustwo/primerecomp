@@ -262,7 +262,7 @@ static bool build_id_ok(const std::string &main_path) {
 
 // progress (the overlay's bar): the romfs copy (bytes)
 static std::atomic<unsigned long long> g_done, g_total;
-// The bar: copying is the first tenth, building the game code (runtime/gamebuild.c) the rest
+// The bar: copying is a tenth, building the game code (runtime/gamebuild.c) the rest (the two can run at once)
 static std::atomic<unsigned long long> g_phase_base;
 static std::atomic<float> g_build_frac{-1};  // -1: not building
 static std::atomic<bool> g_copy_skipped;                  // (only the game code to build: the bar is all of that)
@@ -277,10 +277,11 @@ static void build_progress(double f, const char *step) {
     static const char *last;
     if (step != last) last = step, set_job(step);
 }
-static float extract_progress(void) {
+static float extract_progress(void) {  // (the copy and the build can run at once: copy_romfs)
     unsigned long long t = g_total, d = g_done;
-    float s = g_copy_share, b = g_build_frac;
-    float f = b >= 0 ? (g_copy_skipped ? b : s + (1 - s) * b) : t ? s * (float)((double)d / (double)t) : 0;
+    float s = g_copy_share, b = g_build_frac < 0 ? 0 : g_build_frac.load();
+    float copied = t ? (float)((double)d / (double)t) : g_build_frac >= 0 ? 1 : 0;
+    float f = g_copy_skipped ? b : s * copied + (1 - s) * b;
     return f < 0 ? 0 : f > 0.99f ? 0.99f : f;
 }
 
@@ -319,6 +320,41 @@ static bool build_game_code(void) {
     return ok;
 }
 
+// A romfs copied into this copy's (the exefs first, by the caller); with build, the game code built meanwhile: the
+// generator reads only the exefs, and the copy is disk work while the build is processor work, so a setup takes about as
+// long as the build alone (the copy is seconds from an NVMe drive, minutes from a hard disk or an SD card).
+// false = failed (the job line says which).
+static bool copy_romfs(const std::string &from, bool (*keep)(const char *, bool), bool build) {
+    struct Copy {
+        std::string from, to;
+        bool (*keep)(const char *, bool);
+        bool ok;
+        std::atomic<bool> done;
+    } c{from, g_root + "/romfs", keep, false, {false}};
+    auto run = [](void *p) -> void * {
+        Copy *c = (Copy *)p;
+        uint64_t t0 = plat_now_ns();
+        c->ok = romfs_copy_tree_filtered(c->from.c_str(), c->to.c_str(), setup_progress, c->keep);
+        fprintf(stderr, "[launcher] romfs %s in %.1f s (%.1f GB)\n", c->ok ? "copied" : "copy failed",
+                (double)(plat_now_ns() - t0) / 1e9, (double)g_done / 1e9);
+        c->done = true;
+        return NULL;
+    };
+    pthread_t th;
+    bool apart = build && pthread_create(&th, NULL, run, &c) == 0;
+    if (!apart) run(&c);  // (no thread: one after the other)
+    bool built = !build || ((apart || c.ok) && build_game_code());
+    if (apart) {
+        if (built && !c.done) set_job("Copying the game files...");  // (the build done first: a slow disk)
+        pthread_join(th, NULL);
+    }
+    if (!c.ok) {
+        set_failure(FAIL_COPY);
+        return false;
+    }
+    return built;  // (else build_game_code said why)
+}
+
 // The game files of another copy (an earlier version's game dir, `from`) as they were set up there: hard links where
 // the file system allows (no second copy; that copy stays as it was), and its game code when this build can load it.
 // (Not an older version's romfs.bin: the game reads romfs/ itself.)
@@ -333,13 +369,14 @@ static bool take_copy(const std::string &from) {
     g_total = rbytes;
     set_job("Bringing over your game files...");
     fprintf(stderr, "[launcher] game files from %s%s\n", from.c_str(), reuse_code ? " (game code too)" : "");
-    if (!romfs_copy_tree((from + "/exefs").c_str(), (g_root + "/exefs").c_str(), NULL) ||
-        !romfs_copy_tree((from + "/romfs").c_str(), (g_root + "/romfs").c_str(), setup_progress)) {
+    if (!romfs_copy_tree((from + "/exefs").c_str(), (g_root + "/exefs").c_str(), NULL)) {
         set_failure(FAIL_COPY);
         return false;
     }
+    if (!copy_romfs(from + "/romfs", NULL, !reuse_code)) return false;
     g_phase_base = rbytes, g_done = rbytes;
-    if (reuse_code && romfs_copy_file(lib.c_str(), (g_root + "/" GAMELIB_NAME).c_str(), NULL) &&
+    if (!reuse_code) return true;  // (built meanwhile)
+    if (romfs_copy_file(lib.c_str(), (g_root + "/" GAMELIB_NAME).c_str(), NULL) &&
         romfs_copy_file((lib + ".id").c_str(), (g_root + "/" GAMELIB_NAME ".id").c_str(), NULL))
         return true;
     g_copy_share = 0.1f;
@@ -462,14 +499,12 @@ static void prepare_game(void) {
         char re[4096], rr[4096];  // (the exefs and romfs extracted into one folder: each copy only its own files)
         bool one = realpath(exefs.c_str(), re) && realpath(romfs.c_str(), rr) && !strcmp(re, rr);
         if (one) fprintf(stderr, "[launcher] the exefs and romfs are one folder: copied apart\n");
-        if (!romfs_copy_tree_filtered(exefs.c_str(), (g_root + "/exefs").c_str(), NULL, one ? is_exefs_file : NULL) ||
-            !romfs_copy_tree_filtered(romfs.c_str(), (g_root + "/romfs").c_str(), setup_progress,
-                                      one ? not_exefs_file : NULL)) {
+        if (!romfs_copy_tree_filtered(exefs.c_str(), (g_root + "/exefs").c_str(), NULL, one ? is_exefs_file : NULL)) {
             set_failure(FAIL_COPY);
             goto done;
         }
+        if (!copy_romfs(romfs, one ? not_exefs_file : NULL, true)) goto done;  // (and the game code built meanwhile)
         g_phase_base = rbytes, g_done = rbytes;
-        if (!build_game_code()) goto done;
     }
 check:
     {
