@@ -12,6 +12,11 @@
 // random path, only while the tab shows the code (5 minutes at most), and gone once logged in. The log never has the
 // account's name, the password or this computer's address.
 //
+// The code's address: this computer's on the home network. Not simply the one its route out uses - with a VPN
+// connected (NordVPN, 2026-12-09) that's the VPN's, which a phone can't reach - but the best of its adapters': up, with
+// a gateway, Wi-Fi or Ethernet, a home network's range (192.168.x.x first), not a VPN's or virtual machine's
+// (lan_candidates). Pressing the row again while the code is shown moves to the next address.
+//
 // Windows may ask the first time whether PrimeRecomp may use the network (its firewall): the tab says so.
 // Test runs with a stand-in server (LARECOMP_RA_HOST) serve it on this computer only (127.0.0.1): no firewall question.
 #ifdef _WIN32
@@ -20,11 +25,14 @@
 #endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <iphlpapi.h>
 typedef SOCKET sock_t;
 #define BAD_SOCK INVALID_SOCKET
 #define sock_close closesocket
 #else
 #include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -54,7 +62,7 @@ typedef int sock_t;
 
 static pthread_mutex_t p_lock = PTHREAD_MUTEX_INITIALIZER;
 static RaPhone p_st;
-static bool p_running, p_stop;
+static bool p_running, p_stop, p_next;  // (p_next: the row pressed again - the next address)
 static uint64_t p_seen;  // when the tab last asked (ra_phone_status)
 
 _Static_assert(sizeof p_st.qr >= qrcodegen_BUFFER_LEN_MAX, "RaPhone.qr holds qrcodegen's largest code");
@@ -134,11 +142,11 @@ static void json_str(char *out, size_t cap, const char *s) {
     out[o] = 0;
 }
 
-// This computer's address on its network: the one its route out uses (a UDP socket "connected" to an address no one
-// has - 192.0.2.1, kept for documentation - sends nothing; it only picks the way). False: no network.
-static bool lan_ip(char *out, size_t cap) {
+// The address this computer's route out uses (a UDP socket "connected" to an address no one has - 192.0.2.1, kept for
+// documentation - sends nothing; it only picks the way). 0: none.
+static uint32_t route_ip(void) {
     sock_t s = socket(AF_INET, SOCK_DGRAM, 0);
-    if (s == BAD_SOCK) return false;
+    if (s == BAD_SOCK) return 0;
     struct sockaddr_in a, me;
     memset(&a, 0, sizeof a), memset(&me, 0, sizeof me);
     a.sin_family = AF_INET;
@@ -147,10 +155,119 @@ static bool lan_ip(char *out, size_t cap) {
     socklen_t ml = sizeof me;
     bool ok = connect(s, (struct sockaddr *)&a, sizeof a) == 0 && getsockname(s, (struct sockaddr *)&me, &ml) == 0;
     sock_close(s);
-    uint32_t ip = ok ? ntohl(me.sin_addr.s_addr) : 0;
-    if (!ip || ip >> 24 == 127 || ip >> 16 == 0xA9FE) return false;  // (none, loopback, self-assigned: no network)
+    return ok ? ntohl(me.sin_addr.s_addr) : 0;
+}
+
+static bool usable_ip(uint32_t ip) {  // (not none, loopback or self-assigned)
+    return ip && ip >> 24 != 127 && ip >> 16 != 0xA9FE && ip >> 28 < 14;
+}
+
+static int range_score(uint32_t ip) {  // home networks' ranges first; carrier / Tailscale's shared range last
+    if (ip >> 16 == 0xC0A8) return 3;                       // 192.168.x.x
+    if (ip >> 24 == 10 || ip >> 20 == 0xAC1) return 1;      // 10.x.x.x, 172.16-31.x.x
+    if (ip >> 22 == (100u << 2 | 1)) return -2;             // 100.64-127.x.x
+    return 0;
+}
+
+// A VPN's, a virtual machine's or another adapter a phone can't reach through (its name or description, any case)
+static bool virtual_adapter(const char *name) {
+    static const char *const k[] = {"vpn", "tap-", "tap ", "tun", "wintun", "wireguard", "nordlynx", "virtual",
+                                    "hyper-v", "vethernet", "vmware", "virtualbox", "vbox", "loopback", "bluetooth",
+                                    "zerotier", "tailscale", "hamachi", "docker", "wsl", "npcap", "pseudo"};
+    char low[512];
+    size_t n = 0;
+    for (; name && name[n] && n + 1 < sizeof low; n++) low[n] = (char)(name[n] >= 'A' && name[n] <= 'Z' ? name[n] | 0x20 : name[n]);
+    low[n] = 0;
+    for (size_t i = 0; i < sizeof k / sizeof *k; i++)
+        if (strstr(low, k[i])) return true;
+    return false;
+}
+
+typedef struct {
+    uint32_t ip;
+    int score;
+} Cand;
+
+static void add_cand(Cand *c, int *n, int cap, uint32_t ip, int score) {
+    if (!usable_ip(ip)) return;
+    for (int i = 0; i < *n; i++)
+        if (c[i].ip == ip) {
+            if (score > c[i].score) c[i].score = score;
+            return;
+        }
+    if (*n < cap) c[*n].ip = ip, c[*n].score = score, (*n)++;
+}
+
+// This computer's addresses a phone on its network might reach, best first (see the top). 0: none - no network.
+static int lan_candidates(uint32_t *out, int cap) {
+    Cand c[16];
+    int n = 0;
+#ifdef _WIN32
+    ULONG len = 16384;
+    IP_ADAPTER_ADDRESSES *aa = NULL;
+    for (int tries = 0; tries < 3; tries++) {
+        aa = (IP_ADAPTER_ADDRESSES *)malloc(len);
+        ULONG r = aa ? GetAdaptersAddresses(AF_INET, GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST |
+                                                         GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, NULL, aa, &len)
+                     : ERROR_NOT_ENOUGH_MEMORY;
+        if (r == NO_ERROR) break;
+        free(aa), aa = NULL;
+        if (r != ERROR_BUFFER_OVERFLOW) break;
+    }
+    for (IP_ADAPTER_ADDRESSES *a = aa; a; a = a->Next) {
+        if (a->OperStatus != IfOperStatusUp || a->IfType == IF_TYPE_SOFTWARE_LOOPBACK || a->IfType == IF_TYPE_TUNNEL ||
+            a->IfType == IF_TYPE_PPP)
+            continue;
+        char name[256] = "", desc[256] = "";
+        if (a->FriendlyName) WideCharToMultiByte(CP_UTF8, 0, a->FriendlyName, -1, name, sizeof name, NULL, NULL);
+        if (a->Description) WideCharToMultiByte(CP_UTF8, 0, a->Description, -1, desc, sizeof desc, NULL, NULL);
+        int score = (a->FirstGatewayAddress ? 4 : 0) +
+                    (a->IfType == IF_TYPE_IEEE80211 || a->IfType == IF_TYPE_ETHERNET_CSMACD ? 2 : 0) -
+                    (virtual_adapter(name) || virtual_adapter(desc) ? 8 : 0);
+        for (IP_ADAPTER_UNICAST_ADDRESS *u = a->FirstUnicastAddress; u; u = u->Next) {
+            if (!u->Address.lpSockaddr || u->Address.lpSockaddr->sa_family != AF_INET) continue;
+            uint32_t ip = ntohl(((struct sockaddr_in *)u->Address.lpSockaddr)->sin_addr.s_addr);
+            add_cand(c, &n, 16, ip, score + range_score(ip));
+        }
+    }
+    free(aa);
+#else
+    struct ifaddrs *ifs = NULL;
+    if (getifaddrs(&ifs) == 0) {
+        static const char *const vprefix[] = {"tun", "tap", "wg", "utun", "ppp", "docker", "br-", "veth", "virbr",
+                                              "vmnet", "vboxnet", "zt", "tailscale", "ipsec", "gif", "stf", "awdl",
+                                              "llw", "bridge", "anpi", "nordlynx", "proton"};
+        for (struct ifaddrs *i = ifs; i; i = i->ifa_next) {
+            if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) ||
+                (i->ifa_flags & IFF_LOOPBACK))
+                continue;
+            const char *nm = i->ifa_name ? i->ifa_name : "";
+            bool virt = (i->ifa_flags & IFF_POINTOPOINT) != 0;
+            for (size_t k = 0; k < sizeof vprefix / sizeof *vprefix; k++)
+                if (!strncmp(nm, vprefix[k], strlen(vprefix[k]))) virt = true;
+            bool lan = !strncmp(nm, "wl", 2) || !strncmp(nm, "en", 2) || !strncmp(nm, "eth", 3);
+            uint32_t ip = ntohl(((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr);
+            add_cand(c, &n, 16, ip, (lan ? 2 : 0) - (virt ? 8 : 0) + range_score(ip));
+        }
+        freeifaddrs(ifs);
+    }
+#endif
+    uint32_t r = route_ip();  // (the way out: a tie-break, and the only one found if the lists gave none)
+    for (int i = 0; i < n; i++)
+        if (c[i].ip == r) c[i].score += 1;
+    if (!n) add_cand(c, &n, 16, r, 0);
+    for (int i = 1; i < n; i++)  // (best first; equal ones as found)
+        for (int j = i; j > 0 && c[j].score > c[j - 1].score; j--) {
+            Cand t = c[j];
+            c[j] = c[j - 1], c[j - 1] = t;
+        }
+    int k = 0;
+    for (; k < n && k < cap; k++) out[k] = c[k].ip;
+    return k;
+}
+
+static void ip_text(uint32_t ip, char *out, size_t cap) {
     snprintf(out, cap, "%u.%u.%u.%u", ip >> 24, ip >> 16 & 255, ip >> 8 & 255, ip & 255);
-    return true;
 }
 
 // ------------------------------------------------------------------ HTTP (one request per connection)
@@ -321,11 +438,17 @@ static void *phone_thread(void *arg) {
 #endif
     const char *test = getenv("LARECOMP_RA_HOST");
     bool local = test && *test;
-    char ip[48] = "127.0.0.1";
+    // (a test: 127.0.0.1 first, then this computer's own - only to see which the code would show: it listens on
+    // 127.0.0.1 alone)
+    uint32_t ips[8];
+    int nips = local ? 1 + lan_candidates(ips + 1, 7) : lan_candidates(ips, 8), pick = 0;
+    if (local) ips[0] = 0x7F000001u;
+    uint32_t route = route_ip();
+    char ip[48];
     const char *fail = NULL, *why = NULL;
     sock_t ls = BAD_SOCK;
     int port = 0;
-    if (!local && !lan_ip(ip, sizeof ip)) {
+    if (!nips) {
         fail = "This computer isn't on a network: connect it to your router or Wi-Fi, the same one as your phone.";
         why = "no network";
     } else {
@@ -349,11 +472,14 @@ static void *phone_thread(void *arg) {
     bool fresh = true;  // a new code wanted
     int opened = 0, strays = 0;
     uint64_t deadline = 0;
-    if (!fail) LOG("[retroachievements] phone login: the page is up on port %d (%s), for %d minutes at most\n", port,
-                   local ? "this computer only: a test" : "the local network", CODE_SECS / 60);
+    if (!fail) LOG("[retroachievements] phone login: the page is up on port %d (%s), for %d minutes at most; %d "
+                   "address%s of this computer to show, the first %s\n", port,
+                   local ? "this computer only: a test" : "the local network", CODE_SECS / 60, nips, nips == 1 ? "" : "es",
+                   ips[0] == route ? "the one its route out uses" : "not the one its route out uses (a VPN's?)");
     while (!fail && !why) {
         if (fresh) {  // a new code: a new path, a new key
             fresh = false;
+            ip_text(ips[pick], ip, sizeof ip);
             char sk[32], pk[96], url[256];
             if (!random_bytes(secret, sizeof secret) || !random_bytes(pad, sizeof pad)) {
                 fail = "This computer gave no random numbers for the code.", why = "no random numbers";
@@ -374,6 +500,7 @@ static void *phone_thread(void *arg) {
             memcpy(p_st.qr, qr, sizeof qr);
             p_st.size = qrcodegen_getSize(qr);
             snprintf(p_st.where, sizeof p_st.where, "%s", ip);
+            p_st.where_n = pick + 1, p_st.where_count = nips;
             p_st.state = RA_PHONE_WAITING;
             pthread_mutex_unlock(&p_lock);
             memset(qr, 0, sizeof qr);
@@ -381,13 +508,19 @@ static void *phone_thread(void *arg) {
         }
         uint64_t now = plat_now_ns();
         pthread_mutex_lock(&p_lock);
-        bool stop = p_stop;
+        bool stop = p_stop, next = p_next;
+        p_next = false;
         uint64_t seen = p_seen;
         p_st.secs_left = now < deadline ? (int)((deadline - now + NS - 1) / NS) : 0;
         pthread_mutex_unlock(&p_lock);
         if (stop) { why = "stopped"; break; }
         if (now >= deadline) { why = "the code ran out"; break; }
         if (now > seen + UNSEEN_SECS * NS) { why = "the tab was closed"; break; }
+        if (next && nips > 1) {  // (the row pressed again: the next address, a new code)
+            pick = (pick + 1) % nips, fresh = true;
+            LOG("[retroachievements] phone login: address %d of %d\n", pick + 1, nips);
+            continue;
+        }
 
         fd_set rs;
         FD_ZERO(&rs);
@@ -449,7 +582,8 @@ static void *phone_thread(void *arg) {
 // ------------------------------------------------------------------ for the tab
 void ra_phone_start(void) {
     pthread_mutex_lock(&p_lock);
-    if (p_running) {  // (already up: the same code)
+    if (p_running) {  // (already up: the next address, if there's another)
+        p_next = p_st.state == RA_PHONE_WAITING;
         pthread_mutex_unlock(&p_lock);
         return;
     }
@@ -457,7 +591,7 @@ void ra_phone_start(void) {
     memset(&p_st, 0, sizeof p_st);
     p_st.done = done;
     p_st.state = RA_PHONE_WAITING;
-    p_running = true, p_stop = false;
+    p_running = true, p_stop = p_next = false;
     p_seen = plat_now_ns();
     pthread_mutex_unlock(&p_lock);
     pthread_t t;

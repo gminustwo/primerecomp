@@ -53,11 +53,14 @@ typedef struct {
     int size;            // the code's modules a side (0: none)
     uint8_t qr[3918];    // the code (ra_phone_dark)
     char where[48];      // this computer's address on the network (shown in the tab, never logged)
+    int where_n, where_count;  // ... which of its addresses that is (pressing the row again: the next)
     char msg[300];       // what the tab says: a login turned down (a new code is shown), why it stopped
     int secs_left;       // the code works this much longer
     unsigned done;       // logins it has brought (the tab turns achievements on for each)
 } RaPhone;
-void ra_phone_start(void);              // shows a code (and serves the page) until logged in, 5 minutes, or the tab's closed
+// shows a code (and serves the page) until logged in, 5 minutes, or the tab's closed; while one's shown: the code for
+// this computer's next address
+void ra_phone_start(void);
 void ra_phone_stop(void);
 void ra_phone_status(RaPhone *out);     // (each frame the tab is shown: also tells it the tab's still open)
 bool ra_phone_dark(const RaPhone *p, int x, int y);

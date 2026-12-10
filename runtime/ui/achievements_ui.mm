@@ -111,9 +111,21 @@ static float phone_code_draw(ImDrawList *dl, ImVec2 at, float w, float h, void *
                  ph.secs_left / 60, ph.secs_left % 60);
     else if (ph.state == RA_PHONE_WAITING) snprintf(line, sizeof line, "Making the code...");
     else return 0;
-    float th = font->CalcTextSizeA(fs, FLT_MAX, w, line).y, y = at.y;
+    // ... and, smaller, what to do if the page won't open
+    std::string hint;
+    if (ph.state == RA_PHONE_WAITING && ph.size) {
+        hint = "Your phone needs to be on this computer's network: its Wi-Fi, not mobile data. A VPN on this computer "
+               "or a guest Wi-Fi can keep it out.";
+        if (ph.where_count > 1)
+            hint += std::string(" The page won't open? Press again for this computer's next address (this is ") +
+                    ph.where + ", " + std::to_string(ph.where_n) + " of " + std::to_string(ph.where_count) + ").";
+        else if (ph.where[0])
+            hint += std::string(" (The code is for ") + ph.where + ".)";
+    }
+    float hs = fs * 0.8f, th = font->CalcTextSizeA(fs, FLT_MAX, w, line).y, y = at.y,
+          hh = hint.empty() ? 0 : font->CalcTextSizeA(hs, FLT_MAX, w, hint.c_str()).y + fs * 0.5f;
     if (ph.size && ph.state == RA_PHONE_WAITING) {
-        int total = ph.size + 8, m = (int)floorf(fminf(fminf(w, h - th - fs), fs * 16) / total);
+        int total = ph.size + 8, m = (int)floorf(fminf(fminf(w, h - th - hh - fs), fs * 16) / total);
         if (m < 2) m = 2;
         float x0 = floorf(at.x), y0 = floorf(at.y), side = (float)(m * total);
         dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + side, y0 + side), IM_COL32_WHITE);
@@ -129,7 +141,12 @@ static float phone_code_draw(ImDrawList *dl, ImVec2 at, float w, float h, void *
         y = y0 + side + fs * 0.5f;
     }
     dl->AddText(font, fs, ImVec2(at.x, y), theme::u32(theme::mp_bright), line, NULL, w);
-    return y + th + fs * 0.4f - at.y;
+    y += th;
+    if (!hint.empty()) {
+        dl->AddText(font, hs, ImVec2(at.x, y + fs * 0.5f), theme::u32(theme::mp_text_dim), hint.c_str(), NULL, w);
+        y += hh;
+    }
+    return y + fs * 0.4f - at.y;
 }
 
 // The account the achievements earned here go to: logged out, its name and password (sent once, for a token); logged
@@ -177,9 +194,7 @@ static void retroachievements_rows(void) {
         std::string pd;
         if (ph.state == RA_PHONE_WAITING || ph.state == RA_PHONE_LOGGING_IN) {
             pv = ph.state == RA_PHONE_LOGGING_IN ? "Logging in..." : "Code shown";
-            pd = "Scan this code with your phone's camera and log in on the page it opens. Your phone needs to be on the "
-                 "same network as this computer";
-            pd += ph.where[0] ? std::string(" (") + ph.where + ")." : std::string(".");
+            pd = "Scan this code with your phone's camera, then log in on the page it opens.";  // (more under the code)
         } else {
             pd = "Type your name and password on your phone instead, with its own keyboard and saved passwords: press "
                  "to show a code, scan it with your phone's camera, and a login page opens there. Your phone needs to be "
