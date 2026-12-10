@@ -160,7 +160,7 @@ screen).
 What these are based on: in the first area, at 1440p and at 4K, the game uses 3.5-3.7 GB in all: about 1.7 GB of
 game memory, 1.2-1.4 GB of textures and render targets on the GPU (video memory on a graphics card, shared memory on
 integrated graphics and Macs) and about 0.6 GB for the rest. Later areas and texture packs use more. Players run it
-on a Steam Deck (30 fps at 1280 x 720, 60 fps at 960 x 540 with AMD FSR 1), an AMD Ryzen 5 3400G with its integrated
+on a Steam Deck (30 or 60 fps, at 900p scaled down to the screen), an AMD Ryzen 5 3400G with its integrated
 graphics and 16 GB (60 fps with FSR 1), GeForce GTX 1080 Ti, RTX 4060 Ti and RTX 5070, Radeon RX 6700 XT, and an
 8 GB MacBook Neo. On an 8 GB Mac macOS gives the GPU about 5.4 GB: if the game stops with "Insufficient Memory" or
 "device lost", set Resolution to 75% and please report it with the log.
@@ -219,8 +219,8 @@ your distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
    Do this in Desktop Mode: the file picker is a desktop file dialog.
 3. Add it to Steam: Games -> Add a Non-Steam Game to My Library -> Browse (set the file type to "All Files") -> the
    AppImage. It then starts from Game Mode.
-4. The first start on a Deck picks PrimeRecomp's **steady 30 fps** preset (1280 x 720, full game speed). PrimeRecomp's
-   menu (press both sticks in) has it on the Graphics tab and a **60 fps** preset (960 x 540 scaled up with AMD FSR 1)
+4. The first start on a Deck picks PrimeRecomp's **steady 30 fps** preset (900p scaled down to the screen, full game
+   speed). PrimeRecomp's menu (press both sticks in) has it on the Graphics tab and a **60 fps** preset (900p too)
    under "Steam Deck" (pick one there after updating from v0.0.2); turn on **Show FPS** to see which one holds where
    you play.
 

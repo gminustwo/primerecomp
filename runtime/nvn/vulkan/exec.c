@@ -7162,8 +7162,10 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
         post_pass(cb, "smaa_blend.frag", bi, 2, out, m, false);
         v = post_view(out);
     }
-    // RCAS strength: 0.2 stops for FSR 1's own (AMD's default), else from Sharpening (100%: 0 stops, the most; 90%: AMD's)
-    float rcas = exp2f(sharp ? -2.0f * (1.0f - sharp / (float)SHARPNESS_MAX) : -0.2f);
+    // RCAS strength from Sharpening (100%: 0 stops, the most; 90%: AMD's). Off: none, after FSR 1 too - it used to add
+    // AMD's own (0.2 stops), which on a picture scaled up from 960 x 540 made fine texture crawl in a faint grid as the
+    // camera turned (issue #104, a Deck's 60 fps preset)
+    float rcas = exp2f(-2.0f * (1.0f - sharp / (float)SHARPNESS_MAX));
     uint32_t cw = b->width, ch = b->height;  // (the image's size now)
     if (dlss && dl.had) cw = ow, ch = oh;
     if (scale == FILTER_FSR1) {
@@ -7172,10 +7174,13 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
         float pe[8] = {iw / ow, ih / oh, 0.5f * iw / ow - 0.5f, 0.5f * ih / oh - 0.5f, iw, ih};
         VkImageView ei[3] = {v};
         post_pass(cb, "easu.frag", ei, 1, e, pe, false);
-        float pr[8] = {rcas, 0, 0, 0, (float)ow, (float)oh};
-        VkImageView ri_[3] = {post_view(e)};
-        post_pass(cb, "rcas.frag", ri_, 1, r, pr, false);
-        v = post_view(r);
+        v = post_view(e);
+        if (sharp) {
+            float pr[8] = {rcas, 0, 0, 0, (float)ow, (float)oh};
+            VkImageView ri_[3] = {post_view(e)};
+            post_pass(cb, "rcas.frag", ri_, 1, r, pr, false);
+            v = post_view(r);
+        }
         cw = ow, ch = oh;
     } else if (scale >= 0) {  // resample.frag: across (to ow x the image's height), then down (to ow x oh)
         int kind = scale == FILTER_NEAREST ? 2 : scale == FILTER_LANCZOS ? 4 : scale == FILTER_GAUSSIAN ? 5 : scale == FILTER_AREA ? 6 : 3;

@@ -1322,6 +1322,9 @@ void ui_window_init(void) {
     // orientation, and a phone held upright rendered the game letterboxed in a 1080x2400 swapchain
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
+    // never the system's on-screen keyboard: ours (runtime/ui/osk.mm) types for a controller. SDL brings up Steam's
+    // whenever text input starts - on a Deck, each time a menu opened (menu.mm starts text input while it's up)
+    SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) FATAL("SDL_Init: %s\n", SDL_GetError());
 #ifdef VKGL
     choose_api();
