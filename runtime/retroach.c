@@ -57,9 +57,8 @@ static const rc_api_host_t *host(void) {  // (LARECOMP_RA_HOST: a test server; e
 }
 
 // Each of ours (runtime/hle/achievements.c) and its achievement in the set (2026-12-09, from the set as the server
-// gave it: each matched by what it asks). The set's other 6 have none of ours: five boss-fight challenges (the
-// Parasite Queen before her plasma breath 434917, Flaahgra's mirrors 443049, the Omega Pirate's armor 434933, Meta
-// Ridley without damage 432201, Metroid Prime's Essence 434916) and its "Unknown Emulator" notice (101000001)
+// gave it: each matched by what it asks) - all 62 of its achievements; the one left, 101000001, is its "Unknown
+// Emulator" notice
 static const struct {
     const char *ours;
     uint32_t id;
@@ -75,6 +74,8 @@ static const struct {
     {"escape_fast", 420453}, {"charge_late", 437028}, {"space_jump_first", 410523}, {"nature_first", 447128},
     {"thardus_cold", 403663},
     {"fast_finish", 428437},
+    {"queen_quick", 434917}, {"flaahgra_mirrors", 443049}, {"omega_armor", 434933}, {"ridley_clean", 432201},
+    {"essence_quick", 434916},
     {"hard_queen", 437023}, {"hard_hive_totem", 410529}, {"hard_incinerator", 106438}, {"hard_flaahgra", 437024},
     {"hard_sheegoth", 410531},
     {"hard_thardus", 111504}, {"hard_omega_pirate", 432202}, {"hard_ridley", 410532}, {"hard_prime", 206016},

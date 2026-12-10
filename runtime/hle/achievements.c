@@ -107,7 +107,8 @@ enum Kind {
     K_MAP,        // world a's map station used
     K_ROOMS,      // every room of world a visited
 };
-enum Event { E_QUEEN, E_ESCAPE, E_ESCAPE_FAST, E_HIVE, E_THARDUS_COLD, E_RIDLEY, E_PRIME, E_FAST_FINISH, E_COUNT };
+enum Event { E_QUEEN, E_ESCAPE, E_ESCAPE_FAST, E_HIVE, E_THARDUS_COLD, E_RIDLEY, E_PRIME, E_FAST_FINISH,
+             E_QUEEN_QUICK, E_FLAAHGRA_MIRRORS, E_OMEGA_ARMOR, E_RIDLEY_CLEAN, E_ESSENCE_QUICK, E_COUNT };
 
 // items (CPlayerStateMP1::EItemType)
 enum { I_ICE = 1, I_WAVE = 2, I_PLASMA = 3, I_MISSILES = 4, I_BOMBS = 6, I_POWER_BOMBS = 7, I_FLAMETHROWER = 8,
@@ -165,6 +166,17 @@ static const Ach k_ach[] = {
       E_THARDUS_COLD, 0, 0),
     A("fast_finish", "Speed Hunter", "Defeat Metroid Prime with 3:30 or less on the game's clock.", CHALLENGES, TIME,
       K_EVENT, E_FAST_FINISH, 0, 0),
+    // (the boss fights' own: read from the bosses as they fight - see "the boss fights" below)
+    A("queen_quick", "Before the Breath", "Defeat the Parasite Queen before she fires her plasma breath.", CHALLENGES,
+      BOSS, K_EVENT, E_QUEEN_QUICK, 0, 0),
+    A("flaahgra_mirrors", "Mirror Guard", "Defeat Flaahgra without it ever turning a mirror back toward the sun.",
+      CHALLENGES, BOSS, K_EVENT, E_FLAAHGRA_MIRRORS, 0, 0),
+    A("omega_armor", "No Second Coat", "Defeat the Omega Pirate without ever letting him regrow all of his armor.",
+      CHALLENGES, BOSS, K_EVENT, E_OMEGA_ARMOR, 0, 0),
+    A("ridley_clean", "Untouched", "Defeat Meta Ridley without taking damage once his wings are destroyed.",
+      CHALLENGES, BOSS, K_EVENT, E_RIDLEY_CLEAN, 0, 0),
+    A("essence_quick", "Short Phase", "Defeat Metroid Prime's Essence before her fourth phase change.", CHALLENGES,
+      BOSS, K_EVENT, E_ESSENCE_QUICK, 0, 0),
     // Hard
     A("hard_queen", "Hard: Parasite Queen", "Defeat the Parasite Queen on Hard.", HARD, BOSS, K_EVENT_HARD, E_QUEEN,
       0, 0),
@@ -410,6 +422,174 @@ static void event(int e, const Snap *s, const char *why) {
 
 static bool in_room(const char *name) { return !strcmp(g_room_name, name); }
 
+// ------------------------------------------------------------------ the boss fights
+// Five challenges happen inside a boss fight, so they're read from the boss's own AI as it runs. Its AI states and
+// triggers, and its Think, are virtual - called through dispatch - so the runtime steps in there (hle_override) and
+// calls the game's own. A fight starts at the boss's first Think (a new object: a new fight, as after dying and
+// loading) and is decided as the boss goes down (its Dead state); the Parasite Queen's as the frigate's countdown
+// starts, the Omega Pirate's as the Phazon Suit is picked up. What each state does is from the GameCube version's
+// matching decompilation (the same classes, states and logic), the functions from this version's symbols:
+// - the Parasite Queen (CNewIntroBossMP1): her one attack, the plasma breath, is her Attack state
+// - Flaahgra (CFlaahgraMP1): going to turn a mirror the player knocked away back toward the sun is its Cover state (it
+//   picks one, walks over and pushes it: FindBestMirrorToReset); the mirrors that come back as it gets up from a
+//   faint are the room's own scripts, not Cover
+// - the Omega Pirate (COmegaPirateMP1): in the phazon pool his armor heals a piece at a time; his Landed trigger is
+//   true once all four are back
+// - Meta Ridley (CRidleyMP1): AI stage 3 (SetAIStage) is the fight on foot, once his wings are destroyed; a hit on
+//   Samus is CPlayerMP1::HealthInfo called from ApplyLocalDamage (counted in runtime/hle/cheats.c, the cheat on or off)
+// - Metroid Prime's Essence (CMetroidPrimeStage2MP1): each phase change is her FadeOut state, a spectral fade into the
+//   next visor's spectrum
+// (EStateMsg, an AI state's third argument: 0 Activate, 1 Update, 2 Deactivate)
+enum { B_QUEEN, B_FLAAHGRA, B_OMEGA, B_RIDLEY, B_ESSENCE, B_COUNT };
+static const char *const k_boss_names[B_COUNT] = {"Parasite Queen", "Flaahgra", "Omega Pirate", "Meta Ridley",
+                                                  "Metroid Prime's Essence"};
+static const int k_boss_events[B_COUNT] = {E_QUEEN_QUICK, E_FLAAHGRA_MIRRORS, E_OMEGA_ARMOR, E_RIDLEY_CLEAN,
+                                           E_ESSENCE_QUICK};
+static struct {
+    uint64_t obj;  // the boss followed (0: none since the last load)
+    bool failed;   // what the challenge forbids happened
+    bool armed;    // (Meta Ridley: on foot, his wings destroyed)
+    bool done;     // decided
+    unsigned n;    // (the Essence: her phase changes; Meta Ridley: Samus' hits when he landed)
+} g_boss[B_COUNT];
+static _Atomic unsigned g_boss_won;     // a bit per boss: won, awarded at the next frame in play (achievements_frame)
+extern _Atomic unsigned g_player_hits;  // (runtime/hle/cheats.c)
+
+static GuestFn o_queen_think, o_queen_attack, o_fl_think, o_fl_cover, o_fl_dead, o_om_think, o_om_landed, o_ri_think,
+    o_ri_stage, o_ri_dead, o_es_think, o_es_fadeout, o_es_dead;
+
+static void boss_seen(int b, uint64_t obj) {
+    if (g_boss[b].obj == obj) return;
+    memset(&g_boss[b], 0, sizeof g_boss[b]);
+    g_boss[b].obj = obj;
+    LOG("[achievements] %s: a fight begins\n", k_boss_names[b]);
+}
+
+static bool boss_is(int b, uint64_t obj) { return obj && g_boss[b].obj == obj && !g_boss[b].done; }
+
+static void boss_fail(int b, const char *what) {
+    if (g_boss[b].failed) return;
+    g_boss[b].failed = true;
+    LOG("[achievements] %s: %s\n", k_boss_names[b], what);
+}
+
+static void boss_decide(int b, bool won, const char *why) {
+    g_boss[b].done = true;
+    LOG("[achievements] %s beaten: %s\n", k_boss_names[b], why);
+    if (won) atomic_fetch_or(&g_boss_won, 1u << b);
+}
+
+static void rt_queen_think(Cpu *c) { boss_seen(B_QUEEN, c->x[0]), o_queen_think(c); }
+static void rt_queen_attack(Cpu *c) {
+    uint64_t me = c->x[0];
+    o_queen_attack(c);
+    if (boss_is(B_QUEEN, me)) boss_fail(B_QUEEN, "her plasma breath");
+}
+
+static void rt_fl_think(Cpu *c) { boss_seen(B_FLAAHGRA, c->x[0]), o_fl_think(c); }
+static void rt_fl_cover(Cpu *c) {
+    uint64_t me = c->x[0];
+    uint32_t msg = (uint32_t)c->x[2];
+    o_fl_cover(c);
+    if (msg == 0 && boss_is(B_FLAAHGRA, me)) boss_fail(B_FLAAHGRA, "going to turn a mirror back toward the sun");
+}
+static void rt_fl_dead(Cpu *c) {
+    uint64_t me = c->x[0];
+    uint32_t msg = (uint32_t)c->x[2];
+    o_fl_dead(c);
+    if (msg == 0 && boss_is(B_FLAAHGRA, me)) {
+        bool clean = !g_boss[B_FLAAHGRA].failed;
+        boss_decide(B_FLAAHGRA, clean, clean ? "no mirror turned back" : "a mirror was turned back");
+    }
+}
+
+static void rt_om_think(Cpu *c) { boss_seen(B_OMEGA, c->x[0]), o_om_think(c); }
+static void rt_om_landed(Cpu *c) {
+    uint64_t me = c->x[0];
+    o_om_landed(c);
+    if ((c->x[0] & 0xff) && boss_is(B_OMEGA, me)) boss_fail(B_OMEGA, "all four armor pieces healed");
+}
+
+static void rt_ri_think(Cpu *c) { boss_seen(B_RIDLEY, c->x[0]), o_ri_think(c); }
+static void rt_ri_stage(Cpu *c) {
+    uint64_t me = c->x[0];
+    float stage;
+    memcpy(&stage, &c->v[0], 4);  // (s0)
+    o_ri_stage(c);
+    if (stage >= 3.0f && boss_is(B_RIDLEY, me) && !g_boss[B_RIDLEY].armed) {
+        g_boss[B_RIDLEY].armed = true, g_boss[B_RIDLEY].n = g_player_hits;
+        LOG("[achievements] Meta Ridley: on foot, his wings destroyed\n");
+    }
+}
+static void rt_ri_dead(Cpu *c) {
+    uint64_t me = c->x[0];
+    uint32_t msg = (uint32_t)c->x[2];
+    o_ri_dead(c);
+    if (msg != 0 || !boss_is(B_RIDLEY, me)) return;
+    char why[96];
+    unsigned hits = g_player_hits - g_boss[B_RIDLEY].n;
+    if (!g_boss[B_RIDLEY].armed) snprintf(why, sizeof why, "never seen on foot");
+    else snprintf(why, sizeof why, "%u hit%s on Samus after his wings were destroyed", hits, hits == 1 ? "" : "s");
+    boss_decide(B_RIDLEY, g_boss[B_RIDLEY].armed && !hits, why);
+}
+
+static void rt_es_think(Cpu *c) { boss_seen(B_ESSENCE, c->x[0]), o_es_think(c); }
+static void rt_es_fadeout(Cpu *c) {
+    uint64_t me = c->x[0];
+    uint32_t msg = (uint32_t)c->x[2];
+    o_es_fadeout(c);
+    if (msg == 0 && boss_is(B_ESSENCE, me))
+        LOG("[achievements] Metroid Prime's Essence: phase change %u\n", ++g_boss[B_ESSENCE].n);
+}
+static void rt_es_dead(Cpu *c) {
+    uint64_t me = c->x[0];
+    uint32_t msg = (uint32_t)c->x[2];
+    o_es_dead(c);
+    if (msg == 0 && boss_is(B_ESSENCE, me)) {
+        unsigned n = g_boss[B_ESSENCE].n;
+        char why[64];
+        snprintf(why, sizeof why, "after %u phase change%s", n, n == 1 ? "" : "s");
+        boss_decide(B_ESSENCE, n < 4, why);
+    }
+}
+
+void achievements_hooks_init(void) {  // (each boot, from game_hooks_init)
+    static const struct {
+        const char *sym, *name;
+        HostFn fn;
+        GuestFn *orig;
+    } k[] = {
+        {"_ZN16CNewIntroBossMP15ThinkEfR13CStateManager", "CNewIntroBossMP1::Think", rt_queen_think, &o_queen_think},
+        {"_ZN16CNewIntroBossMP16AttackER13CStateManager9EStateMsgf", "CNewIntroBossMP1::Attack", rt_queen_attack,
+         &o_queen_attack},
+        {"_ZN12CFlaahgraMP15ThinkEfR13CStateManager", "CFlaahgraMP1::Think", rt_fl_think, &o_fl_think},
+        {"_ZN12CFlaahgraMP15CoverER13CStateManager9EStateMsgf", "CFlaahgraMP1::Cover", rt_fl_cover, &o_fl_cover},
+        {"_ZN12CFlaahgraMP14DeadER13CStateManager9EStateMsgf", "CFlaahgraMP1::Dead", rt_fl_dead, &o_fl_dead},
+        {"_ZN15COmegaPirateMP15ThinkEfR13CStateManager", "COmegaPirateMP1::Think", rt_om_think, &o_om_think},
+        {"_ZN15COmegaPirateMP16LandedER13CStateManagerf", "COmegaPirateMP1::Landed", rt_om_landed, &o_om_landed},
+        {"_ZN10CRidleyMP15ThinkEfR13CStateManager", "CRidleyMP1::Think", rt_ri_think, &o_ri_think},
+        {"_ZN10CRidleyMP110SetAIStageER13CStateManagerf", "CRidleyMP1::SetAIStage", rt_ri_stage, &o_ri_stage},
+        {"_ZN10CRidleyMP14DeadER13CStateManager9EStateMsgf", "CRidleyMP1::Dead", rt_ri_dead, &o_ri_dead},
+        {"_ZN22CMetroidPrimeStage2MP15ThinkEfR13CStateManager", "CMetroidPrimeStage2MP1::Think", rt_es_think,
+         &o_es_think},
+        {"_ZN22CMetroidPrimeStage2MP17FadeOutER13CStateManager9EStateMsgf", "CMetroidPrimeStage2MP1::FadeOut",
+         rt_es_fadeout, &o_es_fadeout},
+        {"_ZN22CMetroidPrimeStage2MP14DeadER13CStateManager9EStateMsgf", "CMetroidPrimeStage2MP1::Dead", rt_es_dead,
+         &o_es_dead},
+    };
+    static bool hooked[sizeof k / sizeof *k];
+    int n = 0;
+    for (size_t i = 0; i < sizeof k / sizeof *k; i++) {
+        uint64_t a = loader_find_symbol(k[i].sym);
+        GuestFn f = a ? dispatch_lookup(a) : NULL;
+        if (!f) continue;  // (not hooked: that check never fires)
+        *k[i].orig = f, n++;
+        if (!hooked[i]) hle_override(a, k[i].fn, k[i].name), hooked[i] = true;
+    }
+    LOG("[achievements] boss fights: %d of %d functions followed\n", n, (int)(sizeof k / sizeof *k));
+}
+
+
 // What happened from one frame in play to the next
 static void compare(const Snap *p, const Snap *s) {
     char why[160];
@@ -460,7 +640,14 @@ static void compare(const Snap *p, const Snap *s) {
     if (s->world == W_FRIGATE && p->escape == 0 && s->escape > 0) {
         snprintf(why, sizeof why, "the self-destruct countdown started: %.0f s", s->escape);
         event(E_QUEEN, s, why);
+        if (g_boss[B_QUEEN].obj && !g_boss[B_QUEEN].done)
+            boss_decide(B_QUEEN, !g_boss[B_QUEEN].failed,
+                        g_boss[B_QUEEN].failed ? "after her plasma breath" : "before her plasma breath");
     }
+    // the Omega Pirate's challenge: decided as his Phazon Suit is picked up
+    if (p->caps[I_PHAZON] == 0 && s->caps[I_PHAZON] > 0 && g_boss[B_OMEGA].obj && !g_boss[B_OMEGA].done)
+        boss_decide(B_OMEGA, !g_boss[B_OMEGA].failed,
+                    g_boss[B_OMEGA].failed ? "his armor grew back in full" : "his armor never grew back in full");
     if (s->world == W_FRIGATE && s->escape > 0) g_escape_last = s->escape;
     // Snow Blind: from entering Quarantine Cave without the Spider Ball to picking it up, never the Thermal Visor there
     bool cave = in_room("Phendrana Drifts / 19_Ice_Thardus");
@@ -656,8 +843,12 @@ void achievements_frame(uint64_t gs, uint64_t ps, uint64_t sm) {
         g_rebase = false;
         g_escape_last = 0;
         g_thardus_armed = g_thardus_thermal = false;
+        memset(g_boss, 0, sizeof g_boss), g_boss_won = 0;  // (a fight starts again with its boss's next Think)
     } else {
         compare(&g_prev, &s);
+        unsigned won = atomic_exchange(&g_boss_won, 0);
+        for (int b = 0; b < B_COUNT; b++)
+            if (won & (1u << b)) event(k_boss_events[b], &s, k_boss_names[b]);
     }
     g_prev = s;
     if (g_frame % 8 == 0) show(&s);
@@ -711,6 +902,7 @@ RT_ON_RESET(achievements_reset) {
     g_rebase = false, g_sm = 0;
     memset(g_room, 0, sizeof g_room), g_room_name[0] = 0, g_room_world = W_NONE;
     g_escape_last = 0, g_thardus_armed = g_thardus_thermal = false;
+    memset(g_boss, 0, sizeof g_boss), g_boss_won = 0;
 }
 
 // ------------------------------------------------------------------ for the UI

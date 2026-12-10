@@ -50,9 +50,12 @@ static float *g_stand_in;  // (guest memory: the game writes the reduced energy 
 
 RT_ON_RESET(cheats_reset) { g_stand_in = NULL; }
 
+_Atomic unsigned g_player_hits;  // hits on Samus (runtime/hle/achievements.c: Meta Ridley's challenge), the cheat on or off
+
 static void rt_player_health_info(Cpu *c) {
     uint64_t from = c->x[30];
     g_health_info(c);
+    if (from == APPLY_LOCAL_DAMAGE_RET) atomic_fetch_add(&g_player_hits, 1);
     if (!g_settings.inf_energy || from != APPLY_LOCAL_DAMAGE_RET || !GUEST_PTR_OK(c->x[0] & ~7ull)) return;  // (+0xc)
     if (!g_stand_in) g_stand_in = hle_alloc(16);
     const float *own = (const float *)(uintptr_t)c->x[0];
