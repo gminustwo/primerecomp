@@ -5674,14 +5674,18 @@ static void draw_(CmdRec *r, bool indexed) {
         // clean (and only a little rougher). Not the cause either: nodcc / nohiz / invariantgeom / llvm (ACO or LLVM),
         // LARECOMP_VK_EQUAL_TOL, LARECOMP_SYNC_ALL, no snapshot reuse, and the shader with its textureGather or its
         // bilinear fetches done by texelFetch (LARECOMP_GLSL_OVERRIDE): its every output came from its own final sample.
-        // Issue #144 too (an RX 9070, RADV GFX1201, Mesa 26.3.1). Only on RDNA 4: #53's reporter played v0.1.0 - v0.1.2
-        // on RDNA 3 with the pass drawn and only ever saw the map's blocks, and there it keeps the game's smoothing.
-        // (test) LARECOMP_SCENE_FXAA=0 / 1: left out / drawn on any GPU (0 on RDNA 3, if its glowing edges break too).
+        // Issue #144 too (an RX 9070, RADV GFX1201, Mesa 26.3.1). And on RDNA 3 since (issue #155: an RX 7900 XTX, RADV
+        // NAVI31, Mesa 27.0-devel - near-black blocks around every star of the opening's nebula); #53's reporter had
+        // played v0.1.0 - v0.1.2 on RDNA 3 with the pass drawn and only ever saw the map's blocks, an older Mesa.
+        // (test) LARECOMP_SCENE_FXAA=0 / 1: left out / drawn on any GPU.
         static int scene_fxaa = -1;
         if (scene_fxaa < 0) {
             const char *e = getenv("LARECOMP_SCENE_FXAA");
-            scene_fxaa = e ? atoi(e) != 0 : g_vk.radv_rdna != 4;
-            if (!scene_fxaa) LOG("[vk] the glow's FXAA pass left out (%s)\n", e ? "LARECOMP_SCENE_FXAA=0" : "RADV on RDNA 4, issue #144");
+            scene_fxaa = e ? atoi(e) != 0 : g_vk.radv_rdna < 3;
+            if (!scene_fxaa) {
+                if (e) LOG("[vk] the glow's FXAA pass left out (LARECOMP_SCENE_FXAA=0)\n");
+                else LOG("[vk] the glow's FXAA pass left out (RADV on RDNA %d, issues #144 and #155)\n", g_vk.radv_rdna);
+            }
         }
         if (!scene_fxaa && last_hash == 0x29711cc0a2ded9dcull) SKIP(SKIP_LIST);
         static uint64_t skipn[16];  // LARECOMP_SKIP_COUNT=<count>,...: draws of these vertex / index counts (test)
