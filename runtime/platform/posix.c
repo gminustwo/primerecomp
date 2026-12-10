@@ -22,10 +22,10 @@
 
 // ---- log
 // Started without a terminal (Finder, a desktop, Steam) stdout / stderr go to primerecomp.log in the data folder. The
-// folder is chosen as runtime/paths.c does (rt_paths_init runs later): LARECOMP_DATA_ROOT, the starting folder in dev
-// mode (a source checkout: extracted/ and the Makefile, not an AppImage - stderr stays where it goes), else data_dir.
-// (extracted/ alone isn't enough: a player's folder has it too, the game files Setup made, and Steam starts the
-// AppImage there - from Steam, on a Deck too, no log was written at all. 2026-12-09) The run before stays readable as
+// folder is chosen as runtime/paths.c does (rt_paths_init runs later): LARECOMP_DATA_ROOT, else the starting folder
+// when it has extracted/ (portable: a player's folder with the game files Setup made - Steam starts the AppImage there),
+// else data_dir. In a source checkout (extracted/ and the Makefile, not an AppImage) stderr stays where it goes.
+// (It used to take any folder with extracted/ for a source checkout: from Steam, on a Deck too, no log at all. 2026-12-09) The run before stays readable as
 // primerecomp.previous.log; processes started by this one (the start screen re-executing itself) append to the same log.
 static char g_log_path[1024];
 const char *plat_log_path(void) { return g_log_path; }
@@ -37,9 +37,10 @@ void posix_log_to_file(const char *data_dir) {
     const char *env = getenv("LARECOMP_DATA_ROOT");
     struct stat st;
     if (env && *env) snprintf(dir, sizeof dir, "%s", env);
-    else if (stat("extracted", &st) == 0 && S_ISDIR(st.st_mode) && stat("Makefile", &st) == 0 && !getenv("APPIMAGE"))
-        return;
-    else snprintf(dir, sizeof dir, "%s", data_dir);
+    else if (stat("extracted", &st) == 0 && S_ISDIR(st.st_mode)) {
+        if (stat("Makefile", &st) == 0 && !getenv("APPIMAGE")) return;  // (a source checkout)
+        if (!getcwd(dir, sizeof dir)) return;
+    } else snprintf(dir, sizeof dir, "%s", data_dir);
     for (char *c = dir + 1; *c; c++)
         if (*c == '/') { *c = 0; mkdir(dir, 0755); *c = '/'; }
     mkdir(dir, 0755);
