@@ -48,9 +48,19 @@ class Module:
             self.nso.apply_patches(patches, lambda s: print(f'{name}: {s}', flush=True))
         self.base = base
         n = self.nso
+        # a mod's code past .text, in the gap before .rodata (the code segment's own pages, zeros until then: where
+        # patches put their code caves - issue #154, a translation's text shaping at main + 0x102a4dc, 0x14c past
+        # .text): compiled too, up to the end of the patched bytes there
+        end = n.text[0] + n.text[1]
+        for at, size in getattr(n, 'patched', ()):
+            if end <= at < n.rodata[0]:
+                end = max(end, min(at + size, n.rodata[0]))
+        end = (end + 3) & ~3
+        if end > n.text[0] + n.text[1]:
+            print(f'{name}: code from a patch past .text: {end - n.text[0] - n.text[1]:#x} bytes, compiled too', flush=True)
         self.lo = base + n.text[0]
-        self.hi = base + n.text[0] + n.text[1]
-        self.words = struct.unpack(f'<{n.text[1] // 4}I', bytes(n.image[n.text[0]:n.text[0] + n.text[1]]))
+        self.hi = base + end
+        self.words = struct.unpack(f'<{(end - n.text[0]) // 4}I', bytes(n.image[n.text[0]:end]))
         self.lifter = Lifter(base, simd)
         self.cache = {}
         self.stats = Counter()
