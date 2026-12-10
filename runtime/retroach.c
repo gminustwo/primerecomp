@@ -99,6 +99,9 @@ static RaStatus g_st;
 static char g_token[128];                          // the login's token ("": none)
 static char g_ask_user[64], g_ask_pass[256];       // a login asked for
 static bool g_ask_login, g_ask_logout, g_poke, g_started;
+static unsigned g_login_asked, g_login_done;       // ra_login's count; the last one done (ra_login_outcome)
+static int g_login_ok;                             // ... and how it went: 1 logged in, -1 not
+static char g_login_msg[256];                      // ... why not
 
 static void set_state(int state, const char *msg) {
     pthread_mutex_lock(&g_lock);
@@ -526,6 +529,7 @@ static void *ra_thread(void *arg) {
             pthread_cond_timedwait(&g_cond, &g_lock, &ts);
         }
         bool ask_login = g_ask_login, ask_logout = g_ask_logout, poke = g_poke;
+        unsigned login_n = g_login_asked;
         char user[64], pass[256];
         snprintf(user, sizeof user, "%s", g_ask_user);
         snprintf(pass, sizeof pass, "%s", g_ask_pass);
@@ -558,6 +562,10 @@ static void *ra_thread(void *arg) {
             if (r == OK) verified = true, next_try = 0, delay_s = 30;
             else if (r == LATER) set_state(RA_LOGGED_OUT, "RetroAchievements couldn't be reached: check the connection "
                                                           "and log in again.");
+            pthread_mutex_lock(&g_lock);
+            g_login_done = login_n, g_login_ok = r == OK ? 1 : -1;
+            snprintf(g_login_msg, sizeof g_login_msg, "%s", g_st.msg);
+            pthread_mutex_unlock(&g_lock);
         }
         memset(pass, 0, sizeof pass);
         pthread_mutex_lock(&g_lock);
@@ -666,7 +674,8 @@ void ra_start(void) {
 #endif
 }
 
-void ra_login(const char *user, const char *password) {
+unsigned ra_login(const char *user, const char *password) {
+    unsigned n = 0;
     pthread_mutex_lock(&g_lock);
     if (g_st.state != RA_UNAVAILABLE) {
         snprintf(g_ask_user, sizeof g_ask_user, "%s", user);
@@ -674,9 +683,19 @@ void ra_login(const char *user, const char *password) {
         g_ask_login = true;
         g_st.state = RA_WORKING;
         snprintf(g_st.msg, sizeof g_st.msg, "Logging in...");
+        n = ++g_login_asked;
         pthread_cond_signal(&g_cond);
     }
     pthread_mutex_unlock(&g_lock);
+    return n;
+}
+
+int ra_login_outcome(unsigned n, char *msg, size_t cap) {
+    pthread_mutex_lock(&g_lock);
+    int r = n && g_login_done >= n ? g_login_ok : 0;  // (a later login asked for before it began: that one's outcome)
+    if (r && msg && cap) snprintf(msg, cap, "%s", r < 0 ? g_login_msg : "");
+    pthread_mutex_unlock(&g_lock);
+    return r;
 }
 
 void ra_logout(void) {

@@ -1,6 +1,7 @@
 // RetroAchievements: the achievements earned here sent to the player's account (runtime/retroach.c)
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -30,10 +31,36 @@ typedef struct {
 } RaStatus;
 
 void ra_start(void);                                     // once the settings are loaded: the thread
-void ra_login(const char *user, const char *password);   // (the Progress tab) a login, done on the thread
+// (the Progress tab, the phone login) a login, done on the thread. Returns its number for ra_login_outcome (0: not
+// taken - RetroAchievements isn't available here).
+unsigned ra_login(const char *user, const char *password);
+int ra_login_outcome(unsigned n, char *msg, size_t cap);  // 0 not done yet, 1 logged in, -1 not (msg: why)
 void ra_logout(void);
 void ra_status(RaStatus *out);
 void ra_earned(void);                                    // (runtime/hle/achievements.c) one was just earned
+
+// Logging in from a phone (runtime/ra_phone.c): a QR code that opens a login page this computer serves on its local
+// network while the tab shows the code
+enum {
+    RA_PHONE_OFF,
+    RA_PHONE_WAITING,     // the code shown (size 0: being made)
+    RA_PHONE_LOGGING_IN,  // the phone sent a login: RetroAchievements asked
+    RA_PHONE_DONE,        // logged in that way
+    RA_PHONE_FAILED,      // stopped: msg says why (no network, the code ran out)
+};
+typedef struct {
+    int state;           // RA_PHONE_*
+    int size;            // the code's modules a side (0: none)
+    uint8_t qr[3918];    // the code (ra_phone_dark)
+    char where[48];      // this computer's address on the network (shown in the tab, never logged)
+    char msg[300];       // what the tab says: a login turned down (a new code is shown), why it stopped
+    int secs_left;       // the code works this much longer
+    unsigned done;       // logins it has brought (the tab turns achievements on for each)
+} RaPhone;
+void ra_phone_start(void);              // shows a code (and serves the page) until logged in, 5 minutes, or the tab's closed
+void ra_phone_stop(void);
+void ra_phone_status(RaPhone *out);     // (each frame the tab is shown: also tells it the tab's still open)
+bool ra_phone_dark(const RaPhone *p, int x, int y);
 
 #ifdef __cplusplus
 }

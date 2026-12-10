@@ -97,6 +97,41 @@ static std::string when_text(int64_t t) {
 }
 
 // ------------------------------------------------------------------ RetroAchievements (runtime/retroach.c)
+// "Log in with your phone"'s QR code, under its description, and how it's going (runtime/ra_phone.c). Black on white
+// with the 4 modules of white around it readers need, each module whole pixels (sharp edges).
+static float phone_code_draw(ImDrawList *dl, ImVec2 at, float w, float h, void *) {
+    RaPhone ph;
+    ra_phone_status(&ph);
+    ImFont *font = ImGui::GetFont();
+    float fs = ImGui::GetFontSize();
+    char line[400];  // (under the code: a login turned down, the time left)
+    if (ph.state == RA_PHONE_LOGGING_IN) snprintf(line, sizeof line, "Logging in...");
+    else if (ph.state == RA_PHONE_WAITING && ph.size)
+        snprintf(line, sizeof line, "%s%sWaiting for your phone: %d:%02d left.", ph.msg, ph.msg[0] ? "\n\n" : "",
+                 ph.secs_left / 60, ph.secs_left % 60);
+    else if (ph.state == RA_PHONE_WAITING) snprintf(line, sizeof line, "Making the code...");
+    else return 0;
+    float th = font->CalcTextSizeA(fs, FLT_MAX, w, line).y, y = at.y;
+    if (ph.size && ph.state == RA_PHONE_WAITING) {
+        int total = ph.size + 8, m = (int)floorf(fminf(fminf(w, h - th - fs), fs * 16) / total);
+        if (m < 2) m = 2;
+        float x0 = floorf(at.x), y0 = floorf(at.y), side = (float)(m * total);
+        dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + side, y0 + side), IM_COL32_WHITE);
+        for (int yy = 0; yy < ph.size; yy++)
+            for (int xx = 0; xx < ph.size;) {  // (a row's runs of dark modules, a rectangle each)
+                if (!ra_phone_dark(&ph, xx, yy)) { xx++; continue; }
+                int x1 = xx;
+                while (x1 < ph.size && ra_phone_dark(&ph, x1, yy)) x1++;
+                dl->AddRectFilled(ImVec2(x0 + (float)((4 + xx) * m), y0 + (float)((4 + yy) * m)),
+                                  ImVec2(x0 + (float)((4 + x1) * m), y0 + (float)((5 + yy) * m)), IM_COL32_BLACK);
+                xx = x1;
+            }
+        y = y0 + side + fs * 0.5f;
+    }
+    dl->AddText(font, fs, ImVec2(at.x, y), theme::u32(theme::mp_bright), line, NULL, w);
+    return y + th + fs * 0.4f - at.y;
+}
+
 // The account the achievements earned here go to: logged out, its name and password (sent once, for a token); logged
 // in, what's on the account and Log out.
 static void retroachievements_rows(void) {
@@ -104,6 +139,15 @@ static void retroachievements_rows(void) {
     opt_section("RetroAchievements");
     RaStatus st;
     ra_status(&st);
+    RaPhone ph;
+    ra_phone_status(&ph);
+    static unsigned phone_done;
+    if (ph.done != phone_done) {  // (logged in from the phone: achievements on, as the Log in button does)
+        phone_done = ph.done;
+        g_settings.achievements = true;
+        settings_save();
+    }
+    if (st.logged_in && ph.state == RA_PHONE_WAITING) ra_phone_stop();  // (logged in here meanwhile)
     std::string about =
         "Sends the achievements you earn here to your RetroAchievements account (retroachievements.org), to its Metroid "
         "Prime set for the GameCube, which these follow. They count there in Casual mode, as RetroAchievements allows "
@@ -128,6 +172,30 @@ static void retroachievements_rows(void) {
             ra_login(user, pass);
             memset(pass, 0, sizeof pass);
         }
+        // ... or from a phone: a QR code opens a login page the game serves on this network (runtime/ra_phone.c)
+        const char *pv = "";
+        std::string pd;
+        if (ph.state == RA_PHONE_WAITING || ph.state == RA_PHONE_LOGGING_IN) {
+            pv = ph.state == RA_PHONE_LOGGING_IN ? "Logging in..." : "Code shown";
+            pd = "Scan this code with your phone's camera and log in on the page it opens. Your phone needs to be on the "
+                 "same network as this computer";
+            pd += ph.where[0] ? std::string(" (") + ph.where + ")." : std::string(".");
+        } else {
+            pd = "Type your name and password on your phone instead, with its own keyboard and saved passwords: press "
+                 "to show a code, scan it with your phone's camera, and a login page opens there. Your phone needs to be "
+                 "on the same network as this computer (the same Wi-Fi or router).\n\nThe game itself serves that page, "
+                 "on your network only, while the code is shown (5 minutes at most). Your password comes to the game "
+                 "scrambled with a key only the code holds, and goes from here to RetroAchievements as when you type it "
+                 "here.";
+#ifdef _WIN32
+            pd += "\n\nThe first time, Windows may ask whether PrimeRecomp may use your network: allow it, or your phone "
+                  "can't reach the page.";
+#endif
+            if (ph.state == RA_PHONE_FAILED && ph.msg[0]) pd = std::string(ph.msg) + "\n\n" + pd;
+        }
+        if (busy && ph.state != RA_PHONE_LOGGING_IN) opt_disable_next();
+        if (opt_action("Log in with your phone", pv, pd.c_str()) && !busy) ra_phone_start();
+        opt_desc_picture(phone_code_draw, NULL);
         if (st.msg[0] && !busy) {
             opt_disable_next();
             opt_action(st.state == RA_REFUSED ? "Logged out" : "Not logged in", "", st.msg);

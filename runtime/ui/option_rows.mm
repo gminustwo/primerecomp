@@ -15,6 +15,12 @@
 static float g_scale = 1;
 static std::string g_desc_hover, g_desc_focus, g_desc_shown;  // this frame's hovered / selected row, and the last shown
 static std::string g_desc_first;  // the page's first row (shown until a row is selected or hovered)
+struct DescPic {
+    OptDescDraw draw;
+    void *ud;
+};
+static DescPic g_pic_hover, g_pic_focus, g_pic_shown, g_pic_first;  // (opt_desc_picture: as the descriptions above)
+static bool g_last_hov, g_last_foc, g_last_first;                   // the row just drawn: hovered, selected, the first
 
 static const ImU32 kAccent = theme::u32(theme::mp_bright);  // (a selected choice: theme.h's pause-screen orange)
 static bool g_next_disabled;
@@ -32,8 +38,9 @@ void opt_begin(const char *id, float scale) {
     if (g_take_first) ImGui::NavMoveRequestCancel();  // (this frame's Down goes to the first row instead)
     g_indent = 0;
     g_desc_hover.clear(), g_desc_focus.clear();
+    g_pic_hover = g_pic_focus = g_pic_first = DescPic{};
     static std::string page;  // another page: its own first row's description, not the last page's
-    if (page != id) page = id, g_desc_shown.clear();
+    if (page != id) page = id, g_desc_shown.clear(), g_pic_shown = DescPic{};
     ImVec2 avail = ImGui::GetContentRegionAvail();
     ImGui::PushID(id);
     ImGui::BeginChild("##rows", ImVec2(avail.x * 0.48f, avail.y), ImGuiChildFlags_None, ImGuiWindowFlags_NavFlattened);
@@ -92,7 +99,9 @@ static int row(const char *label, const std::string &value, bool changed, const 
     }
     if (foc) g_desc_focus = desc ? desc : "";
     if (hov) g_desc_hover = desc ? desc : "";
-    if (g_desc_first.empty() && desc) g_desc_first = desc;
+    g_last_first = g_desc_first.empty() && desc;
+    if (g_last_first) g_desc_first = desc;
+    g_last_hov = hov, g_last_foc = foc;
 
     // (as the game's pause screen buttons: a cut-corner box, dim orange-brown; selected, lit with a glowing outline)
     ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -237,6 +246,13 @@ static bool text_row(const char *label, char *buf, size_t cap, const char *hint,
     return done;
 }
 
+void opt_desc_picture(OptDescDraw draw, void *ud) {
+    DescPic p = {draw, ud};
+    if (g_last_hov) g_pic_hover = p;
+    if (g_last_foc) g_pic_focus = p;
+    if (g_last_first) g_pic_first = p;
+}
+
 bool opt_text(const char *label, char *buf, size_t cap, const char *hint, const char *desc) {
     return text_row(label, buf, cap, hint, desc, false);
 }
@@ -249,9 +265,9 @@ void opt_end(void) {
     if (const char *t = getenv("LARECOMP_OPT_SCROLL")) ImGui::SetScrollY(ImGui::GetScrollMaxY() * (float)atof(t));  // (test)
     ImGui::EndChild();
     // the description: the hovered row (mouse) wins, else the selected one (controller), else the last shown
-    if (!g_desc_hover.empty()) g_desc_shown = g_desc_hover;
-    else if (!g_desc_focus.empty()) g_desc_shown = g_desc_focus;
-    else if (g_desc_shown.empty()) g_desc_shown = g_desc_first;
+    if (!g_desc_hover.empty()) g_desc_shown = g_desc_hover, g_pic_shown = g_pic_hover;
+    else if (!g_desc_focus.empty()) g_desc_shown = g_desc_focus, g_pic_shown = g_pic_focus;
+    else if (g_desc_shown.empty()) g_desc_shown = g_desc_first, g_pic_shown = g_pic_first;
     ImGui::SameLine(0, 0);
     ImVec2 p = ImGui::GetCursorScreenPos(), avail = ImGui::GetContentRegionAvail();
     float gap = 24 * g_scale;
@@ -278,6 +294,14 @@ void opt_end(void) {
     ImGui::TextUnformatted(g_desc_shown.c_str());
     ImGui::PopStyleColor();
     ImGui::PopTextWrapPos();
+    if (g_pic_shown.draw) {  // (opt_desc_picture)
+        ImGui::Dummy(ImVec2(0, 8 * g_scale));
+        ImVec2 at = ImGui::GetCursorScreenPos();
+        float w = ImGui::GetContentRegionAvail().x,
+              h = ImGui::GetWindowPos().y + ImGui::GetWindowHeight() - ImGui::GetStyle().WindowPadding.y - at.y;
+        float used = g_pic_shown.draw(ImGui::GetWindowDrawList(), at, w, h, g_pic_shown.ud);
+        if (used > 0) ImGui::Dummy(ImVec2(w, used));
+    }
     ImGui::SetWindowFontScale(1.0f);
     ImGui::EndChild();
     ImGui::PopID();

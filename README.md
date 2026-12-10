@@ -104,7 +104,9 @@ screen).
 - RetroAchievements (Progress tab): log in with your retroachievements.org account and the achievements you earn go
   to it, to that GameCube set, in Casual mode (RetroAchievements lets ports use their sets that way); ones earned
   before logging in, or offline, go when the server can be reached. Only a login token is kept, in
-  `retroachievements.txt` next to the `save` folder, not your password. Not on Android yet
+  `retroachievements.txt` next to the `save` folder, not your password. Or log in with your phone: the tab shows a QR
+  code that opens a login page the game serves on your home network while the code is shown (the phone needs to be
+  on the same network; Windows may ask once to let PrimeRecomp use it). Not on Android yet
 - Completion (F1 menu, or Settings on the start screen: Progress tab): your latest play's item collection as the
   game counts it, with missiles, Energy Tanks, Power Bombs, upgrades and Chozo Artifacts found of each, the Log Book's
   scans, and each area's rooms explored; "Hide the counts" at the top keeps them out of sight
@@ -318,7 +320,7 @@ PrimeRecomp's code - LAS Recomp's code and the changes made for Metroid Prime Re
 components keep their own licenses: Dear ImGui (MIT), Vulkan Memory Allocator (MIT), SMAA (MIT), AMD FSR 1 (MIT),
 AMD's FSR API headers (MIT), SPIRV-Cross (Apache 2.0; the Windows release's OpenGL renderer), AMD's FSR 3 / 4 runtime in the Windows release (AMD's license, binary form only:
 `AMD-FSR-LICENSE.md` next to the executable),
-bcdec (MIT), miniz (MIT), zstd's decompressor (BSD), rcheevos' server API (MIT), code ported from Ryujinx (MIT), the Baloo 2 font (SIL OFL 1.1), SDL 3 (zlib), FFmpeg (LGPL 2.1+, linked
+bcdec (MIT), miniz (MIT), zstd's decompressor (BSD), rcheevos' server API (MIT), Nayuki's QR Code generator (MIT), code ported from Ryujinx (MIT), the Baloo 2 font (SIL OFL 1.1), SDL 3 (zlib), FFmpeg (LGPL 2.1+, linked
 dynamically), shaderc (Apache 2.0), the Zig compiler (MIT; its LLVM / Clang / LLD: Apache 2.0 with LLVM exceptions;
 its C library headers keep their own licenses) and the game code generator helper's bundled libraries listed above
 (Unicorn is under the GPL: the helper is a separate program the setup runs, and its sources are this repository plus
@@ -349,6 +351,7 @@ The Windows release includes these components; their source code for the exact v
 | miniz (its inflater, built in) | 3.1.2 | MIT | https://github.com/richgel999/miniz |
 | zstd (its decompressor, built in: `.nup` packages) | 1.5.7 | BSD 3-clause | https://github.com/facebook/zstd/releases/tag/v1.5.7 |
 | rcheevos (its server API, built in: RetroAchievements) | 12.5.0 (commit 5a109c7) | MIT | https://github.com/RetroAchievements/rcheevos |
+| QR Code generator, C version (built in: logging in from a phone) | commit 9a217d4 | MIT | https://github.com/nayuki/QR-Code-generator |
 | AMD FSR SDK runtime: `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll` (AMD's signed binaries; FSR 3 / 4) | 2.4.0 | AMD's license (binary redistribution; `AMD-FSR-LICENSE.md`) | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/releases/tag/v2.4.0 (`tools/fetch_ffx.sh`) |
 
 The build scripts that fetch and build these (with checksums) are in this repository: `tools/build_deps_windows.sh`
