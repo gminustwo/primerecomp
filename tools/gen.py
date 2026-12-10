@@ -240,13 +240,31 @@ class Module:
             return None
         return sorted(set(targets))
 
+    def _ls_lo_branches_to(self, t):
+        """The b.ls / b.lo instructions that branch to t, ascending: a module-wide index built once. Scanning the whole
+        real function for them at each br was most of the generator's time (sdk: 30 of 37 s, its br's in big ranges)."""
+        index = getattr(self, '_ls_lo_index', None)
+        if index is None:
+            index = {}
+            for i, w in enumerate(self.words):
+                if (w & 0xFF000010) == 0x54000000 and bits(w, 0, 4) in (9, 3):
+                    g = self.lo + i * 4
+                    index.setdefault(g + sext(bits(w, 5, 19), 19) * 4, []).append(g)
+            self._ls_lo_index = index
+        return index.get(t, ())
+
     def _jump_table_taken(self, br_pc, entry, end):
         """Form: cmp idx, #N ; b.ls/b.lo table ... table: <address math> ; br"""
         # start of the block holding the br
         s = br_pc
         while s - 4 >= entry and br_pc - (s - 4) <= 4 * 12 and self.lift(s - 4).kind in ('op', 'asm'):
             s -= 4
-        for g in range(entry, end, 4):
+        # the b.ls / b.lo in entry..end branching to s, in address order (as a scan of entry..end finds them)
+        if self.lo <= entry and end <= self.hi:
+            branches = [g for g in self._ls_lo_branches_to(s) if entry <= g < end and (g - entry) % 4 == 0]
+        else:
+            branches = range(entry, end, 4)
+        for g in branches:
             w = self.word(g)
             if (w & 0xFF000010) != 0x54000000 or bits(w, 0, 4) not in (9, 3):
                 continue
