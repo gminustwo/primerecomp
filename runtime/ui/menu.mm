@@ -836,11 +836,12 @@ static void tab_graphics(void) {
         size_t n = (size_t)snprintf(d, sizeof d,
                  "How the game image is scaled to the window when its resolution isn't the screen's: below Match "
                  "display, above it (150%%, 200%%, 8K: scaled down), or a fixed height.\n\nAMD FSR 1: edge-aware "
-                 "upscaling, sharpened as Sharpening says (scaling down, it's Area). Bilinear: plain and soft. Nearest "
+                 "upscaling, sharpened as Sharpening says (scaling down, it's Lanczos, or Area at a whole ratio like 2:1). Bilinear: plain and soft. Nearest "
                  "neighbor: blocky, every pixel as it is. Bicubic: sharp, faint halos at hard edges. Zero tangent: "
                  "smoother than bicubic, no halos. Mitchell: between sharp and smooth. B-spline: the smoothest, soft. "
                  "Lanczos: the sharpest, with some ringing. Gaussian: soft, no halos. Area: each pixel the average of "
-                 "what it covers - the best for scaling down (supersampling).");
+                 "what it covers - the best for scaling down by a whole ratio (2:1, 3:1); at others, every few pixels come out "
+                 "sharper, a faint grid in motion.");
         int sf = g_settings.scale_filter >= 0 && g_settings.scale_filter < FILTER_COUNT ? g_settings.scale_filter : FILTER_FSR1;
         if (dl_on || fsr_t) {
             if (n < sizeof d)
