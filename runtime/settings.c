@@ -170,15 +170,16 @@ bool settings_on_steam_deck(void) {
 // The Deck's screen is 1280 x 800: the game's 16:9 image is 1280 x 720. Both render at 900p, the Switch's own, scaled
 // down to it: at 75% (960 x 540 scaled up) and at Match display (1280 x 720, no AA) fine texture crawled in a faint
 // grid as the camera turned (issue #104; the user's Deck), which 900p scaled down doesn't - and the game is CPU-bound
-// there: 900p took 7.2 ms of the GPU a frame, 75% 4.2 (Tallon Overworld, 2026-12-09). Its GPU shares the memory
-// bandwidth with the CPU, so the texture filtering comes down too, and SMAA stays off.
+// there: 900p took 7.2 ms of the GPU a frame, 75% 4.2 (Tallon Overworld, 2026-12-09). SMAA smooths the edges that
+// still shimmer at 900p (the user's ask, #104; FSR 3, which smooths motion too, is Windows-only). Its GPU shares the
+// memory bandwidth with the CPU, so the texture filtering comes down.
 void settings_steam_deck_preset(int fps) {
     g_settings.frame_rate = fps == 30 ? 30 : 60;
     g_settings.res_mode = RES_FIXED, g_settings.res_lines = 900;
     g_settings.upscaler = UPSCALE_FSR1;
     g_settings.scale_filter = FILTER_FSR1;
     g_settings.sharpness = 0;
-    g_settings.antialias = AA_OFF;
+    g_settings.antialias = AA_SMAA;
     g_settings.aniso = fps == 30 ? 4 : 2;
     g_settings.model_detail = DETAIL_ORIGINAL;
     LOG("[settings] Steam Deck preset: %d fps\n", g_settings.frame_rate);

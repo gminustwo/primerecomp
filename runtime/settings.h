@@ -194,7 +194,7 @@ void settings_save(void);
 // Running on a Steam Deck (Linux: Steam's SteamDeck=1, or Valve's Jupiter / Galileo board)
 bool settings_on_steam_deck(void);
 // The Video tab's Steam Deck presets (also a Deck's first start, with no settings file yet): 30 = a steady 30 fps,
-// 60 = 60 fps; both render at 900p, scaled down to the screen
+// 60 = 60 fps; both render at 900p with SMAA, scaled down to the screen
 void settings_steam_deck_preset(int fps);
 // The language code to serve the game ("es", "en-US", ...): the setting, or the host locale for LANG_AUTO
 const char *settings_language(void);
