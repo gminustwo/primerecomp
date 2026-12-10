@@ -16,6 +16,7 @@
 
 static const GameLibTables *g_tables;
 static char g_error[256];
+static char g_failed[300];  // (gamelib_failure: a library its id file called current, that didn't load)
 
 // The library's id file (<library>.id, written next to it by the build): its GAMELIB_ID, read without loading it - with
 // "-v2" after it for one built for x86-64-v2, which a CPU without AVX2 needs (gamebuild_expected_id)
@@ -82,6 +83,12 @@ static const char *private_copy(const char *path) {
 }
 #endif
 
+#ifdef _WIN32
+static void close_lib(HMODULE h) { FreeLibrary(h); }
+#else
+static void close_lib(void *h) { dlclose(h); }
+#endif
+
 static const GameLibTables *open_lib(const char *path) {
 #ifdef __ANDROID__
     path = private_copy(path);
@@ -95,11 +102,14 @@ static const GameLibTables *open_lib(const char *path) {
     if (!h) { snprintf(g_error, sizeof g_error, "%s", dlerror()); return NULL; }
     GameLibEntry entry = (GameLibEntry)dlsym(h, GAMELIB_ENTRY);
 #endif
-    if (!entry) { snprintf(g_error, sizeof g_error, "%s: not game code", path); return NULL; }
+    if (!entry) { snprintf(g_error, sizeof g_error, "%s: not game code", path); close_lib(h); return NULL; }
     const GameLibTables *t = entry();
     if (!t || t->abi != GAMELIB_ABI || !t->id || strcmp(t->id, GAMELIB_ID)) {
-        snprintf(g_error, sizeof g_error, "%s was built for another version", path);
-        return NULL;  // (left loaded: nothing of it runs)
+        // (its id file said otherwise - issue #148: unloaded, so the start screen can build it again over it)
+        snprintf(g_error, sizeof g_error, "%s was built for another version (its own id %s, this build's %s)", path,
+                 t && t->id ? t->id : "none", GAMELIB_ID);
+        close_lib(h);
+        return NULL;
     }
     // generated for this build's guest window (rt.h GUEST_WINDOW): each module's functions start just past its base
     static const struct { const char *name; uint64_t base; } mods[] = GAME_MODULES;
@@ -107,15 +117,16 @@ static const GameLibTables *open_lib(const char *path) {
         if (*t->counts[m] && t->addrs[m][0] - mods[m].base >= 0x1000000) {
             snprintf(g_error, sizeof g_error, "%s was generated for the guest window at %llx, this build's is at %llx",
                      path, (unsigned long long)(t->addrs[m][0] & ~0xFFFFFFFull), (unsigned long long)GUEST_WINDOW);
+            close_lib(h);
             return NULL;
         }
     return t;
 }
 
+// Tried again after a failure (the start screen may have built it since: issue #148); kept once loaded.
 bool gamelib_load(const char *game_dir, char *why, size_t why_size) {
-    static bool tried;
-    if (!tried) {
-        tried = true;
+    if (!g_tables) {
+        g_failed[0] = 0;
 #ifdef __ANDROID__  // (no start screen setup on a phone yet: the library is built on a computer, docs/android.md)
         snprintf(g_error, sizeof g_error, "the game code hasn't been copied over: build primegame.so on a computer and "
                  "put it in %s with the game files (docs/android.md, tools/android/deploy.sh)", game_dir);
@@ -125,14 +136,25 @@ bool gamelib_load(const char *game_dir, char *why, size_t why_size) {
         char c[3][1100];
         int n = candidates(game_dir, c);
         const char *env = getenv("LARECOMP_GAME_LIB");
+        char tried_err[256] = "";  // (the error of one its id file called current: the one that matters)
         for (int i = 0; i < n && !g_tables; i++) {
             if (!exists(c[i])) continue;
             bool given = i == 0 && env && *env;  // LARECOMP_GAME_LIB: loaded as given, the library's own id decides
             if (!given && !id_matches(c[i])) {
                 snprintf(g_error, sizeof g_error, "%s was built for another version", c[i]);
+                LOG("[gamelib] %s: its id file is for another version\n", c[i]);
                 continue;
             }
             g_tables = open_lib(c[i]);
+            if (!g_tables) {
+                LOG("[gamelib] %s: %s\n", c[i], g_error);
+                snprintf(tried_err, sizeof tried_err, "%s", g_error);
+                if (!given) {  // (its id file is wrong about it: gone, so it's built again - not tried as current again)
+                    char idp[1100];
+                    snprintf(idp, sizeof idp, "%s.id", c[i]);
+                    LOG("[gamelib] %s: %s\n", idp, remove(idp) == 0 ? "removed: the game code is built again" : "couldn't be removed");
+                }
+            }
             if (g_tables) {
                 unsigned long long nf = 0;
                 for (uint32_t m = 0; m < g_tables->nmods; m++) nf += *g_tables->counts[m];
@@ -140,9 +162,15 @@ bool gamelib_load(const char *game_dir, char *why, size_t why_size) {
                     gamebuild_x86_level() == 2 ? ", built for x86-64-v2 (this CPU has no AVX2 / FMA: slower)" : "");
             }
         }
+        if (!g_tables && tried_err[0])
+            snprintf(g_error, sizeof g_error, "%s", tried_err), snprintf(g_failed, sizeof g_failed, "%s", tried_err);
     }
     if (!g_tables && why) snprintf(why, why_size, "%s", g_error);
     return g_tables != NULL;
 }
 
 const GameLibTables *gamelib_tables(void) { return g_tables; }
+
+// The last load's failure of a library its id file called current ("" none): the start screen says it. (Declared where
+// it's used, not in gamelib.h: that file is part of the game code's id, GAMELIB_ID - a change there rebuilds everyone's.)
+const char *gamelib_failure(void) { return g_failed; }
