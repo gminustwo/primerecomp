@@ -173,7 +173,10 @@ graphics and 16 GB (60 fps with FSR 1), GeForce GTX 1080 Ti, RTX 4060 Ti and RTX
    extract it somewhere you can write to (e.g. Documents or a games folder - not Program Files).
 2. Run `primerecomp.exe`. The start screen asks for your game files: choose the folder that holds `exefs` and
    `romfs` (or your `.nup` package, the row below it), then **Set up**. It copies what it needs and recompiles the
-   game on your PC. This happens once and takes several minutes.
+   game on your PC. This happens once and takes a few minutes or less (about a minute on a 16-core CPU).
+   **Use all processor cores**, above **Set up** (on by default), recompiles on every core of your CPU. If setup
+   fails, or your PC freezes or restarts during it, turn it off: setup then uses half of the cores, which takes longer
+   but is easier on the processor. It's also in Settings > Prelaunch.
 3. Press **Play**.
 
 Everything PrimeRecomp writes - game files, saves, settings (`primerecomp.ini`), logs - stays in its own folder, apart

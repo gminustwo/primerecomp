@@ -29,6 +29,7 @@ Settings g_settings = {
     .rumble_strength = 1.0f,
     .hd_rumble = true,
     .check_updates = true,
+    .setup_all_cores = true,
     .discord = true,
     .achievements = false,  // (off until the player turns them on: no popups over the game)
     .ach_popups = true,
@@ -354,6 +355,7 @@ void settings_load(void) {
         }
         else if (!strcmp(key, "menu_tip_seen")) g_settings.menu_tip_seen = atoi(val) != 0, tip_key = true;
         else if (!strcmp(key, "check_updates")) g_settings.check_updates = atoi(val) != 0;
+        else if (!strcmp(key, "setup_all_cores")) g_settings.setup_all_cores = atoi(val) != 0;
         else if (!strcmp(key, "discord_status")) g_settings.discord = atoi(val) != 0;
         else if (!strcmp(key, "achievements")) g_settings.achievements = atoi(val) != 0;
         else if (!strcmp(key, "achievement_popups")) g_settings.ach_popups = atoi(val) != 0;
@@ -496,6 +498,7 @@ static void write_settings(void *o) {
     }
     put(o, "menu_tip_seen = %d\n", g_settings.menu_tip_seen);
     put(o, "check_updates = %d\n", g_settings.check_updates);
+    put(o, "setup_all_cores = %d\n", g_settings.setup_all_cores);
     bind_settings_save(put, o);
 }
 
