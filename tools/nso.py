@@ -96,8 +96,10 @@ class Nso:
         """Code patches from mods (runtime/mods.c: the exefs folders of the mods switched on, lowest priority first, so
         a higher mod's bytes win), as Atmosphere and the emulators apply them: IPS / IPS32 (<build id>.ips) and
         IPSwitch's .pchtxt (@nsobid-<build id>). Their offsets count from the NSO's 0x100-byte header. Only those for
-        this NSO's build id are used; each one (or why not) goes to log. Returns how many were applied."""
+        this NSO's build id are used; each one (or why not) goes to log. Returns how many were applied; what each wrote
+        is in self.patched ([(image offset, length)]: tools/gen.py compiles a mod's code past .text too)."""
         applied = 0
+        self.patched = []
         for path in paths:
             name = path.replace('\\', '/').rsplit('/', 1)[-1]
             try:
@@ -119,6 +121,7 @@ class Nso:
                     skipped += 1
                     continue
                 self.image[at:at + len(b)] = b
+                self.patched.append((at, len(b)))
                 done += 1
                 nbytes += len(b)
             log(f'code patch {path}: {done} change(s), {nbytes} bytes' +
