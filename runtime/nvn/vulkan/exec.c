@@ -6724,7 +6724,7 @@ static VkImageView raw_view(TexBackend *b) {
 
 // ---- post passes (Video tab "Anti-aliasing" / "Upscaler" / "Scaling filter" / "Sharpening"): SMAA 1x at the game
 // image's size, then the scaling filter to the image's size in the window when the two differ - AMD FSR 1 (EASU
-// upscale, RCAS sharpen), or shaders.c resample.frag's filters (Area for FSR 1's downscales); Bilinear is the
+// upscale, RCAS sharpen), or shaders.c resample.frag's filters (Lanczos for FSR 1's downscales, Area at whole ratios); Bilinear is the
 // present's own sampling - then RCAS sharpening at any size when chosen. Each pass: a fullscreen triangle into an RGBA8
 // image (gamma-encoded, like the input); up to three inputs (bindings 0-2), sampled linear / clamp.
 static VkPipelineLayout post_layout;
@@ -7093,10 +7093,16 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
     bool dlss = dsrc != NULL;  // (any temporal upscaler: tk says which)
     bool smaa = g_settings.antialias == AA_SMAA && !dlss;
     // the scaling filter (FILTER_*; -1 none: the same size, Bilinear - the present samples it so - or a temporal
-    // upscaler's output); FSR 1 scales up only, down it's Area
+    // upscaler's output); FSR 1 scales up only. Down it's Area where the ratio is whole (2:1, 3:1: every screen pixel
+    // averages the same block), else Lanczos: Area at 5:4 (900p to a Steam Deck's 1280 x 720) made every 4th column and
+    // row of the screen 15-23% sharper than the rest, a grid fixed on the screen that crawled as the camera turned
+    // (#104: measured on the Deck and here; Lanczos 5%, as unscaled)
     bool up = ow > b->width + 1 || oh > b->height + 1, down = !up && (ow + 1 < b->width || oh + 1 < b->height);
     int filt = g_settings.scale_filter >= 0 && g_settings.scale_filter < FILTER_COUNT ? g_settings.scale_filter : FILTER_FSR1;
-    if (filt == FILTER_FSR1 && down) filt = FILTER_AREA;
+    if (filt == FILTER_FSR1 && down) {
+        bool whole = b->width % ow == 0 && b->height % oh == 0 && b->width / ow == b->height / oh;
+        filt = whole ? FILTER_AREA : FILTER_LANCZOS;
+    }
     int scale = dlss || (!up && !down) || filt == FILTER_BILINEAR ? -1 : filt;
     int sharp = g_settings.sharpness > 0 && g_settings.sharpness <= SHARPNESS_MAX ? g_settings.sharpness : 0;
     *pq = false;

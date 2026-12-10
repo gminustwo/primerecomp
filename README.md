@@ -41,7 +41,7 @@ screen).
   ease in: a tap turns a little, a held key turns at full speed
 - Any resolution up to 8K, or 150% / 200% of your display (supersampling); the image scaled to the window by the
   filter you pick - AMD FSR 1, bilinear, nearest neighbor, bicubic, zero tangent, Mitchell, B-spline, Lanczos,
-  Gaussian or area (the best for supersampling) - and sharpened at any resolution with AMD's RCAS (F1 menu, Graphics
+  Gaussian or area (the best for supersampling by a whole ratio) - and sharpened at any resolution with AMD's RCAS (F1 menu, Graphics
   tab: Scaling filter, Sharpening); SMAA anti-aliasing, anisotropic texture filtering; on Windows also AMD FSR 3 (any
   graphics card) and AMD FSR 4 (AMD Radeon RX 6000 and newer), which build each frame from several rendered ones (F1
   menu, Graphics tab: Upscaler); at Match display they anti-alias only, smoother than SMAA, also in motion
