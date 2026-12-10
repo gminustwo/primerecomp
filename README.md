@@ -95,16 +95,15 @@ screen).
   Samus' upgrades set as you like - missiles, power bombs, energy tanks, suit, beams, visors, morph ball upgrades,
   artifacts - or all unlocked at once; Hard difficulty on the new-game Difficulty screen without finishing the game
   first
-- Achievements (F1 menu, or Settings on the start screen: Achievements tab; off by default, turned on there): 57 of
+- Achievements (F1 menu, or Settings on the start screen: Achievements tab; off by default, turned on there): 62 of
   Metroid Prime's milestones - bosses, upgrades, map stations and every room of each world, the Log Book's scans, Hard
-  mode, a frigate escape with time to spare, a run under 3:30 - earned as they happen in play, with a popup, and kept
+  mode, a frigate escape with time to spare, a run under 3:30, a challenge in each of five boss fights - earned as they happen in play, with a popup, and kept
   in `achievements.txt` next to the `save` folder. While they're off, nothing is earned and nothing pops up. They follow RetroAchievements' Metroid Prime set for the GameCube (by TheMysticalOne and
   Ghal416), in our own words; what a save already holds when it's loaded doesn't count, cheats don't stop them.
   Popups can be turned off on their own (still earned). Started by kryptalivian
 - RetroAchievements (Achievements tab): log in with your retroachievements.org account and the achievements you earn go
-  to it, to that GameCube set, in Casual mode (RetroAchievements lets ports use their sets that way): 57 of its 62 -
-  its five boss-fight challenges aren't checked here. Ones earned before logging in, or offline, go when the server
-  can be reached. Only a login token is kept, in
+  to it, to that GameCube set, in Casual mode (RetroAchievements lets ports use their sets that way): all 62 of its
+  achievements. Ones earned before logging in, or offline, go when the server can be reached. Only a login token is kept, in
   `retroachievements.txt` next to the `save` folder, not your password. Or log in with your phone: the tab shows a QR
   code that opens a login page the game serves on your home network while the code is shown (the phone needs to be
   on the same network; Windows may ask once to let PrimeRecomp use it). Not on Android yet

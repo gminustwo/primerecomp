@@ -1083,6 +1083,8 @@ void game_hooks_init(void) {  // (each boot, after dispatch_init)
     }
     extern void cheats_hooks_init(void);  // runtime/hle/cheats.c
     cheats_hooks_init();
+    extern void achievements_hooks_init(void);  // runtime/hle/achievements.c: the boss fights' challenges
+    achievements_hooks_init();
     extern void motion_hooks_init(void);  // runtime/hle/motion.c (the Wii Remote's pointer)
     motion_hooks_init();
     extern void menumouse_hooks_init(void);  // runtime/hle/menumouse.c (the mouse in the game's menus)
