@@ -58,6 +58,9 @@ typedef int sock_t;
 #define SECRET_LEN 16   // the page's random path
 #define CODE_SECS 300   // a code works this long
 #define UNSEEN_SECS 3   // the tab not drawn this long (closed, another tab): stopped
+#define PAGE_PORT 45371 // the page's port, the same each time (taken: any): browsers keep saved logins by address and
+                        // port, so one saved at the first login is offered at the next (user 2026-12-09: Chrome wouldn't
+                        // fill the RetroAchievements one - it's retroachievements.org's, not this address's)
 #define NS 1000000000ull
 
 static pthread_mutex_t p_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -360,6 +363,9 @@ static const char k_page[] =
     "<button id=\"b\">Log in</button>\n</form>\n<p id=\"s\" role=\"status\"></p>\n"
     "<p class=\"f\">Your browser may call this page not secure: the game serves it on your own network, not the "
     "internet, and your password is scrambled before it's sent, with a key only the code on your screen holds.<br><br>"
+    "Saved passwords: your browser offers the ones saved for this page's address, and RetroAchievements' is saved for "
+    "retroachievements.org, so copy it from your password manager and paste it here. Once you're logged in, your "
+    "browser may offer to save it for this page too, for next time.<br><br>"
     "No account yet? Make one at <a href=\"https://retroachievements.org\" rel=\"noreferrer\">retroachievements.org</a>, "
     "then come back here.</p>\n</main>\n<script>\n"
     "(function(){\n"
@@ -370,18 +376,22 @@ static const char k_page[] =
     "for(var i=0;i<t.length;i++)key[i]=t.charCodeAt(i);}}catch(e){key=null;}\n"
     "if(history.replaceState)history.replaceState(null,'',location.pathname);\n"
     "function say(t,end){s.textContent=t;if(end){u.disabled=p.disabled=b.disabled=true;}}\n"
+    "function shut(){u.disabled=p.disabled=true;}\n"
     "if(!key||key.length!==64){say('Open this page from the code on your screen: scan it with your camera.',true);return;}\n"
     "f.addEventListener('submit',function(e){\n"
     "e.preventDefault();\n"
     "var pw=new TextEncoder().encode(p.value);\n"
     "if(pw.length>key.length){say('That password is too long for this page: type it in the game instead.');return;}\n"
     "var x='';for(var i=0;i<key.length;i++){var v=(i<pw.length?pw[i]:0)^key[i];x+=(v<16?'0':'')+v.toString(16);}\n"
-    "p.value='';key=null;say('Logging in...',true);\n"
+    "key=null;b.disabled=true;say('Logging in...');\n"
     "var r=new XMLHttpRequest();r.open('POST',location.pathname);\n"
     "r.setRequestHeader('Content-Type','application/x-www-form-urlencoded');r.timeout=120000;\n"
-    "r.onload=function(){var j=null;try{j=JSON.parse(r.responseText);}catch(e){}"
-    "say(j&&j.msg?j.msg:'The game sent back an answer this page can not read.',true);};\n"
-    "r.onerror=r.ontimeout=function(){say('No answer from the game: is it still showing the code?',true);};\n"
+    "r.onload=function(){var j=null;try{j=JSON.parse(r.responseText);}catch(e){}\n"
+    // (logged in: the form goes - browsers take a form gone after its request as a login that worked, and offer to
+    // save it; turned down: the password field emptied, nothing to save)
+    "if(j&&j.ok){f.style.display='none';s.textContent=j.msg;return;}\n"
+    "p.value='';shut();say(j&&j.msg?j.msg:'The game sent back an answer this page can not read.');};\n"
+    "r.onerror=r.ontimeout=function(){p.value='';shut();say('No answer from the game: is it still showing the code?');};\n"
     "r.send('u='+encodeURIComponent(u.value.trim())+'&p='+x);\n"
     "});\n})();\n</script></body></html>\n";
 
@@ -456,9 +466,18 @@ static void *phone_thread(void *arg) {
         memset(&a, 0, sizeof a);
         a.sin_family = AF_INET;
         a.sin_addr.s_addr = htonl(local ? INADDR_LOOPBACK : INADDR_ANY);
+        a.sin_port = htons(PAGE_PORT);
         socklen_t al = sizeof a;
         ls = socket(AF_INET, SOCK_STREAM, 0);
-        if (ls == BAD_SOCK || bind(ls, (struct sockaddr *)&a, sizeof a) || listen(ls, 4) ||
+#ifndef _WIN32
+        int one = 1;  // (the last code's connections still closing don't keep the port; Windows doesn't need it)
+        if (ls != BAD_SOCK) setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#endif
+        if (ls != BAD_SOCK && bind(ls, (struct sockaddr *)&a, sizeof a) != 0) {  // (taken: any port)
+            LOG("[retroachievements] phone login: port %d is taken: another\n", PAGE_PORT);
+            a.sin_port = 0;
+        }
+        if (ls == BAD_SOCK || (a.sin_port == 0 && bind(ls, (struct sockaddr *)&a, sizeof a)) || listen(ls, 4) ||
             getsockname(ls, (struct sockaddr *)&a, &al)) {
             fail = "The login page couldn't be opened on this computer.";
             why = "couldn't listen";
