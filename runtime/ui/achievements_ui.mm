@@ -1,4 +1,4 @@
-// The Progress tab (F1 menu; the start screen's Settings) and the popup when one is earned, in the pause screens'
+// The Progress and Achievements tabs (F1 menu; the start screen's Settings) and the popup when one is earned, in the pause screens'
 // style (theme.h) - runtime/achievements.h. The popup's pictures and its timing started from kryptalivian's pull
 // request #100.
 #include <float.h>
@@ -411,10 +411,17 @@ static void completion_rows(void) {
     }
 }
 
-// The Progress tab: the latest play's completion, then the achievements (one page since 2026-11-29: fewer tabs)
+// The Progress tab: the latest play's completion. (The achievements shared it from 2026-11-29, for fewer tabs, until
+// the user asked for their own again, 2026-12-09.)
 void progress_tab(float scale) {
     opt_begin("##progress", scale);
     completion_rows();
+    opt_end();
+}
+
+// The Achievements tab: on or off, their popups, RetroAchievements, and the list
+void achievements_tab(float scale) {
+    opt_begin("##achievements", scale);
     achievements_rows();
     opt_end();
 }

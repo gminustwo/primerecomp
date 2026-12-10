@@ -1,4 +1,4 @@
-// RetroAchievements' login from a phone (the Progress tab's "Log in with your phone", runtime/ui/achievements_ui.mm).
+// RetroAchievements' login from a phone (the Achievements tab's "Log in with your phone", runtime/ui/achievements_ui.mm).
 // A controller's on-screen keyboard is slow for a password and has few symbols: while the tab shows its QR code, this
 // computer serves a small login page on its local network. The phone's camera opens it, the player types the name and
 // password there (the phone's own keyboard, its saved passwords), and they come to the game, which logs in as the

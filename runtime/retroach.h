@@ -31,7 +31,7 @@ typedef struct {
 } RaStatus;
 
 void ra_start(void);                                     // once the settings are loaded: the thread
-// (the Progress tab, the phone login) a login, done on the thread. Returns its number for ra_login_outcome (0: not
+// (the Achievements tab, the phone login) a login, done on the thread. Returns its number for ra_login_outcome (0: not
 // taken - RetroAchievements isn't available here).
 unsigned ra_login(const char *user, const char *password);
 int ra_login_outcome(unsigned n, char *msg, size_t cap);  // 0 not done yet, 1 logged in, -1 not (msg: why)

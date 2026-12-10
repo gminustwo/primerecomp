@@ -9,7 +9,7 @@
 // earned. One earned offline, or before logging in, goes once the server can be reached, with the time since it was
 // earned.
 //
-// The login: the player's name and password (the Progress tab) are sent once, for the token the server returns; only
+// The login: the player's name and password (the Achievements tab) are sent once, for the token the server returns; only
 // that token is kept, with the name, in retroachievements.txt in the data folder (apart from primerecomp.ini, which
 // players share). Logging out deletes it. The log never names the account.
 //
@@ -133,7 +133,7 @@ static bool cred_save(const char *user, const char *token) {
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *f = fopen(tmp, "wb");
     if (!f) return false;
-    fprintf(f, "# PrimeRecomp: your RetroAchievements login - its token, not your password. Log out in the Progress tab, "
+    fprintf(f, "# PrimeRecomp: your RetroAchievements login - its token, not your password. Log out in the Achievements tab, "
                "or delete this file.\nuser %s\ntoken %s\n", user, token);
     bool ok = !ferror(f);
     if (fclose(f) || !ok) { remove(tmp); return false; }
