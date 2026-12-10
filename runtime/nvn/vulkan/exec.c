@@ -132,6 +132,17 @@ void vk_wait_seq(uint64_t seq) {
 
 uint64_t vk_pending_seq(void) { return submit_seq + 1; }
 
+// (test) LARECOMP_TEST_GPU_WAIT_MS=<ms>: each frame waits that long more for "the GPU" (device.c vk_frame_begin, from
+// frame 2600) - what a display that holds the GPU's work does with V-Sync on, as a 59.95 Hz one did in issue #151
+void vk_test_gpu_wait(uint64_t frame) {
+    static long ms = -1;
+    if (ms < 0) ms = getenv("LARECOMP_TEST_GPU_WAIT_MS") ? atol(getenv("LARECOMP_TEST_GPU_WAIT_MS")) : 0;
+    if (ms <= 0 || frame < 2600) return;
+    uint64_t t0 = SDL_GetTicksNS();
+    SDL_Delay((Uint32)ms);
+    t_gpu_wait_ns += SDL_GetTicksNS() - t0;
+}
+
 // ---- the game's GPU timing counters (nvnCommandBufferReportCounter, two per frame)
 // The game times its GPU work with these and drops to 30 fps when frames look slow. They used to get the host clock
 // at translation time, so our command translation counted as GPU time: busy scenes (outdoors, ~400 draws) looked slow
@@ -167,9 +178,13 @@ static int vk_counter_mode(void) {
 // (measured: Link walks twice as far per frame there) - so a 60-mode frame that takes 20 ms plays in slow motion, while
 // the 30 mode plays at full speed. The game picks its mode from these counters (GPU time per frame), as on the Switch;
 // but our frames can be slow for reasons its GPU time doesn't show (command translation, a slower CPU). So each
-// presented frame's busy time is measured (present to present, minus the time the presenting thread was blocked in
-// kernel waits and sleeps: idle - the game waits for vsync through its own threads); when
-// frames don't fit 60 (12 of the last 60 over 16.2 ms), the counters report a frame of at least PACE_SLOW_NS: the game
+// presented frame's busy time is measured: the presenting thread's own work (present to present, minus the time it was
+// blocked in kernel waits and sleeps - the game waits for vsync through its own threads - and minus its waits for the
+// GPU), or the GPU's own work per frame if that's more (timestamps around each submission: our upscaling and
+// presentation too, which the game's counters don't see). Never a wait: with V-Sync on (FIFO) the GPU's work queues
+// behind the display, so waiting for it is waiting for the display - on a 59.95 Hz display the game, at 60, filled
+// the queue and every frame's wait counted as work: "frames don't fit 60", the 30 fps mode with the GPU at 1 ms
+// (issue #151; V-Sync off was smooth). When frames don't fit 60 (12 of the last 60 over 16.2 ms), the counters report a frame of at least PACE_SLOW_NS: the game
 // takes its 30 fps mode, at full speed. Back to the real times after 2 s with headroom (busy under 13 ms on average,
 // at most 2 of the last 60 frames over). The game itself also tries 60 again now and then.
 // LARECOMP_PACE=0: off.
@@ -189,12 +204,16 @@ void vk_pace_frame(void) {
     static uint8_t over[60];
     static int idx, nover, calm;
     static double avg;  // busy ms, moving average (~20 frames)
-    uint64_t now = plat_now_ns(), w = g_blocked_ns;
-    uint64_t p = now - last, wt = w - last_wait;
+    static uint64_t last_gpu_wait, last_gpu_busy;
+    static double gpu_avg;  // the GPU's work per frame, ms, averaged over ~8 frames (its timestamps come back late)
+    uint64_t now = plat_now_ns(), w = g_blocked_ns, gwait = t_gpu_wait_ns, gbusy = gpu_busy_ns;
+    uint64_t p = now - last, wt = w - last_wait, gw = gwait - last_gpu_wait, gb = gbusy - last_gpu_busy;
     bool first = !last;
-    last = now, last_wait = w;
+    last = now, last_wait = w, last_gpu_wait = gwait, last_gpu_busy = gbusy;
     if (first || p > 100000000ull) return;  // (loading, a hitch: not a pace)
-    double busy = (p > wt ? p - wt : 0) / 1e6;
+    double own = (p > wt + gw ? p - wt - gw : 0) / 1e6;
+    gpu_avg = prof_qp ? gpu_avg + (gb / 1e6 - gpu_avg) * 0.125 : 0;
+    double busy = own > gpu_avg ? own : gpu_avg;
     avg = avg ? avg + (busy - avg) * 0.05 : busy;
     {   // the FPS overlay / stats line: per frame over half a second - the game's update (game.c), this thread's
         // work (the game's rendering and our command translation, without its waits for the GPU) and the GPU's
@@ -216,7 +235,8 @@ void vk_pace_frame(void) {
     }
     static int log = -1;  // LARECOMP_LOG_PACE=1: each frame's period, vsync wait and busy time
     if (log < 0) log = getenv("LARECOMP_LOG_PACE") != NULL;
-    if (log) LOG("[pace] period %.2f blocked %.2f busy %.2f ms\n", p / 1e6, wt / 1e6, busy);
+    if (log) LOG("[pace] period %.2f blocked %.2f GPU wait %.2f own %.2f GPU %.2f -> busy %.2f ms\n", p / 1e6, wt / 1e6,
+                 gw / 1e6, own, gpu_avg, busy);
     int o = busy > 16.2;
     stat_pace_over += o;
     nover += o - over[idx];
