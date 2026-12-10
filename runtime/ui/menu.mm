@@ -945,14 +945,14 @@ static void tab_graphics(void) {
     opt_section(settings_on_steam_deck() ? "Steam Deck" : "Steam Deck / handhelds");
     if (opt_button("Preset: steady 30 fps",
                    "Sets the Display and Graphics options for a Steam Deck (or a similar handheld): 30 fps at full "
-                   "game speed, rendered at 900p (the Switch's own) and scaled down to the screen, 4x texture "
-                   "filtering, no anti-aliasing or sharpening, the game's own model detail. The smoothest choice when "
-                   "60 isn't steady."))
+                   "game speed, rendered at 900p (the Switch's own) and scaled down to the screen, SMAA "
+                   "anti-aliasing, 4x texture filtering, no sharpening, the game's own model detail. The smoothest "
+                   "choice when 60 isn't steady."))
         settings_steam_deck_preset(30);
     if (opt_button("Preset: 60 fps",
                    "Sets the Display and Graphics options for 60 fps on a Steam Deck: rendered at 900p (the Switch's "
                    "own) and scaled down to the screen - at lower resolutions fine texture shimmers in a faint grid as "
-                   "the camera turns - 2x texture filtering, no anti-aliasing or sharpening, the game's own model "
+                   "the camera turns - SMAA anti-aliasing, 2x texture filtering, no sharpening, the game's own model "
                    "detail. Turn on Show FPS to see whether it holds 60 where you play; if not, the 30 fps preset is "
                    "smoother."))
         settings_steam_deck_preset(60);
