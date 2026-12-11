@@ -14,10 +14,13 @@ Pull requests that include Nintendo files can't be merged. Screenshots and short
 
 ### Bug reporting; Feature requests
 
-Please report bugs and request features with the forms on [Issues](https://github.com/gminustwo/primerecomp/issues/new/choose).
+Please report bugs with the form on [Issues](https://github.com/gminustwo/primerecomp/issues/new/choose).
 A bug report needs the log of the run where the problem happened (`primerecomp.log`, or `primerecomp.previous.log` if
 PrimeRecomp was started again since): [Reporting a problem](README.md#reporting-a-problem) says where it is and what
 else helps.
+
+Request features on [Discussions > Ideas](https://github.com/gminustwo/primerecomp/discussions/new?category=ideas),
+where others can upvote them. If someone asked already, upvote theirs instead.
 
 ## Building
 
