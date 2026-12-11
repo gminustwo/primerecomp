@@ -679,6 +679,7 @@ static void commit_files(HostFs *fs) {
         }
 #endif
         LOG("[save] committed %s (%lld bytes)\n", path, (long long)sb.st_size);
+        if (fs->journaled) { extern void save_here_committed(const char *); save_here_committed(path); }
     }
     fs->npending = 0;
 }
@@ -740,7 +741,11 @@ static void file(Service *s, IpcReq *req, IpcResp *resp) {
             LOG("[save] read %s off %lld size %lld -> guest %llx\n", f->path, (long long)off, (long long)size, (unsigned long long)b->addr);
             // (a save loaded: what it holds isn't earned again - runtime/hle/achievements.c)
             const char *name = strrchr(f->path, '/');
-            if (off == 0 && n > 0 && name && !strcmp(name + 1, "save.bin")) achievements_save_read();
+            if (off == 0 && n > 0 && name && !strcmp(name + 1, "save.bin")) {
+                achievements_save_read();
+                extern void save_here_save_read(void);  // (runtime/hle/saveanywhere.c: back to the saved spot)
+                save_here_save_read();
+            }
         }
         OUT(int64_t, 0) = n < 0 ? 0 : n;
         resp_size(resp, 8);

@@ -35,6 +35,8 @@ void controls_bindings_draw(float scale);  // controls_ui.mm
 #include "../discord.h"
 #include "../report.h"
 #include "../save_sync.h"
+void save_here_request(void);        // runtime/hle/saveanywhere.c
+const char *save_here_status(void);
 }
 // (runtime/ui/achievements_ui.mm)
 void progress_tab(float scale);      // (runtime/ui/achievements_ui.mm: completion)
@@ -220,6 +222,10 @@ bool menu_handle_event(const SDL_Event *e) {
                 LOG("[menu] %s by key %s\n", g_open.load() ? "closed" : "opened", SDL_GetScancodeName(e->key.scancode));
                 set_open(!g_open.load());  // (Esc with the menu open goes to ImGui below: it cancels a field)
             }
+            return true;
+        }
+        if (!e->key.repeat && e->key.scancode == SDL_SCANCODE_F5) {  // Save here (runtime/hle/saveanywhere.c)
+            if (!typing) save_here_request();
             return true;
         }
         if (!e->key.repeat && (e->key.scancode == SDL_SCANCODE_F11 ||
@@ -1458,6 +1464,20 @@ static void tab_quit(float scale, bool in_game) {
     snprintf(d1, sizeof d1, "Leaves the game for the PrimeRecomp start screen (PLAY starts it again).%s", lost);
     snprintf(d2, sizeof d2, "Closes PrimeRecomp.%s", lost);
     opt_begin("##quit", scale);
+    opt_section("Save");  // (runtime/hle/saveanywhere.c)
+    if (!in_game) opt_disable_next();
+    if (opt_action("Save here", save_here_status(),
+                   in_game ? "Saves your game now, in this room, as a save station does (F5 on a keyboard), with "
+                             "everything you have now. Loading it starts you in this room: where you stood (Back to "
+                             "the same spot) or at the room's start point.\n\nNot during a cutscene, a load or the "
+                             "pause screens. Best away from a boss fight."
+                           : "Saves while you're playing.",
+                   false))
+        save_here_request();
+    opt_toggle("Back to the same spot", &g_settings.save_here_exact, true,
+               "On: loading a save made with Save here puts you back where you stood. Off: at the room's start point, "
+               "as the game does.\n\nA save made in the Morph Ball, or one from a save station, always starts at the "
+               "room's start point.");
     opt_section("Quit");
     if (!ask) {
         if (!in_game) opt_disable_next();  // (already on it)
