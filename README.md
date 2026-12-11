@@ -10,7 +10,7 @@ Linux, including the Steam Deck. The game's code is statically recompiled.
 
 Chat and news: the project's Discord server, https://discord.gg/CdwFjGCEGf (also **DISCORD** on the start screen; bug
 reports go on [Issues](https://github.com/gminustwo/primerecomp/issues), below, and feature requests on
-[Discussions](https://github.com/gminustwo/primerecomp/discussions/categories/ideas)).
+[Discussions](https://github.com/gminustwo/primerecomp/discussions/categories/feature-requests)).
 To support the project: [Buy Me a Coffee](https://buymeacoffee.com/rengar) (also **BUY ME A COFFEE** on the start
 screen).
 
@@ -305,7 +305,8 @@ hand:
   in `positions.txt` and the log.
 - **Your save** can help too: zip up the `save` folder, in the same folder.
 
-Ideas and feature requests go on [Discussions > Ideas](https://github.com/gminustwo/primerecomp/discussions/categories/ideas)
+Ideas and feature requests go on
+[Discussions > Feature Requests](https://github.com/gminustwo/primerecomp/discussions/categories/feature-requests)
 instead, where others can upvote them; if someone asked already, upvote theirs.
 
 ## Credits

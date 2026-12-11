@@ -19,7 +19,7 @@ A bug report needs the log of the run where the problem happened (`primerecomp.l
 PrimeRecomp was started again since): [Reporting a problem](README.md#reporting-a-problem) says where it is and what
 else helps.
 
-Request features on [Discussions > Ideas](https://github.com/gminustwo/primerecomp/discussions/new?category=ideas),
+Request features on [Discussions > Feature Requests](https://github.com/gminustwo/primerecomp/discussions/new?category=feature-requests),
 where others can upvote them. If someone asked already, upvote theirs instead.
 
 ## Building
