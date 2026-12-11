@@ -1548,6 +1548,39 @@ uint32_t vk_render_layers(NvnTexture *t, const NvnTextureView *v, bool has_view)
     return ly0 + nly > b->layers ? b->layers - ly0 : nly;
 }
 
+// The format a texture the shaders read is viewed as. The translation declares every texture a float sampler (Maxwell's
+// TEX returns a texel's bits and the shader decides what they are), so an integer texture is viewed as the float format
+// of its size: the same bits come back. Read through its own format, an integer texture behind a float sampler is
+// undefined (the validation layer's VUID-vkCmdDrawIndexed-format-07753). The game's models read their lights from such
+// textures (646x32 R32_UINT, 1x1 RGBA32_UINT; read as zero, the intro's asteroids are drawn black): Samus, the gunship
+// and crates drawn black on NVIDIA drivers from 617 and on Intel (issues #149, #152, #159) - the bits came back changed
+// there, likely. On OpenGL an integer texture with a linear filter is incomplete, read as zero (vkgl makes its views
+// with the view's format too).
+// Narrower integer formats have no float format that keeps their bits: read as they are (logged once).
+static VkFormat sampled_format(VkFormat f) {
+    switch (f) {
+    case VK_FORMAT_R32_UINT: case VK_FORMAT_R32_SINT: f = VK_FORMAT_R32_SFLOAT; break;
+    case VK_FORMAT_R32G32_UINT: case VK_FORMAT_R32G32_SINT: f = VK_FORMAT_R32G32_SFLOAT; break;
+    case VK_FORMAT_R32G32B32A32_UINT: case VK_FORMAT_R32G32B32A32_SINT: f = VK_FORMAT_R32G32B32A32_SFLOAT; break;
+    case VK_FORMAT_R8_UINT: case VK_FORMAT_R8_SINT: case VK_FORMAT_R8G8_UINT: case VK_FORMAT_R8G8_SINT:
+    case VK_FORMAT_R8G8B8A8_UINT: case VK_FORMAT_R8G8B8A8_SINT: case VK_FORMAT_R16_UINT: case VK_FORMAT_R16_SINT:
+    case VK_FORMAT_R16G16_UINT: case VK_FORMAT_R16G16_SINT: case VK_FORMAT_R16G16B16A16_UINT:
+    case VK_FORMAT_R16G16B16A16_SINT: case VK_FORMAT_A2B10G10R10_UINT_PACK32: {
+        static uint64_t seen;  // (one line per format)
+        uint64_t bit = 1ull << (f & 63);
+        if (!(seen & bit)) {
+            seen |= bit;
+            LOG("[tex] a shader reads an integer texture (Vulkan format %d) through a float sampler: undefined\n", (int)f);
+        }
+        return f;
+    }
+    default: return f;
+    }
+    static bool said;
+    if (!said) said = true, LOG("[tex] integer textures are read through float views of the same size (issue #149)\n");
+    return f;
+}
+
 VkImageView vk_view(NvnTexture *t, const NvnTextureView *v, bool has_view, bool render, int want_textype) {
     TexBackend *b = vk_tex(t, render);
     if (!has_view) v = NULL;
@@ -1593,6 +1626,7 @@ VkImageView vk_view(NvnTexture *t, const NvnTextureView *v, bool has_view, bool 
             sw.a = VK_COMPONENT_SWIZZLE_ONE;
         }
     }
+    fmt = sampled_format(fmt);
     VkImageViewType want = view_type_for(want_textype);
     VkImageViewType have = b->base_type;
     if (b->samples > 1) return vk_dummy_view(want_textype);  // multisampled images can't be sampled as 2D
