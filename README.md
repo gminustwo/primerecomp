@@ -9,7 +9,8 @@
 Linux, including the Steam Deck. The game's code is statically recompiled.
 
 Chat and news: the project's Discord server, https://discord.gg/CdwFjGCEGf (also **DISCORD** on the start screen; bug
-reports and feature requests go on [Issues](https://github.com/gminustwo/primerecomp/issues), below).
+reports go on [Issues](https://github.com/gminustwo/primerecomp/issues), below, and feature requests on
+[Discussions](https://github.com/gminustwo/primerecomp/discussions/categories/ideas)).
 To support the project: [Buy Me a Coffee](https://buymeacoffee.com/rengar) (also **BUY ME A COFFEE** on the start
 screen).
 
@@ -275,9 +276,9 @@ with the log of the run you pick - this run's, or the run before's after a crash
 (a code to enter at github.com/login/device), so the report is yours: GitHub tells you of replies, and you can add
 screenshots there. In the log it sends, your home folder is written as `~` (`%USERPROFILE%` on Windows).
 
-Or open an issue on the [Issues](https://github.com/gminustwo/primerecomp/issues/new/choose) page and pick **Bug report**
-(or **Feature request** for an idea): the form asks for what helps. Please check the open issues first, and report one
-problem per issue. What to have at hand:
+Or open an issue on the [Issues](https://github.com/gminustwo/primerecomp/issues/new/choose) page and pick **Bug report**:
+the form asks for what helps. Please check the open issues first, and report one problem per issue. What to have at
+hand:
 
 - **The version**: in the lower right corner of the start screen, e.g. "Version 0.2.1". A newer version may already
   fix it: the start screen offers it (**UPDATE TO ...**).
@@ -303,6 +304,9 @@ problem per issue. What to have at hand:
   saves a capture of that frame in `build/f9_<frame>/` in PrimeRecomp's folder (zip it up). **F8** notes your position
   in `positions.txt` and the log.
 - **Your save** can help too: zip up the `save` folder, in the same folder.
+
+Ideas and feature requests go on [Discussions > Ideas](https://github.com/gminustwo/primerecomp/discussions/categories/ideas)
+instead, where others can upvote them; if someone asked already, upvote theirs.
 
 ## Credits
 

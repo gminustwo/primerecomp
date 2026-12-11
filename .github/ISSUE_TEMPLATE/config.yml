@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Feature request
+    url: https://github.com/gminustwo/primerecomp/discussions/new?category=ideas
+    about: Ideas and requests go to Discussions, where others can upvote them. Issues are for bugs.
   - name: Latest release and its notes
     url: https://github.com/gminustwo/primerecomp/releases/latest
     about: The newest version and what it fixed. Your problem may already be solved there.
