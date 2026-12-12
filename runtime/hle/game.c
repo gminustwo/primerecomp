@@ -261,10 +261,15 @@ void game_pace_present(int interval) {
 // state manager in x0; every register is put back afterwards.
 static void debug_teleport(Cpu *c);
 
-int rt_skip_cinematics(void) {  // (also CCameraManager::CheckForCinematicSkip: tools/patches.py)
+static int skip_cinematics_env(void) {
     static int skip = -1;
     if (skip < 0) skip = getenv("LARECOMP_SKIP_CINEMATICS") && atoi(getenv("LARECOMP_SKIP_CINEMATICS")) ? 1 : 0;
     return skip;
+}
+int rt_skip_cinematics(void) {  // (CCameraManager::CheckForCinematicSkip: tools/patches.py - a cutscene is playing)
+    extern void save_here_cinematic_frame(void);  // (runtime/hle/saveanywhere.c: no saving in one)
+    save_here_cinematic_frame();
+    return skip_cinematics_env();
 }
 
 // Field of view (Video tab, g_settings.fov): the first-person camera's vertical FOV, 55 degrees in the game (86
@@ -1305,13 +1310,15 @@ void rt_debug_autosave(Cpu *c) {
     wide_frame(c);
     extern void cheats_frame(Cpu *c);  // runtime/hle/cheats.c
     cheats_frame(c);
+    extern void save_here_frame(Cpu *c);  // runtime/hle/saveanywhere.c (F1 -> Quit -> Save here, F5)
+    save_here_frame(c);
     // Every cutscene skippable, as on a second playthrough (CGameState::mCinematicForceSkippableOverride, which
     // IsCinematicSkippable checks first): the Gameplay tab's "Skip any cutscene", or (debug) LARECOMP_SKIP_CINEMATICS=1,
     // which also skips them (rt_skip_cinematics) - the intro replay reaches the landing site at frame ~5000 instead of
     // ~12000. Written each frame while on; turning it off puts the game's 0 back once.
     {
         static int was;
-        int on = rt_skip_cinematics() || g_settings.skippable_cutscenes;
+        int on = skip_cinematics_env() || g_settings.skippable_cutscenes;
         if (on || was) *(uint8_t *)(uintptr_t)guest_sym("_ZN10CGameState32mCinematicForceSkippableOverrideE") = (uint8_t)on;
         was = on;
     }
