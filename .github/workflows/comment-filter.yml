@@ -1,0 +1,31 @@
+# Removes comments that pass malware off as a fix ("open PowerShell and paste this") and stars out foul language. The
+# rules are shared by all gminustwo repositories: https://github.com/gminustwo/.github/tree/main/comment-filter
+#
+# Started by hand (Actions tab), it checks everything already posted here; as a dry run (the default) it changes nothing.
+name: Comment filter
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+  discussion:
+    types: [created, edited]
+  discussion_comment:
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only say what would be done
+        type: boolean
+        default: true
+permissions: {}
+
+jobs:
+  filter:
+    permissions:
+      issues: write
+      pull-requests: write
+      discussions: write
+    uses: gminustwo/.github/.github/workflows/comment-filter.yml@main
+    with:
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
