@@ -58,6 +58,7 @@ Settings g_settings = {
     .mouse_aim = true,
     .mouse_sens = 1.0f,
     .key_turn_ease = 0.2f,
+    .save_here_exact = true,
     .wiimote = true,
     .wiimote_area = 0.5f,
     .wiimote_smooth = 0.3f,
@@ -271,6 +272,7 @@ void settings_load(void) {
         else if (!strcmp(key, "infinite_missiles")) g_settings.inf_missiles = atoi(val) != 0;
         else if (!strcmp(key, "infinite_power_bombs")) g_settings.inf_power_bombs = atoi(val) != 0;
         else if (!strcmp(key, "moon_jump")) g_settings.moon_jump = atoi(val) != 0;
+        else if (!strcmp(key, "save_here_exact")) g_settings.save_here_exact = atoi(val) != 0;
         else if (!strcmp(key, "unlock_hard")) g_settings.unlock_hard = atoi(val) != 0;
         else if (!strcmp(key, "wiimote")) g_settings.wiimote = atoi(val) != 0;
         else if (!strcmp(key, "wiimote_mid")) sscanf(val, "%f %f", &g_settings.wiimote_mid[0], &g_settings.wiimote_mid[1]);
@@ -453,6 +455,7 @@ static void write_settings(void *o) {
             g_settings.hint_seconds, g_settings.hint_on_l3, g_settings.inf_energy, g_settings.inf_missiles,
             g_settings.inf_power_bombs);
     put(o, "moon_jump = %d\n", g_settings.moon_jump);
+    put(o, "save_here_exact = %d\n", g_settings.save_here_exact);
     put(o, "unlock_hard = %d\n", g_settings.unlock_hard);
     put(o, "wiimote = %d\nwiimote_mid = %.4f %.4f\nwiimote_area = %.2f\nwiimote_smooth = %.2f\n", g_settings.wiimote,
             g_settings.wiimote_mid[0], g_settings.wiimote_mid[1], g_settings.wiimote_area, g_settings.wiimote_smooth);

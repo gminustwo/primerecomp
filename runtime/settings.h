@@ -144,6 +144,8 @@ typedef struct {
     bool inf_missiles;   // Cheats: missiles stay full
     bool inf_power_bombs;  // Cheats: power bombs stay full
     bool moon_jump;      // Cheats: holding jump (B) lifts Samus at a steady speed, however high (runtime/hle/cheats.c)
+    bool save_here_exact;  // Quit tab: a save made with Save here loads where Samus stood, not at the room's start
+                           // point (runtime/hle/saveanywhere.c)
     bool unlock_hard;    // Cheats: the new-game Difficulty screen lists Hard without the game finished (issue #64;
                          // runtime/hle/cheats.c rt_frontend_think) - the game saves the unlock, as after a finish
     bool wiimote;        // a Wii Remote (+ Nunchuk) is used when one is found (runtime/hle/wiimote.c)
