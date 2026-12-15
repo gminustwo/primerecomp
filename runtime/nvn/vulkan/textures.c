@@ -171,7 +171,11 @@ static bool format_supports(VkFormat f, VkFormatFeatureFlags want) {
 // ================================================================== output resolution / per-frame clears
 // (The rules of LAS Recomp's Metal renderer.)
 static float g_rs_x = 1, g_rs_y = 1;
-void renderer_set_scale(float sx, float sy) { g_rs_x = sx; g_rs_y = sy; }
+static uint32_t g_rs_gen;  // a new one each time the scale changes: targets check whether they're scaled (tex_backend_for)
+void renderer_set_scale(float sx, float sy) {
+    if (sx != g_rs_x || sy != g_rs_y) g_rs_gen++;
+    g_rs_x = sx, g_rs_y = sy;
+}
 
 // HDR output (hdr.c), set at each present like the scale: the game's full-size 8-bit sRGB render targets - the one
 // it tonemaps into and draws its visor, anti-aliasing and HUD on, which it presents, and its anti-aliasing's copy -
@@ -191,13 +195,18 @@ uint64_t renderer_present_count(void);
 // at a time. Scaled, each step skipped texels, breaking into a grid (2160p frigate lights; sub-900p fog/lighting,
 // issue #104); at the game's size they're what the Switch draws. (test) LARECOMP_SCALE_SMALL=1: scaled as before.
 static bool tex_scalable(const NvnTexture *t) {
-    if (getenv("LARECOMP_NO_SCALE")) return false;
-    if (t->target != 1 || t->samples > 1 || !(t->flags & 8) || t->width < 32 || t->height < 16) return false;
-    static int small = -1;
-    if (small < 0) small = getenv("LARECOMP_SCALE_SMALL") != NULL;
-    if ((t->width < 480 || (t->width < 960 && g_rs_y < 0.99f)) && !small) return false;
+    static int off = -1, small = -1;
+    if (off < 0) off = getenv("LARECOMP_NO_SCALE") != NULL, small = getenv("LARECOMP_SCALE_SMALL") != NULL;
+    if (off || t->target != 1 || t->samples > 1 || !(t->flags & 8) || t->width < 32 || t->height < 16) return false;
     float a = (float)t->width / (float)t->height;
-    return a > 1.74f && a < 1.81f;
+    if (a <= 1.74f || a >= 1.81f || ((t->width < 480 || (t->width < 960 && g_rs_y < 0.99f)) && !small)) {
+        static int said;
+        if (t->width >= 480 && t->width < 960 && a > 1.74f && a < 1.81f && !small && said < 4)
+            said++, LOG("[scale] %ux%u target kept at the game's size (half-size, below 900p: issue #104)\n", t->width,
+                        t->height);
+        return false;
+    }
+    return true;
 }
 
 bool renderer_texture_first_write(NvnTexture *t) {
@@ -522,10 +531,20 @@ static void share_unlink(TexBackend *b) {
 static TexBackend *tex_backend_for(NvnTexture *t, bool gpu_write) {
     TexBackend *b = t->backend;
     if (b) {
+        // the output resolution changed: a half-size target crossing 900p is scaled from now on, or no longer
+        // (tex_scalable) - checked once per change, not at every use
+        if (b->rs_gen != g_rs_gen) {
+            b->rs_gen = g_rs_gen;
+            bool sc = tex_scalable(t);
+            if (sc != b->scalable) {
+                b->scalable = sc;
+                destroy_image(b);
+                create_image(t, b, true);
+                return b;
+            }
+        }
         // output resolution changed, or HDR output turned on or off: reallocate
-        bool sc = tex_scalable(t);
-        if (b->scalable != sc || (sc && (b->sx != g_rs_x || b->sy != g_rs_y || b->hdr != hdr_target(t, b)))) {
-            b->scalable = sc;
+        if (b->scalable && (b->sx != g_rs_x || b->sy != g_rs_y || b->hdr != hdr_target(t, b))) {
             if (b->hdr != hdr_target(t, b))
                 LOG("[hdr] frame %llu: %p %ux%u f%#x made %s\n", (unsigned long long)renderer_present_count(), (void *)t,
                     t->width, t->height, t->format, b->hdr ? "RGBA8 again" : "RGBA16F");
@@ -548,6 +567,7 @@ static TexBackend *tex_backend_for(NvnTexture *t, bool gpu_write) {
     } else {
         b = calloc(1, sizeof *b);
         b->scalable = tex_scalable(t);
+        b->rs_gen = g_rs_gen;
         extern uint64_t prof_up_ns, prof_img_ns;
         uint64_t pt0 = prof_up_ns != ~0ull ? SDL_GetTicksNS() : 0;
         create_image(t, b, gpu_write || b->scalable);
