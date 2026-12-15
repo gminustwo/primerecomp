@@ -237,11 +237,14 @@ static void pick_device(void) {
         VkPhysicalDeviceProperties2 p2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &dp};
         vkGetPhysicalDeviceProperties2(g_vk.phys, &p2);
         LOG("[vk] driver %s: %s\n", dp.driverName, dp.driverInfo);
-        // (RADV names the chip: "(RADV NAVI33)", "(RADV GFX1103_R1)", "(RADV GFX1201)"; RDNA 2 is NAVI2x / VANGOGH,
-        // RDNA 4 GFX12xx)
+        // (RADV names the chip: "(RADV NAVI33)", "(RADV GFX1201)"; RDNA 2 is NAVI2x / VANGOGH, RDNA 4 GFX12xx. The RDNA 3
+        // APUs were "GFX1103_R1", "GFX1150"...; newer Mesa calls them by code name: PHOENIX (the 780M: ROG Ally),
+        // STRIX1 (the 890M: "(RADV STRIX1)" with Mesa 26.3.1, where the glow's dark blocks of issue #155 came back -
+        // issues #179 and #189), STRIX_HALO, KRACKAN1.)
         const char *n = g_vk.props.deviceName;
+        bool rdna3 = strstr(n, "NAVI3") || strstr(n, "GFX11") || strstr(n, "PHOENIX") || strstr(n, "STRIX") || strstr(n, "KRACKAN");
         if (dp.driverID == VK_DRIVER_ID_MESA_RADV)
-            g_vk.radv_rdna = (strstr(n, "NAVI4") || strstr(n, "GFX12")) ? 4 : (strstr(n, "NAVI3") || strstr(n, "GFX11")) ? 3 : 0;
+            g_vk.radv_rdna = (strstr(n, "NAVI4") || strstr(n, "GFX12")) ? 4 : rdna3 ? 3 : 0;
     }
 }
 
