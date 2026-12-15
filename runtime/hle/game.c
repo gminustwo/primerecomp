@@ -42,6 +42,21 @@ uint32_t rt_sim_step_bits(int negative) {
     return negative ? b | 0x80000000u : b;
 }
 
+// CExplosionMP1::Think's step for an effect made for a 60 Hz clock (tools/patches.py, 0x7000d0e494 `fmov d1, x9`): with
+// its weapon's FC60 flag (of the player's shots only Ice, Missile and Super Missile: SamGunFxMP1.pak) the explosion's
+// effect advances by a fixed (double)(float)1/60 a tick instead of the tick's dt - at 240 ticks a second it played out
+// 4 times too fast (issue #187: Ice Beam and missile impacts gone at once). d1 = the tick's step, as a double: bit for
+// bit the game's 1/60 at 60 and 30 fps.
+uint64_t rt_explosion_step(void) {
+    uint32_t sb = rt_sim_step_bits(0);
+    float s;
+    memcpy(&s, &sb, 4);
+    double d = s;
+    uint64_t r;
+    memcpy(&r, &d, 8);
+    return r;
+}
+
 // CPlayerMP1::GetDampedClampedVelocityWR's air drag (tools/patches.py, 0x7000cee3ec `fmul s8, s0, s1`): s0 = Samus'
 // horizontal speed / her mass, s1 = 3.5 - the speed she loses this tick in the air after a jump, which the game takes
 // per tick. Times the tick's share of 1/60 s, as the function's other friction is (dt * 60): at 120 she slowed twice

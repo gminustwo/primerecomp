@@ -49,6 +49,12 @@ PATCHES[0x7000cee3ec] = lambda gen, a: '{ extern void rt_air_drag(Cpu *); rt_air
 # (runtime/hle/game.c rt_ball_top_speed): unchanged at 60.
 PATCHES[0x7000cf1a10] = lambda gen, a: '{ extern void rt_ball_top_speed(Cpu *); rt_ball_top_speed(c); }'
 
+# CExplosionMP1::Think (each tick of an explosion): with its weapon's FC60 flag (Ice, Missile, Super Missile) it advanced
+# its effect by a fixed 1/60 s, the double 0x3f91111120000000 (`fmov d1, x9`, then `fcsel d0, d0, d1, eq` at
+# 0x7000d0e4a8), not the tick's dt: 4 times too fast at 240 (issue #187). d1 = the tick's step instead
+# (runtime/hle/game.c rt_explosion_step): unchanged at 60.
+PATCHES[0x7000d0e494] = lambda gen, a: '{ extern uint64_t rt_explosion_step(void); c->v[1] = (__uint128_t)rt_explosion_step(); }'
+
 # CStateManager::BeginFrame (every gameplay frame; it also steps a running autosave): `mov x19, x0`, then the
 # runtime's debug autosave (runtime/hle/game.c rt_debug_autosave, LARECOMP_AUTOSAVE_AT) - saving tested without
 # reaching a save station.
