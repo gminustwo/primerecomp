@@ -3759,6 +3759,10 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
 // find it through gbase as on macOS (gmem_windowed) and it is the 2 GB ending at the top of the game's memory pools:
 // the bottom 2 GB, as before, left out every pool above it - Samus' shadow (transform feedback into a buffer ~2.9 GB
 // into the heap: xfb_layout) was missing on AMD cards (issue #40). Vertex / index data outside the window is copied.
+// A grown window stays within that size too (gmem_clamp): it kept all it had covered, so a pool made above it took it
+// past the device's 4 GB with Game memory at 6 GB - 4094 then 4222 MB on NVIDIA's Linux driver, where Samus and the
+// enemies turned black after a while and a restart cleared it (issue #149), 4095 then 4223 MB on RADV, whose next
+// submission failed ("not enough memory for command submission", device lost - issue #180). Now its bottom goes.
 // LARECOMP_VK_NO_GMEM=1: no import, reads return zero.
 // Where the heap is shareable memory (Linux with udmabuf, platform.h plat_guest_shared) it is imported as dma-bufs
 // instead, 64 MB pieces bound into one sparse buffer: a host-pointer import is an amdgpu userptr buffer, whose every
@@ -3982,6 +3986,19 @@ static bool gmem_import(uint64_t base, uint64_t size) {
 // macOS window was 2 GB in the Chozo Ruins (issue #75: +1024 to +3072 MB in its 64 MB steps). So the top is the pools'
 // top + 16 MB rounded up to 64 MB: +3072 MB, the window +1024 to +3072 MB. Ending at the heap's top (+1280 MB up)
 // would leave pools out already after the intro.
+// A window [*lo, *hi) kept within the device's most (g_vk.max_alloc): where it is larger, (windowed, not macOS) its
+// top - the pools -, else its bottom (shaders address the heap from its start; macOS as before)
+static void gmem_clamp(uint64_t *lo, uint64_t *hi) {
+    uint64_t cap = g_vk.max_alloc & ~0xFFFFull;
+    if (!cap || *hi - *lo <= cap) return;
+    if (gmem_windowed() && !GMEM_WINDOW) *lo = *hi - cap;
+    else *hi = *lo + cap;
+    static bool said;
+    if (!said) said = true, LOG("[vk] guest heap import limited to %llu MB (the most the device takes in one buffer): heap "
+                                "+%llu MB to +%llu MB\n", (unsigned long long)((*hi - *lo) >> 20),
+                                (unsigned long long)(*lo >> 20), (unsigned long long)(*hi >> 20));
+}
+
 static bool gmem_want(uint64_t *lo, uint64_t *hi) {
     uint64_t l = 0, h = (kernel_heap_size() + 0xFFFF) & ~0xFFFFull;
     if (h > HEAP_MAX) h = HEAP_MAX;
@@ -3993,19 +4010,18 @@ static bool gmem_want(uint64_t *lo, uint64_t *hi) {
         if (GMEM_WINDOW) l = pl & ~(GMEM_PIECE - 1);
     }
     if (h <= l) return false;  // (no heap yet, or pools past it)
-    uint64_t cap = g_vk.max_alloc & ~0xFFFFull;
-    if (cap && h - l > cap) {
-        // (windowed, not macOS) the top: the pools; else the bottom (shaders address the heap from its start; macOS
-        // as before: a window there only grows, from the top down - gmem_grow keeps the old one past this size)
-        if (gmem_windowed() && !GMEM_WINDOW) l = h - cap;
-        else h = l + cap;
-        static bool said;
-        if (!said) said = true, LOG("[vk] guest heap import limited to %llu MB (the device's largest allocation): heap +%llu MB "
-                                    "to +%llu MB\n", (unsigned long long)((h - l) >> 20), (unsigned long long)(l >> 20),
-                                    (unsigned long long)(h >> 20));
-    }
+    gmem_clamp(&l, &h);
     *lo = l, *hi = h;
     return h > l;
+}
+
+// The window to grow to from the current one: it keeps what it covered, as far as the device's most allows (gmem_clamp).
+// False: no change.
+static bool gmem_grown(uint64_t *lo, uint64_t *hi) {
+    if (gmem_base < *lo) *lo = gmem_base;
+    if (gmem_base + gmem_size > *hi) *hi = gmem_base + gmem_size;
+    gmem_clamp(lo, hi);
+    return *lo != gmem_base || *hi != gmem_base + gmem_size;
 }
 
 static uint64_t gmem_tried_lo, gmem_tried_hi;  // the window last attempted (gmem_info: not again and again)
@@ -4019,11 +4035,8 @@ static VkDescriptorBufferInfo gmem_info(void) {
     if (gmem_ndead) gmem_free_dead(false);
     uint64_t lo, hi;
     // (macOS: only the first window is made here, with draws recorded - gmem_grow grows it, between command lists)
-    if (!off && !(GMEM_WINDOW && gmem_buf) && gmem_want(&lo, &hi) && (!gmem_buf || lo < gmem_base || hi > gmem_base + gmem_size)) {
-        if (gmem_buf) {  // (a window only grows: what it covered stays covered)
-            if (gmem_base < lo) lo = gmem_base;
-            if (gmem_base + gmem_size > hi) hi = gmem_base + gmem_size;
-        }
+    if (!off && !(GMEM_WINDOW && gmem_buf) && gmem_want(&lo, &hi) && (!gmem_buf || lo < gmem_base || hi > gmem_base + gmem_size) &&
+        (!gmem_buf || gmem_grown(&lo, &hi))) {
         if ((lo != gmem_tried_lo || hi != gmem_tried_hi) && (gmem_tried_lo = lo, gmem_tried_hi = hi, !gmem_import(lo, hi - lo))) {
             if (!gmem_buf) {
                 LOG("[vk] guest heap import failed (%llu MB): shader global memory reads return zero\n", (unsigned long long)((hi - lo) >> 20));
@@ -4063,9 +4076,7 @@ static VkDescriptorBufferInfo gmem_info(void) {
 static void gmem_grow(void) {
 #if GMEM_WINDOW
     uint64_t lo, hi;
-    if (!gmem_buf || !gmem_want(&lo, &hi) || (lo >= gmem_base && hi <= gmem_base + gmem_size)) return;
-    if (gmem_base < lo) lo = gmem_base;  // (a window only grows: what it covered stays covered)
-    if (gmem_base + gmem_size > hi) hi = gmem_base + gmem_size;
+    if (!gmem_buf || !gmem_want(&lo, &hi) || (lo >= gmem_base && hi <= gmem_base + gmem_size) || !gmem_grown(&lo, &hi)) return;
     if (lo == gmem_tried_lo && hi == gmem_tried_hi) return;  // (that one failed: not again and again)
     gmem_tried_lo = lo, gmem_tried_hi = hi;
     uint64_t t0 = SDL_GetTicksNS(), base = gmem_base, size = gmem_size;

@@ -194,6 +194,11 @@ static void pick_device(void) {
         VkPhysicalDeviceProperties2 p2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &m3};
         vkGetPhysicalDeviceProperties2(g_vk.phys, &p2);
         g_vk.max_alloc = m3.maxMemoryAllocationSize < m4.maxBufferSize ? m3.maxMemoryAllocationSize : m4.maxBufferSize;
+        // ... and the most a shader may read of one storage buffer, as the heap window is bound: 4 GB on NVIDIA, whose
+        // largest allocation on Windows is larger: with Game memory at 8 GB the window was 6 GB there, past that range
+        // (issue #188).
+        uint64_t ssbo = p2.properties.limits.maxStorageBufferRange;
+        if (ssbo && ssbo < g_vk.max_alloc) g_vk.max_alloc = ssbo;
         const char *e = getenv("LARECOMP_VK_MAX_ALLOC_MB");  // (test: a smaller device's limit - AMD's Windows driver: 2048)
         if (e && atoi(e) > 0 && ((uint64_t)atoi(e) << 20) < g_vk.max_alloc) g_vk.max_alloc = (uint64_t)atoi(e) << 20;
     }
