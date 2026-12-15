@@ -743,8 +743,8 @@ static void file(Service *s, IpcReq *req, IpcResp *resp) {
             const char *name = strrchr(f->path, '/');
             if (off == 0 && n > 0 && name && !strcmp(name + 1, "save.bin")) {
                 achievements_save_read();
-                extern void save_here_save_read(void);  // (runtime/hle/saveanywhere.c: back to the saved spot)
-                save_here_save_read();
+                extern void save_here_save_read(const char *);  // (runtime/hle/saveanywhere.c: back to the saved spot)
+                save_here_save_read(f->path);
             }
         }
         OUT(int64_t, 0) = n < 0 ? 0 : n;
