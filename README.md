@@ -90,6 +90,9 @@ screen).
   loads, seen on the pause screen's Samus and in
   cutscenes
 - No HUD (F1 menu, Gameplay tab: HUD): just the world and the arm cannon, for screenshots and a clean view
+- Save here (F1 menu, Quit tab, or F5 on a keyboard): saves the game in the room you're in, not only at a save
+  station; loading it puts you back where you stood (Back to the same spot, on by default) or at the room's
+  start point. Not during a cutscene or the frigate's self-destruct countdown
 - Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, moon jump (hold jump to keep rising),
   a hint timer that cuts the game's
   15-40 minute wait for a hint down to as little as a second, and L3 held (keyboard: H) to show the next hint at once;
