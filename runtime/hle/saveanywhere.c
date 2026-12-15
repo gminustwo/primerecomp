@@ -29,7 +29,7 @@
 #define GUEST_PTR_OK(p) ((p) >= GUEST_LO && (p) < GUEST_HI && !((p) & 7))
 #define CINEMATIC_FRAMES 30   // (a cutscene seen this recently: no save - checked each frame of one, at any rate)
 #define REQUEST_FRAMES 120    // (a request not run within this many frames - no game running - is dropped)
-#define SETTLE_FRAMES 45      // (after a load: frames of play in the saved room before the teleport - its collision up)
+#define SETTLE_FRAMES 120     // (after a load: frames of play in the saved room before the teleport - its collision up)
 #define GIVE_UP_FRAMES 900    // (after a load: frames of play without reaching the saved room, then no teleport)
 #define COMMIT_FRAMES 600     // (a save of ours not committed within this many frames: the game didn't save)
 #define SPOT_NAME "save_here.txt"
