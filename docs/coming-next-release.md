@@ -18,8 +18,20 @@ edges are a little rougher there). RX 9000 cards (RDNA 4) showed the same on the
 stair-stepped pixels along every glowing edge - door rims, the arm cannon's stripes, holograms - from the
 edge-smoothing pass over the visor's glow. v0.2.0 leaves out the map's pass on RX 7000 and RX 9000 cards with
 RADV, and the glow's pass on RX 9000 cards; v0.2.1 leaves the glow's pass out on RX 7000 cards too
-([#155](https://github.com/gminustwo/primerecomp/issues/155)). The cause in the driver is still unknown. If you still see the blocks or
-dark edges, please add your `primerecomp.log` to the issue.
+([#155](https://github.com/gminustwo/primerecomp/issues/155)), and v0.2.2 on the RDNA 3 chips in laptops and handhelds
+(Radeon 780M and 890M: ROG Ally, Xbox Ally, [#179](https://github.com/gminustwo/primerecomp/issues/179),
+[#189](https://github.com/gminustwo/primerecomp/issues/189)), which newer Mesa versions name by code name. The cause in
+the driver is still unknown. If you still see the blocks or dark edges, please add your `primerecomp.log` to the issue.
+
+### Black Samus, enemies and objects ([#149](https://github.com/gminustwo/primerecomp/issues/149), [#188](https://github.com/gminustwo/primerecomp/issues/188))
+
+Samus' armor, enemies, crates and the gunship drawn black except for their glowing parts, on NVIDIA drivers 617 and
+newer and on Intel graphics. v0.2.2 fixes the two causes we found: the models' light textures were read the wrong
+way, which newer drivers turn black, and with Game memory at 6 or 8 GB the game's memory could grow past what the
+graphics card can address, which turned models black after a while or stopped the game ("device lost",
+[#180](https://github.com/gminustwo/primerecomp/issues/180)). Neither showed on our own PC, so if models still turn
+black in v0.2.2, please add your `primerecomp.log` and an **F9** capture of the spot (zip up `build/f9_<frame>/`) to
+#149.
 
 ### Rising lava in Magmoor Caverns doesn't stop or burn ([#54](https://github.com/gminustwo/primerecomp/issues/54))
 
