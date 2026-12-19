@@ -37,6 +37,7 @@ void controls_bindings_draw(float scale);  // controls_ui.mm
 #include "../save_sync.h"
 void save_here_request(void);        // runtime/hle/saveanywhere.c
 const char *save_here_status(void);
+const char *save_here_notice(void);
 }
 // (runtime/ui/achievements_ui.mm)
 void progress_tab(float scale);      // (runtime/ui/achievements_ui.mm: completion)
@@ -1469,8 +1470,8 @@ static void tab_quit(float scale, bool in_game) {
     if (opt_action("Save here", save_here_status(),
                    in_game ? "Saves your game now, in this room, as a save station does (F5 on a keyboard), with "
                              "everything you have now. Loading it starts you in this room: where you stood (Back to "
-                             "the same spot) or at the room's start point.\n\nNot during a cutscene, a load or the "
-                             "pause screens. Best away from a boss fight."
+                             "the same spot) or at the room's start point.\n\nOn the game's pause screen or map it saves "
+                             "once you're back in play. Not during a cutscene or a load."
                            : "Saves while you're playing.",
                    false))
         save_here_request();
@@ -2300,12 +2301,24 @@ bool menu_window_header(float scale, ImFont *title_font) {
     return close;
 }
 
+// How a save made with Save here went, over the game at the bottom middle (it may run after the menu is closed)
+static void save_notice_draw(ImVec2 disp, const char *text, float scale) {
+    float size = g_menu_font->FontSize * scale * 0.8f, px = 26 * scale, py = 12 * scale;
+    ImVec2 t = g_menu_font->CalcTextSizeA(size, FLT_MAX, 0, text);
+    ImVec2 a((disp.x - t.x) * 0.5f - px, disp.y * 0.88f - t.y - 2 * py), b(a.x + t.x + 2 * px, a.y + t.y + 2 * py);
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    theme::chamfer_fill(dl, a, b, 10 * scale, theme::u32(theme::mp_bg));
+    theme::chamfer_line(dl, a, b, 10 * scale, theme::u32(theme::mp_line), 1.6f * scale);
+    dl->AddText(g_menu_font, size, ImVec2(a.x + px, a.y + py), theme::u32(theme::mp_bright), text);
+}
+
 void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     const double tw = target_w, th = target_h;
     bool open = g_open.load();
     bool kbd = g_kbd.load() == 1;
     bool popup = achievements_popup_active(!open && !kbd);  // (one just earned: over the game, not over the menu)
-    if (!open && !kbd && !g_settings.show_fps && !popup) {
+    const char *notice = open || kbd || popup ? NULL : save_here_notice();
+    if (!open && !kbd && !g_settings.show_fps && !popup && !notice) {
         if (g_inited) { pthread_mutex_lock(&q_lock); q_events.clear(); pthread_mutex_unlock(&q_lock); }
         return;
     }
@@ -2385,6 +2398,7 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     }
 
     if (popup && !open && !kbd) achievements_popup_draw(io.DisplaySize, g_menu_font, g_menu_font_big, scale);
+    if (notice) save_notice_draw(io.DisplaySize, notice, scale);
     if (kbd) keyboard_draw(io, scale);
     ImGui::Render();
     g_text_busy = open && ui_text_busy();
