@@ -2363,8 +2363,8 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         sp(&s, "uint gfind(uint g) { uint n = gmap[%d].x; for (uint i = 0u; i < n; i++) { uint o = g - gmap[i].x; "
                "if (g >= gmap[i].x && o < gmap[i].y) return gmap[i].z + (o >> 2); } return 0xFFFFFFFFu; }\n", GMAP_MAX);
     }
-    // (the ultrawide edge stretch reads rscale[0].x in the vertex epilogue: x_mode bit 1)
-    if (c->uses_rscale || (stage == STAGE_VERTEX && key && (key->x_mode & 2))) {
+    // (the edge stretch reads rscale[0] in the vertex epilogue: x_mode bits 1 to 3)
+    if (c->uses_rscale || (stage == STAGE_VERTEX && key && (key->x_mode & 14))) {
         sp(&s, "layout(std140, set = %d, binding = 18) uniform RScale { vec4 rscale[%d]; };\n", set,
            key && (key->x_mode & 1) ? 66 : 65);  // ([65]: mirror mode's render target width)
         info->uses_rscale = true;
@@ -2511,6 +2511,12 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         if (key && (key->x_mode & 2))  // ultrawide edge stretch (shader.h ShaderKey.x_mode)
             sp(&s, "  { float ew_ = gl_Position.w, ex_ = ew_ != 0.0 ? gl_Position.x / ew_ : 0.0;\n"
                    "    gl_Position.x = abs(ex_) > 0.995 ? sign(ex_) * abs(ew_) : gl_Position.x / rscale[0].x; }\n");
+        if (key && (key->x_mode & 4))  // ... up and down, in a window taller than 16:9
+            sp(&s, "  { float ew_ = gl_Position.w, ey_ = ew_ != 0.0 ? gl_Position.y / ew_ : 0.0;\n"
+                   "    gl_Position.y = abs(ey_) > 0.995 ? sign(ey_) * abs(ew_) : gl_Position.y / rscale[0].y; }\n");
+        if (key && (key->x_mode & 8))  // ... and the spread there
+            sp(&s, "  { float ew_ = gl_Position.w, ey_ = ew_ != 0.0 ? gl_Position.y / ew_ : 0.0;\n"
+                   "    gl_Position.y = (gl_Position.y + (rscale[0].y - 1.0) * clamp(ey_ / 0.33, -1.0, 1.0) * ew_) / rscale[0].y; }\n");
         if (key && key->flip_y) sp(&s, "  gl_Position.y = -gl_Position.y;\n");
         if (key && (key->x_mode & 1)) sp(&s, "  gl_Position.x = -gl_Position.x;\n");
         if (key && key->depth_minus_one) sp(&s, "  gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5f;\n");

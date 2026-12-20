@@ -1250,7 +1250,7 @@ void renderer_save_texture_tex(TexBackend *b, const char *path);
 static void renderer_save_texture_alpha(TexBackend *b, const char *path);
 static float pass_sx = 1, pass_sy = 1;
 static float vp_sx = 1, vp_sy = 1, vp_ox = 0, vp_oy = 0;
-static bool vp_edge;  // this draw is boxed with the ultrawide edge stretch (draw_): its scissor reaches the window's edges
+static bool vp_edge;  // this draw is boxed with the edge stretch (draw_): its scissor reaches the window's edges
 static float tex_sc[2][64][2];
 static uint32_t tex_wh[2][64][2];
 
@@ -1463,6 +1463,8 @@ static VkRect2D scissor_rect(void) {
         double x1 = ceil(((double)x + sw) * vp_sx + vp_ox), y1 = ceil(((double)y + sh) * vp_sy + vp_oy);
         if (vp_edge && x <= 0) x0 = 0;  // (the edge stretch draws past the box's sides)
         if (vp_edge && st.rt.ncolor && st.rt.color[0] && (uint32_t)x + (uint32_t)sw >= st.rt.color[0]->width) x1 = 1e9;
+        if (vp_edge && y <= 0) y0 = 0;
+        if (vp_edge && st.rt.ncolor && st.rt.color[0] && (uint32_t)y + (uint32_t)sh >= st.rt.color[0]->height) y1 = 1e9;
         if (sw >= 16384) x1 = 1e9;
         if (sh >= 16384) y1 = 1e9;
         if (x1 > 1e9) x1 = 1e9;
@@ -4993,8 +4995,8 @@ static bool pause_fill(void) {
     return (env >= 0 ? env : g_settings.pause) == PAUSE_FILL && pause_screen_up();
 }
 
-// Draws into a presented image when the window's shape differs from the game's: composites fill the
-// window, UI goes in a centred 16:9 box (true: boxed). Composites: draws reading the scene (a scaled texture the
+// Draws into a presented image when the window's shape (wider or taller) differs from the game's: composites fill the
+// window, UI goes in a centered 16:9 box (true: boxed). Composites: draws reading the scene (a scaled texture the
 // target's size), full-screen fades (black / white fills), and plain fills in a frame that composited. Called after
 // begin_pass (pass_sx / pass_sy), once per draw (wide_frame).
 // UI layers (TexBackend.ui_layer): full-size targets the HUD lays over itself through a mesh of its own - the
@@ -5216,6 +5218,24 @@ static bool helmet_outline(CmdRec *r) {
     return g_cur_fs_hash == 0xa652ef9f7cd771dbull && r->x[2] == 519;
 }
 
+// ... and its shape that the world pass draws black first, into the scene's image
+static bool helmet_shape(CmdRec *r) {
+    return g_cur_fs_hash == 0xd969b68a223c66aeull && r->x[2] == 7314;
+}
+
+// ... and the lights on it: additive quads over the bar across the top and the curves at the bottom, the lamps and their
+// glow, with the scan lines' shader (edge_overlay). (A full-screen quad of scan lines counts as one: spread, its corners
+// go to the window's just the same.)
+static bool helmet_light(CmdRec *r) {
+    return g_cur_fs_hash == 0xc4028b01cf7837acull && r->x[2] <= 30;
+}
+
+// The scan lines of the visor powering on (edge_overlay), in a window taller than 16:9: stretched to its height like the
+// films. They are bands across the screen: the edge stretch drew only the outermost ones out to its top and bottom.
+static bool scan_lines(CmdRec *r) {
+    return g_cur_fs_hash == 0xfc3e1305857ffb85ull || (g_cur_fs_hash == 0xc4028b01cf7837acull && !helmet_light(r));
+}
+
 static float half_float(uint16_t h) {
     uint32_t s = (uint32_t)(h & 0x8000) << 16, e = (h >> 10) & 0x1F, m = h & 0x3FF, u;
     if (e == 0) { float d = m * 5.9604644775390625e-8f; return s ? -d : d; }
@@ -5263,6 +5283,7 @@ typedef struct {
     int32_t base_vertex;
     const uint8_t *ib;  // (NULL: not indexed - vertex first + i)
     uint32_t itype, first, restart;
+    float ys;           // 0: positions across (NDC x); else down the target's rows (NDC y times this)
 } CpuVs;
 
 static bool cpu_vs_init(CpuVs *c, Prog *pr, CmdRec *r, bool indexed) {
@@ -5308,16 +5329,19 @@ static uint32_t cpu_vs_index(const CpuVs *c, uint32_t j) {
     return c->itype == 0 ? c->ib[j] : c->itype == 1 ? ((const uint16_t *)c->ib)[j] : ((const uint32_t *)c->ib)[j];
 }
 
-// NDC x of vertex v (an index as drawn) in instance n; false if it can't be run or is behind the camera
-static bool cpu_vs_x(const CpuVs *c, uint32_t v, uint32_t n, float *x) {
+// NDC x of vertex v (an index as drawn) in instance n - with CpuVs.ys its place down the target's rows, and its x in
+// *across (or NULL); false if it can't be run or is behind the camera
+static bool cpu_vs_at(const CpuVs *c, uint32_t v, uint32_t n, float *x, float *across) {
     float at[32][4], p[4];
     v += (uint32_t)c->base_vertex;
     for (int i = 0; i < 32; i++)
         if (((c->attrs >> i) & 1) && !cpu_attr(i, v, c->base_inst, n, at[i])) return false;
     if (!maxwell_vsim_run(c->pr->vsim, (const float (*)[4])at, c->cb, c->cbsz, p) || !(p[3] > 0)) return false;
-    *x = p[0] / p[3];
+    *x = (c->ys ? p[1] * c->ys : p[0]) / p[3];
+    if (across) *across = p[0] / p[3];
     return true;
 }
+static bool cpu_vs_x(const CpuVs *c, uint32_t v, uint32_t n, float *x) { return cpu_vs_at(c, v, n, x, NULL); }
 
 // The draw reaches both sides of its 16:9 box (its viewport the whole target, its vertices' x through its vertex shader
 // at -1 and 1; up to 1024 of them looked at); false when its vertex shader can't be run here (ui_boxed)
@@ -5350,7 +5374,9 @@ static bool spans_screen(Prog *pr, CmdRec *r, bool indexed) {
 // drawn through the game's camera: not boxed.)
 // Returns the side the whole draw goes to (-1, 0, 1), or in parts: 2 - *split holds its triangles' indices (as drawn)
 // grouped left / middle / right, n[] of each (malloc'd); 3 - split->inst_side[] the side of each instance (malloc'd).
-// The caller frees them.
+// The caller frees them. 4 (only with ys): the whole draw spread up and down (ShaderKey.x_mode bit 3).
+// In a window taller than 16:9 (ys, as CpuVs.ys) the same up and down: the pieces above and below the middle go out to
+// its top and bottom (-1: up the target's rows).
 // LARECOMP_LOG_HUD=<from>:<to>: the boxed draws of those frames, with their pieces.
 // (HUD_SIDE: in the gap between the combat HUD's middle pieces, energy bar and its ends within 0.23, and its side
 // ones, 0.42 and out: the HUD's sway doesn't take a piece across)
@@ -5358,6 +5384,8 @@ static bool spans_screen(Prog *pr, CmdRec *r, bool indexed) {
 #define HUD_PIECES_MAX 12288  // (indices: longer lists are taken as one piece)
 #define HUD_INST_MAX 64       // (instances: more are taken as one piece)
 #define HUD_GAP 0.05f
+#define HUD_SPREAD 1.5f      // (a piece this much of the box's 2 tall: the HUD's frame, 1.71 - hud_side's 4)
+#define HUD_TALL_MAX 512     // (pieces: more are each taken alone)
 typedef struct { uint32_t *idx, n[3]; int8_t *inst_side; float lo, hi; /* the draw's x extent (box NDC) */ } HudSplit;
 
 static int hud_piece_side(float x0, float x1) {
@@ -5396,7 +5424,52 @@ static int hud_group(uint32_t n, const float *lo, const float *hi, int8_t *side,
     return seen;
 }
 
-static int hud_side(Prog *pr, CmdRec *r, bool indexed, HudSplit *split) {
+// The same in a window taller than 16:9 (hud_side with ys), lo .. hi down the rows and al .. ah across: pieces go
+// together when they're less than HUD_GAP apart both ways (a text's letters and lines) - the HUD's left and right sides,
+// and what's above and below in one of them, stay apart. Up and down the HUD has its upper frame with the radar, the map
+// and the energy bar, its lower frame with the visor and beam icons, and between them the bars at the sides with the
+// missile count and the threat sign sliding along them: those stay in the middle (hud_tall_side). The frames of a side are one piece from
+// top to bottom (with thin lines down the side): a draw with a piece as tall is spread (returns 8 then).
+// (a piece's side by its middle, y up and x across: at the sides of the box the ticks beside the bars reach 0.34 and the
+// radar's blips go down to 0.43; inside, the Thermal Visor's missile count slides up to 0.54 and the energy bar starts at
+// 0.67; below, the threat sign goes down to -0.30 and the visor and beam icons start at -0.59. 77539d4ec20b737a: the
+// ticks' ends, at 0.39.)
+static int8_t hud_tall_side(float x, float y) {
+    if (g_cur_fs_hash == 0x77539d4ec20b737aull) return 0;
+    return y > (fabsf(x) > 0.5f ? 0.385f : 0.61f) ? 1 : y < -0.45f ? -1 : 0;
+}
+
+static int hud_group_tall(uint32_t n, const float *lo, const float *hi, const float *al, const float *ah, int8_t *side,
+                          float ys, bool lg, CmdRec *r) {
+    uint32_t *par = malloc(n * 4 + 4);
+    float *glo = malloc(n * 4 + 4), *ghi = malloc(n * 4 + 4), *gal = malloc(n * 4 + 4), *gah = malloc(n * 4 + 4);
+    for (uint32_t i = 0; i < n; i++) par[i] = i, glo[i] = lo[i], ghi[i] = hi[i], gal[i] = al[i], gah[i] = ah[i];
+#define ROOT(i) ({ uint32_t i_ = (i); while (par[i_] != i_) par[i_] = par[par[i_]], i_ = par[i_]; i_; })
+    for (uint32_t i = 0; i < n && n <= HUD_TALL_MAX; i++)
+        for (uint32_t j = i + 1; j < n; j++)
+            if (lo[j] < hi[i] + HUD_GAP && lo[i] < hi[j] + HUD_GAP && al[j] < ah[i] + HUD_GAP && al[i] < ah[j] + HUD_GAP) {
+                uint32_t a = ROOT(i), b = ROOT(j);
+                if (a == b) continue;
+                par[b] = a;
+                glo[a] = fminf(glo[a], glo[b]), ghi[a] = fmaxf(ghi[a], ghi[b]);
+                gal[a] = fminf(gal[a], gal[b]), gah[a] = fmaxf(gah[a], gah[b]);
+            }
+    int seen = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t g = ROOT(i);
+        if (hi[i] - lo[i] > HUD_SPREAD) seen |= 8;
+        side[i] = ghi[g] - glo[g] > 1.0f ? 0 : (int8_t)(ys * hud_tall_side((gal[g] + gah[g]) * 0.5f, (glo[g] + ghi[g]) * 0.5f * ys));
+        seen |= 1 << (side[i] + 1);
+        if (lg) LOG("[hud] frame %llu: fs %016llx, %llu vertices: piece %u (with %u) x %.3f .. %.3f, rows %.3f .. %.3f: %s\n",
+                    (unsigned long long)renderer_present_count(), (unsigned long long)g_cur_fs_hash, (unsigned long long)r->x[2],
+                    i, g, al[i], ah[i], lo[i], hi[i], side[i] < 0 ? "first rows" : side[i] > 0 ? "last rows" : "middle");
+    }
+#undef ROOT
+    free(par), free(glo), free(ghi), free(gal), free(gah);
+    return seen;
+}
+
+static int hud_side(Prog *pr, CmdRec *r, bool indexed, HudSplit *split, float ys) {
     static int log_hud = -1;
     static long lh_from, lh_to;
     if (log_hud < 0) {
@@ -5412,31 +5485,35 @@ static int hud_side(Prog *pr, CmdRec *r, bool indexed, HudSplit *split) {
                     (unsigned long long)g_cur_fs_hash, (unsigned long long)pr->code[0], count);
         return 0;
     }
+    c.ys = ys;
     if (c.inst > 1 || r->x[0] != 4 || count < 6 || count > HUD_PIECES_MAX) {
         // one piece per instance (all instances as one past HUD_INST_MAX): their extents from up to 64 vertices
         uint32_t np = c.inst <= HUD_INST_MAX ? c.inst : 1, nrun = c.inst <= HUD_INST_MAX ? 1 : c.inst;
         if (nrun > 4096) nrun = 4096;
-        float *lo = malloc(np * 4), *hi = malloc(np * 4), x;
+        float *lo = malloc(np * 4), *hi = malloc(np * 4), *al = malloc(np * 4), *ah = malloc(np * 4), x, w;
         int8_t *side = malloc(np);
         bool ok = true;
         for (uint32_t p = 0; p < np && ok; p++) {
-            lo[p] = 1e30f, hi[p] = -1e30f;
+            lo[p] = al[p] = 1e30f, hi[p] = ah[p] = -1e30f;
             for (uint32_t q = 0; q < nrun && ok; q++)
                 for (uint32_t j = 0, step = count > 64 ? count / 64 : 1; j < count; j += step) {
                     uint32_t v = cpu_vs_index(&c, j);
                     if (c.ib && v == c.restart) continue;
-                    if (!cpu_vs_x(&c, v, np > 1 ? p : q, &x)) { ok = false; break; }
+                    if (!cpu_vs_at(&c, v, np > 1 ? p : q, &x, &w)) { ok = false; break; }
                     if (x < lo[p]) lo[p] = x;
                     if (x > hi[p]) hi[p] = x;
+                    al[p] = fminf(al[p], w), ah[p] = fmaxf(ah[p], w);
                 }
             if (lo[p] > hi[p]) ok = false;
         }
-        int seen = ok ? hud_group(np, lo, hi, side, lg && np > 1, r, pr) : 0, res = 0;
+        int seen = !ok ? 0 : ys ? hud_group_tall(np, lo, hi, al, ah, side, ys, lg, r) : hud_group(np, lo, hi, side, lg && np > 1, r, pr);
+        int res = 0;
         if (ok) {
             split->lo = lo[0], split->hi = hi[0];
             for (uint32_t p = 1; p < np; p++) split->lo = fminf(split->lo, lo[p]), split->hi = fmaxf(split->hi, hi[p]);
         }
-        if (seen == 1 || seen == 2 || seen == 4) res = seen == 1 ? -1 : seen == 4 ? 1 : 0;
+        if (seen & 8) res = 4;
+        else if (seen == 1 || seen == 2 || seen == 4) res = seen == 1 ? -1 : seen == 4 ? 1 : 0;
         else if (seen && c.inst_step1) res = 3, split->inst_side = side, side = NULL;  // (instances apart)
         if (lg) {
             if (!ok) LOG("[hud] frame %ld: fs %016llx vs %llx, %u vertices x %u: middle (not worked out)\n", fr,
@@ -5445,17 +5522,18 @@ static int hud_side(Prog *pr, CmdRec *r, bool indexed, HudSplit *split) {
                 float a = split->lo, b = split->hi;
                 LOG("[hud] frame %ld: fs %016llx vs %llx, %u vertices x %u, x %.3f .. %.3f: %s\n", fr,
                     (unsigned long long)g_cur_fs_hash, (unsigned long long)pr->code[0], count, c.inst, a, b,
-                    res == 3 ? "instances in parts" : res < 0 ? "left" : res > 0 ? "right" : "middle");
+                    res == 4 ? "spread" : res == 3 ? "instances in parts" : res < 0 ? "left" : res > 0 ? "right" : "middle");
             }
         }
-        free(lo), free(hi), free(side);
+        free(lo), free(hi), free(al), free(ah), free(side);
         return res;
     }
     // pieces: the triangles' vertices in a hash table (index -> slot), joined by union-find over slots
     uint32_t cap = 64;
     while (cap < count * 2) cap <<= 1;
     uint32_t *key = malloc(cap * 4), *par = malloc(cap * 4), *piece = malloc(cap * 4), ntri = count / 3, npiece = 0;
-    float *vx = malloc(cap * 4), *lo = malloc(cap * 4), *hi = malloc(cap * 4);
+    float *vx = malloc(cap * 4), *va = malloc(cap * 4), *lo = malloc(cap * 4), *hi = malloc(cap * 4);
+    float *al = malloc(cap * 4), *ah = malloc(cap * 4);
     uint32_t *tri_slot = malloc(ntri * 4);
     int8_t *side_of = malloc(cap);
     memset(key, 0xFF, cap * 4);
@@ -5468,7 +5546,7 @@ static int hud_side(Prog *pr, CmdRec *r, bool indexed, HudSplit *split) {
             while (key[h] != 0xFFFFFFFFu && key[h] != v) h = (h + 1) & (cap - 1);
             if (key[h] == 0xFFFFFFFFu) {
                 key[h] = v, par[h] = h;
-                if ((c.ib && v == c.restart) || !cpu_vs_x(&c, v, 0, &vx[h])) ok = false;
+                if ((c.ib && v == c.restart) || !cpu_vs_at(&c, v, 0, &vx[h], &va[h])) ok = false;
             }
             sl[k] = h;
         }
@@ -5484,17 +5562,22 @@ static int hud_side(Prog *pr, CmdRec *r, bool indexed, HudSplit *split) {
     if (ok) {
         // each piece's extent (pieces numbered by their root: piece[root]), then their sides
         for (uint32_t h = 0; h < cap; h++)
-            if (key[h] != 0xFFFFFFFFu && par[h] == h) piece[h] = npiece, lo[npiece] = 1e30f, hi[npiece] = -1e30f, npiece++;
+            if (key[h] != 0xFFFFFFFFu && par[h] == h) {
+                piece[h] = npiece, lo[npiece] = al[npiece] = 1e30f, hi[npiece] = ah[npiece] = -1e30f, npiece++;
+            }
         for (uint32_t h = 0; h < cap; h++) {
             if (key[h] == 0xFFFFFFFFu) continue;
             uint32_t p = piece[FIND(h)];
             if (vx[h] < lo[p]) lo[p] = vx[h];
             if (vx[h] > hi[p]) hi[p] = vx[h];
+            al[p] = fminf(al[p], va[h]), ah[p] = fmaxf(ah[p], va[h]);
         }
-        int seen = hud_group(npiece, lo, hi, side_of, lg, r, pr);
+        int seen = ys ? hud_group_tall(npiece, lo, hi, al, ah, side_of, ys, lg, r) : hud_group(npiece, lo, hi, side_of, lg, r, pr);
         split->lo = 1e30f, split->hi = -1e30f;
         for (uint32_t p = 0; p < npiece; p++) split->lo = fminf(split->lo, lo[p]), split->hi = fmaxf(split->hi, hi[p]);
-        if (seen == 1 || seen == 2 || seen == 4) {
+        if (seen & 8) {
+            side = 4;
+        } else if (seen == 1 || seen == 2 || seen == 4) {
             side = seen == 1 ? -1 : seen == 4 ? 1 : 0;
         } else {  // in parts
             side = 2;
@@ -5511,9 +5594,9 @@ static int hud_side(Prog *pr, CmdRec *r, bool indexed, HudSplit *split) {
     }
 #undef FIND
     if (lg) LOG("[hud] frame %ld: fs %016llx vs %llx, %u vertices: %s\n", fr, (unsigned long long)g_cur_fs_hash,
-                (unsigned long long)pr->code[0], count, !ok ? "middle (not worked out)" : side == 2 ? "in parts" :
+                (unsigned long long)pr->code[0], count, !ok ? "middle (not worked out)" : side == 4 ? "spread" : side == 2 ? "in parts" :
                 side < 0 ? "left" : side > 0 ? "right" : "middle");
-    free(key), free(par), free(piece), free(vx), free(lo), free(hi), free(tri_slot), free(side_of);
+    free(key), free(par), free(piece), free(vx), free(va), free(lo), free(hi), free(al), free(ah), free(tri_slot), free(side_of);
     return side;
 }
 
@@ -5722,7 +5805,7 @@ static void draw_(CmdRec *r, bool indexed) {
     if (!g_settings.show_hud) {
         bool hud = st.rt.ncolor && st.rt.color[0] && renderer_texture_presented(st.rt.color[0]) &&
                    (st.depth_range[0][1] < 5.1f / 1024 || helmet_outline(r));
-        bool frame_shape = g_cur_fs_hash == 0xd969b68a223c66aeull && r->x[2] == 7314;
+        bool frame_shape = helmet_shape(r);
         extern bool game_in_play(void);  // runtime/hle/game.c
         if ((hud || frame_shape) && game_in_play()) SKIP(SKIP_LIST);
     }
@@ -5764,10 +5847,16 @@ static void draw_(CmdRec *r, bool indexed) {
     // 16:9 screen as the HUD sways (+-0.11): any draw wider than the box. Stretched, their ends stay off screen too,
     // and the pause screens (pause_fill) open without the frame changing width. Films on the visor's glass (visor_film:
     // its steam) are stretched across the whole window, whatever the HUD setting.
+    // In a window taller than 16:9 (tall: 16:10, 3:2, 4:3) all of it up and down instead: the box is the window's width,
+    // and its top and bottom pieces go to the window's. The helmet's frame, outline and black shape and the HUD's frames
+    // are spread there, not stretched: the same bar across the top, only further up.
     HudSplit hud_split = {0};
-    float hud_dx = 0, hud_far = 0, hud_k = 1;  // (hud_far: the shift to a side)
+    float hud_dx = 0, hud_far = 0, hud_k = 1;  // (hud_far: the shift to a side; tall: hud_dx and hud_k go down the rows)
     int hud = 0;
-    if (boxed && pass_sx > pass_sy * 1.01f) {
+    const bool tall = pass_sy > pass_sx * 1.01f;
+    bool spread = false;
+    if (tall && !boxed && st.rt.ncolor && st.rt.color[0] && helmet_shape(r)) boxed = true;
+    if (boxed && (tall || pass_sx > pass_sy * 1.01f)) {
         extern bool game_in_play(void);  // runtime/hle/game.c
         static int env = -2;  // (test) LARECOMP_HUD=edges|21:9|middle: instead of the setting
         if (env == -2) {
@@ -5779,15 +5868,21 @@ static void draw_(CmdRec *r, bool indexed) {
         pass_size(&pw, &ph);
         float u = fminf(pass_sx, pass_sy), bw = st.rt.color[0]->width * u, bh = st.rt.color[0]->height * u;
         float tw = place == HUD_21_9 ? fminf((float)pw, bh * 21 / 9) : (float)pw;  // (the width the HUD spans)
+        if (tall) bw = bh, tw = (float)ph, pw = ph;  // (the heights, from here on; 21:9 as the edges)
         hud_far = floorf((tw - bw) * 0.5f);
-        if (visor_film(g_cur_fs_hash)) hud_k = (float)pw / bw;
+        if (visor_film(g_cur_fs_hash) || (tall && scan_lines(r))) hud_k = (float)pw / bw;
         else if (on_glass()) {}  // (in the box, every draw of it alike)
+        else if (tall && place != HUD_MIDDLE && hud_far >= 1 &&
+                 (helmet_frame(r) || helmet_outline(r) || helmet_shape(r) || helmet_light(r)))
+            spread = true;  // (in play, on the pause screens and an item's message alike)
         else if (place != HUD_MIDDLE && hud_far >= 1 && game_in_play()) {
             if (helmet_frame(r)) hud_k = tw / bw;
             else if (!edge_overlay(g_cur_fs_hash)) {
-                hud = hud_side(pr, r, indexed, &hud_split);
+                // (the rows go down as NDC y goes up with a lower left origin: set_viewport, ShaderKey.flip_y)
+                hud = hud_side(pr, r, indexed, &hud_split, !tall ? 0 : vkey.flip_y == (st.viewport[0][3] >= 0) ? 1 : -1);
                 if (hud == -1 || hud == 1) hud_dx = hud * hud_far;
-                if (hud == 0 && hud_split.hi - hud_split.lo > 2.2f) hud_k = tw / bw;
+                if (hud == 4) hud = 0, spread = !edge_quad(r);
+                if (hud == 0 && !tall && hud_split.hi - hud_split.lo > 2.2f) hud_k = tw / bw;
             }
         } else if (place != HUD_MIDDLE && hud_far >= 1 && pause_screen_up() && (helmet_frame(r) || helmet_outline(r))) {
             // the map and the pause menu in the 16:9 middle (Pause screen: Middle 16:9, issue #132): the helmet's
@@ -5796,20 +5891,28 @@ static void draw_(CmdRec *r, bool indexed) {
             // and 1.42 times the box's width, stays in the middle).
             hud_k = tw / bw;
         }
+        if (spread) hud_k = tw / bw;  // (until the variant below is built: stretched)
     }
     if (g_debug_frame && fabsf(pass_sx - pass_sy) > 0.01f * pass_sy && st.rt.ncolor && st.rt.color[0] &&
         renderer_texture_presented(st.rt.color[0]))
         LOG("[draw]   wide: %s\n", !boxed ? "fills the window" : hud == -1 ? "boxed, at the left side" :
                                    hud == 1 ? "boxed, at the right side" : hud >= 2 ? "boxed, in parts to the sides" :
-                                   hud_k != 1 ? "boxed, stretched sideways (the HUD's span, or the window)" : "boxed (16:9 middle)");
+                                   hud_k != 1 ? "boxed, stretched (the HUD's span, or the window)" : "boxed (16:9 middle)");
     float edge_k = 1;
-    if (boxed && !hud && hud_k == 1 && !pr->has_gs && !pr->gs_emul && pass_sx > pass_sy && st.viewport[0][0] == 0 && st.viewport[0][1] == 0 &&
+    if (boxed && !hud && hud_k == 1 && !pr->has_gs && !pr->gs_emul && (tall || pass_sx > pass_sy) && st.viewport[0][0] == 0 && st.viewport[0][1] == 0 &&
         st.viewport[0][2] >= st.rt.color[0]->width && st.viewport[0][3] >= st.rt.color[0]->height &&
         ((edge_overlay(g_cur_fs_hash) && !on_glass()) || edge_quad(r)) && !shows_movie(pr)) {
         ShaderKey vk2 = vkey;
-        vk2.x_mode |= 2;
+        vk2.x_mode |= tall ? 4 : 2;
         Prog *p2 = get_program(st.program, &vk2, &fkey, cls0);
-        if (p2 && atomic_load(&p2->state) == 1) pr = p2, edge = true, edge_k = pass_sx / pass_sy;
+        if (p2 && atomic_load(&p2->state) == 1) pr = p2, edge = true, edge_k = tall ? pass_sy / pass_sx : pass_sx / pass_sy;
+    }
+    if (spread && !pr->has_gs && !pr->gs_emul && st.viewport[0][0] == 0 && st.viewport[0][1] == 0 &&
+        st.viewport[0][2] >= st.rt.color[0]->width && st.viewport[0][3] >= st.rt.color[0]->height) {
+        ShaderKey vk2 = vkey;
+        vk2.x_mode |= 8;
+        Prog *p2 = get_program(st.program, &vk2, &fkey, cls0);
+        if (p2 && atomic_load(&p2->state) == 1) pr = p2, edge = true, edge_k = hud_k, hud_k = 1;
     }
     vp_edge = edge;
 
@@ -6002,8 +6105,8 @@ static void draw_(CmdRec *r, bool indexed) {
     // build the vertex set now and the fragment set after the decision (stage_set fills tex_sc for stage 1).
     if (prof) prof_dyn += SDL_GetTicksNS() - prof_td_;
     PROF_T0();
-    // (the edge stretch's vertex shader: rscale[0].x = how much wider the window is than the box)
-    float vrs0[4] = {edge_k, 1, 0, 0};
+    // (the edge stretch's vertex shader: rscale[0].x = how much wider the window is than the box; .y: how much taller)
+    float vrs0[4] = {tall ? 1 : edge_k, tall ? edge_k : 1, 0, 0};
     VkDescriptorSet vset = stage_set(pr, pr->set_layout[0], 0, 0, pr->vi, edge ? vrs0 : NULL, 0, 0, 0, NULL);
     PROF_ADD(prof_sets);
     VkDescriptorImageInfo fii[64];
@@ -6018,15 +6121,16 @@ static void draw_(CmdRec *r, bool indexed) {
         int pw, ph;
         pass_size(&pw, &ph);
         float u = fminf(pass_sx, pass_sy);
-        vp_sx = u * hud_k, vp_sy = u;
-        vp_ox = (pw - st.rt.color[0]->width * vp_sx) * 0.5f + hud_dx;
-        vp_oy = (ph - st.rt.color[0]->height * u) * 0.5f;
+        vp_sx = tall ? u : u * hud_k, vp_sy = tall ? u * hud_k : u;
+        vp_ox = (pw - st.rt.color[0]->width * vp_sx) * 0.5f + (tall ? 0 : hud_dx);
+        vp_oy = (ph - st.rt.color[0]->height * vp_sy) * 0.5f + (tall ? hud_dx : 0);
     }
     {
         // (edge stretch: the viewport is the whole target, the vertex shader puts the box in its middle; fragments
         // and the scissor keep the box's mapping)
-        float vx = edge ? 0 : vp[0] * vp_sx + vp_ox, vw = edge ? vp[2] * pass_sx : vp[2] * vp_sx;
-        float vy = vp[1] * vp_sy + vp_oy, vh = vp[3] * vp_sy;
+        bool ex = edge && !tall, ey = edge && tall;
+        float vx = ex ? 0 : vp[0] * vp_sx + vp_ox, vw = ex ? vp[2] * pass_sx : vp[2] * vp_sx;
+        float vy = ey ? 0 : vp[1] * vp_sy + vp_oy, vh = ey ? vp[3] * pass_sy : vp[3] * vp_sy;
         // The arm cannon at a field of view of its own (runtime/hle/game.c rt_gun_view_scale): every draw of the gun's
         // group - its depth pre-pass, its colour passes, its effects - has the depth range the game gives that group
         // alone (NCustomRender::construct_depth_range_from_flags, model flag 0x100); its viewport is scaled about its
@@ -6175,13 +6279,14 @@ static void draw_(CmdRec *r, bool indexed) {
     if (prof) prof_vtx += SDL_GetTicksNS() - prof_t2_;
     // ---- draw
     if (hud_split.idx || hud_split.inst_side) {  // in parts, each with the box at its side (fragments told where: rscale row 0)
-        float ox = vp_ox;
+        float ox = vp_ox, oy = vp_oy;
         for (uint32_t s = 0, at = 0, n; hud_split.idx ? s < 3 : at < inst; at += n, s++) {
             int side = hud_split.idx ? (int)s - 1 : hud_split.inst_side[at];
             if (hud_split.idx) n = hud_split.n[s];
             else for (n = 1; at + n < inst && hud_split.inst_side[at + n] == side; n++) {}  // (instances of one side)
             if (!n) continue;
-            vp_ox = ox + side * hud_far;
+            if (tall) vp_oy = oy + side * hud_far;
+            else vp_ox = ox + side * hud_far;
             set_viewport(vp[0] * vp_sx + vp_ox, vp[1] * vp_sy + vp_oy, vp[2] * vp_sx, vp[3] * vp_sy, zn, zf);
             apply_scissor();
             if (pr->fi->uses_rscale) {
@@ -6193,7 +6298,7 @@ static void draw_(CmdRec *r, bool indexed) {
             else if (!use_index) vkCmdDraw(cb, count, n, first, base_inst + at);
             else vkCmdDrawIndexed(cb, icount, n, 0, base_vertex, base_inst + at);
         }
-        vp_ox = ox;
+        vp_ox = ox, vp_oy = oy;
         free(hud_split.idx);
         free(hud_split.inst_side);
     } else if (!use_index) vkCmdDraw(cb, count, inst, first, base_inst);

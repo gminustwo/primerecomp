@@ -666,26 +666,27 @@ static void tab_display(void) {
                "black and white stays white: for a dark room, a dim screen, or places too dark to see your way "
                "in. 1.00 is the game's own look. The HUD changes with the picture; this menu doesn't.\n\nWith HDR "
                "on it changes everything up to paper white, and the highlights above it keep their brightness.");
-    opt_section("Wide screens");
+    opt_section("Screen shape");
     {   // (runtime/hle/game.c widescreen_allowed / wide_frame; the renderers' output_scale reshape)
         const char *aspects[] = {"Unlocked", "Original 16:9"};
         opt_choice("Aspect ratio", &g_settings.aspect, aspects, 2, ASPECT_UNLOCKED,
-                   "Unlocked: a window wider than 16:9 - an ultrawide screen, 21:9 or 32:9 - shows more of the world "
-                   "to the sides instead of black bars. The HUD keeps its shape (HUD position: where its side pieces "
-                   "go), the pause screens stay in the middle 16:9 (Pause screen), and the title screen stays 16:9. Original "
-                   "16:9: the game's own framing, with bars.");
+                   "Unlocked: the game fills the screen instead of leaving black bars. Wider than 16:9 - an ultrawide "
+                   "screen, 21:9 or 32:9 - it shows more of the world to the sides; taller - 16:10 (the Steam Deck), "
+                   "3:2, 4:3 - more above and below. The HUD keeps its shape (HUD position: where its outer pieces go), "
+                   "the pause screens stay in the middle 16:9 (Pause screen), and the title screen and the movies stay "
+                   "16:9. Original 16:9: the game's own framing, with bars.");
     }
-    bool narrow = g_settings.aspect == ASPECT_ORIGINAL;  // (HUD position and Pause screen: wider than 16:9 only)
+    bool narrow = g_settings.aspect == ASPECT_ORIGINAL;  // (HUD position and Pause screen: not on a 16:9 picture)
     static const char *const unused16 = "\n\nNot used at Original 16:9: everything is drawn as the game draws it.";
     {   // (runtime/nvn/vulkan/exec.c hud_side)
         const char *places[] = {"Screen edges", "21:9", "Middle 16:9"};
         char d[700];
         snprintf(d, sizeof d,
-                 "On a screen wider than 16:9, with the aspect ratio unlocked: where the HUD's side pieces go - the "
-                 "radar, map, visor and beam icons, missile count and the frames around them. Screen edges: out to "
-                 "the sides of the screen. 21:9: as far as a 21:9 screen's edges - on a 32:9 screen, nearer the "
-                 "middle. Middle 16:9: where the game puts them, in the middle of the screen. The energy bar stays "
-                 "in the middle.%s", narrow ? unused16 : "");
+                 "On a screen of another shape than 16:9, with the aspect ratio unlocked: where the HUD's outer pieces "
+                 "go - the radar, map, visor and beam icons, missile count and the frames around them. Screen edges: "
+                 "out to the sides of a wider screen, the top and bottom of a taller one (16:10, 4:3). 21:9: as far as "
+                 "a 21:9 screen's edges - on a 32:9 screen, nearer the middle. Middle 16:9: where the game puts them, "
+                 "in the middle of the screen.%s", narrow ? unused16 : "");
         if (narrow) opt_disable_next();
         opt_choice("HUD position", &g_settings.hud, places, 3, HUD_EDGES, d);
     }
@@ -693,10 +694,10 @@ static void tab_display(void) {
         const char *fits[] = {"Stretched", "Middle 16:9"};
         char d[600];
         snprintf(d, sizeof d,
-                 "On a screen wider than 16:9, with the aspect ratio unlocked: the map and the pause menu "
+                 "On a screen of another shape than 16:9, with the aspect ratio unlocked: the map and the pause menu "
                  "(inventory, log book, options). Middle 16:9: as the game draws them, in the middle of the screen, "
-                 "with the world dimmed at the sides. Stretched: stretched sideways to the screen's edges - on a "
-                 "32:9 screen, twice as wide.%s",
+                 "with the world dimmed around them. Stretched: stretched to the screen's edges - on a 32:9 screen, "
+                 "twice as wide.%s",
                  narrow ? unused16 : "");
         if (narrow) opt_disable_next();
         opt_choice("Pause screen", &g_settings.pause, fits, 2, PAUSE_MIDDLE, d);
@@ -775,7 +776,8 @@ static void tab_graphics(void) {
                                       "screen renders 4K). 150%% / 200%%: more than your screen, scaled down to it "
                                       "(supersampling: smoother edges and finer detail, for 2.25 or 4 times the GPU "
                                       "work). Dynamic: as sharp as your GPU keeps at full speed. 900p: the Switch's own. "
-                                      "1080p-8K: that many lines, whatever the window. 75%% / 50%% / 25%%: a share of "
+                                      "1080p-8K: that many lines, whatever the window (a screen taller than "
+                                      "16:9 adds its extra ones). 75%% / 50%% / 25%%: a share of "
                                       "the display, for slower machines.\n\nRendering at %.0f x %.0f.", rw, rh);
         if (g_settings.res_mode == RES_DYNAMIC)
             snprintf(d + n, sizeof d - n, " Dynamic: %.0f%% of the display right now.", output_scale_dynamic_factor() * 100);
