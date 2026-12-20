@@ -1043,7 +1043,7 @@ static float g_menu_gap = 0.35f;  // space under each item, in line heights
 
 // The first PLAY ever (settings.menu_tip_seen): a note on opening the PrimeRecomp menu in game (it isn't obvious),
 // OK starts the game. Returns true once OK is pressed. (LAS Recomp asked "authentic 16:9 or unlocked?" first; the
-// Aspect ratio setting only matters on windows wider than 16:9, so that isn't asked.)
+// Aspect ratio setting only matters on windows of another shape than 16:9, so that isn't asked.)
 static bool g_tip_test;  // (LARECOMP_LAUNCHER_SHOT=<frame>:tip)
 static bool g_update_test;  // (LARECOMP_LAUNCHER_SHOT=<frame>:update)
 static bool menu_tip(float s) {

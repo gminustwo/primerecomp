@@ -324,7 +324,7 @@ bool game_played_recently(uint64_t frames) {
 // virtual call, so the runtime steps in at dispatch (hle_override) - no patch, the game code players built stays.
 static uint64_t g_gui_mgr, g_gui_seen;
 static _Atomic uint64_t g_gui_seen_ns;  // (when, by the clock: the Discord status' thread, runtime/hle/playlog.c)
-static GuestFn g_frame_begin;
+static GuestFn g_frame_begin, g_camera_behavior;
 
 RT_ON_RESET(gui_reset) { g_gui_mgr = g_gui_seen = g_gui_seen_ns = 0; }
 
@@ -447,6 +447,7 @@ static GuestFn g_fp_think;
 static void rt_fp_think(Cpu *c);
 static GuestFn g_inventory_draw;
 static void rt_inventory_draw(Cpu *c);
+static void rt_camera_behavior(Cpu *c);
 
 // Shots in water at 90 and 120 fps. CGameProjectileMP1::UpdateProjectileMovement(dt) moves a projectile - Samus' beams
 // and missiles, enemies' shots - by advancing its weapon (CProjectileWeapon::Update, a virtual call: 0x7001018ad8) by
@@ -1021,7 +1022,13 @@ void game_hooks_init(void) {  // (each boot, after dispatch_init)
         if (g_update_render_state && !rhooked)
             hle_override(r, rt_update_render_state, "CGameIOWinMP1::UpdateRenderState"), rhooked = true;
     }
-    {   // the inventory screen's Samus in a wider window (issue #129)
+    {   // the camera in a window taller than 16:9 (rt_camera_behavior)
+        uint64_t b = guest_sym("_ZN18CMP1CameraBehavior6UpdateER13CStateManagerfRK11CGameCameraR12SCameraState");
+        static bool chooked;
+        g_camera_behavior = dispatch_lookup(b);
+        if (g_camera_behavior && !chooked) hle_override(b, rt_camera_behavior, "CMP1CameraBehavior::Update"), chooked = true;
+    }
+    {   // the inventory screen's Samus in a wider or taller window (issue #129)
         uint64_t d = guest_sym("_ZNK19CInventoryScreenMP14DrawER22CGuiRenderCommandStateR23CGameRenderCommandStatefff");
         static bool ihooked;
         g_inventory_draw = dispatch_lookup(d);
@@ -1894,11 +1901,17 @@ static void debug_teleport(Cpu *c) {
     free(saved);
 }
 
-// Ultrawide (Video tab "Aspect ratio": Unlocked): a window wider than 16:9 widens the render targets (the renderers'
-// output_scale reshape: 16:9 targets drawn wider) and the game's projection. CDisplayManager::UpdateCameraNodes
+// Other shapes than 16:9 (Display tab "Aspect ratio": Unlocked): a window wider than 16:9 widens the render targets (the
+// renderers' output_scale reshape: 16:9 targets drawn wider) and the game's projection. CDisplayManager::UpdateCameraNodes
 // builds the camera's projection every frame from an aspect ratio at [[display manager + 0x10] + 0x98] (16:9), which
 // GetAspectRatioForVisibility (the culling frustum) and CTweakPlayerMP1::GetAspectRatioScalarForAimAndOrbit read too:
 // wide_frame sets it to the window's each gameplay frame. LARECOMP_NO_WIDE=1: always 16:9.
+// In a window taller than 16:9 - 16:10 (the Steam Deck), 3:2, 4:3 - that aspect ratio alone would cut the picture's
+// sides off, so the vertical field of view grows with it, the horizontal one staying as at 16:9: more of the world above
+// and below. Whatever camera is the current one - Samus' eyes, the Morph Ball's, a cutscene's, or the way between two -
+// its position and field of view go to the renderer (the projection, the culling frustum, the areas seen through doors)
+// through CMP1CameraBehavior::Update, a virtual call (hle_override): the camera state it fills in (x3: +0x68, radians)
+// leaves with the taller one. The game's own cameras keep theirs, so nothing the game works out from them changes.
 bool widescreen_allowed(void) {
     static int off = -1;
     if (off < 0) off = getenv("LARECOMP_NO_WIDE") != NULL;
@@ -1913,12 +1926,18 @@ bool widescreen_allowed(void) {
 // middle (Video tab) she came out as much wider as the window is (issue #129, 1.34 times at 21:9), with the menu boxed
 // around her. Each Draw of the screen (CInventoryScreenMP1::Draw, a virtual call; the doll is its +0x310, there while
 // +0x30c bit 0), her camera is widened by the window's shape, as wide_frame widens the world's: the aspect and the half
-// width times it, the matrix's [0] over it - the same Samus as on a 16:9 screen, in the box's middle. With the Pause
-// screen filling the window she is left as the game has her, stretched with the rest of the screen.
+// width times it, the matrix's [0] over it - the same Samus as on a 16:9 screen, in the box's middle. In a window taller
+// than 16:9 (a shape below 1) it's her camera's height: the half height over it, the matrix's [5] times it. With the
+// Pause screen filling the window she is left as the game has her, stretched with the rest of the screen.
 static bool pause_in_middle(void) {
     static int env = -2;  // (test) LARECOMP_PAUSE=fill|middle: instead of the setting (as exec.c pause_fill)
     if (env == -2) env = !getenv("LARECOMP_PAUSE") ? -1 : !strcmp(getenv("LARECOMP_PAUSE"), "middle") ? PAUSE_MIDDLE : PAUSE_FILL;
     return (env >= 0 ? env : g_settings.pause) == PAUSE_MIDDLE;
+}
+
+// A vertical field of view (radians) as tall as a window of this shape shows at the 16:9 picture's width (1 and up: as is)
+static float taller_fov(float fov, float shape) {
+    return shape < 1 && fov > 0.01f && fov < 3.0f ? 2 * atanf(tanf(fov * 0.5f) / shape) : fov;
 }
 
 static void rt_inventory_draw(Cpu *c) {
@@ -1926,23 +1945,45 @@ static void rt_inventory_draw(Cpu *c) {
     uint64_t screen = c->x[0], doll = GUEST_PTR_OK(screen) && (LD8(screen + 0x30c) & 1) ? LD64(screen + 0x310) : 0;
     if (GUEST_PTR_OK(doll)) {
         float *ps = (float *)(uintptr_t)(doll + 0xd4), *m = (float *)(uintptr_t)(doll + 0xf8);
-        float *f[4] = {&ps[2], &ps[3], &ps[4], &m[0]};  // (aspect, half widths: times the shape; the matrix's: over it)
+        // (aspect, half widths: times the shape; the matrix's [0]: over it. Taller: the half heights over the shape, the
+        // matrix's [5] times it, and the field of view the half height's)
+        float *f[8] = {&ps[2], &ps[3], &ps[4], &m[0], &ps[5], &ps[6], &m[5], &ps[1]};
         static uint64_t was;  // (the doll whose camera `orig` is the game's, `set` as left here)
-        static float orig[4], set[4];
+        static float orig[8], set[8];
         bool game_set = doll != was;
-        for (int i = 0; i < 4; i++) game_set |= *f[i] != set[i];
+        for (int i = 0; i < 8; i++) game_set |= *f[i] != set[i];
         if (game_set) {  // (a new doll, or the game set its camera again)
             was = doll;
-            for (int i = 0; i < 4; i++) orig[i] = *f[i];
+            for (int i = 0; i < 8; i++) orig[i] = *f[i];
             static int logged;
             if (logged++ < 2)
                 LOG("[wide] inventory Samus: field of view %g, aspect %g, near plane %g..%g x %g..%g\n", ps[1], ps[2], ps[4],
                     ps[3], ps[5], ps[6]);
         }
         float k = (float)(widescreen_allowed() && pause_in_middle() ? output_scale_shape() : 1.0);
-        for (int i = 0; i < 4; i++) *f[i] = set[i] = i < 3 ? orig[i] * k : orig[i] / k;
+        float w = fmaxf(k, 1), h = fminf(k, 1);
+        for (int i = 0; i < 8; i++)
+            *f[i] = set[i] = i == 0 ? orig[i] * k : i < 3 ? orig[i] * w : i == 3 ? orig[i] / w : i < 6 ? orig[i] / h :
+                             i == 6 ? orig[i] * h : taller_fov(orig[i], h);
     }
     g_inventory_draw(c);
+}
+
+static _Atomic float g_view_shape = 1;  // (the window's shape as the projection has it this frame: wide_frame)
+static void rt_camera_behavior(Cpu *c) {
+    uint64_t state = c->x[3];
+    g_camera_behavior(c);
+    float shape = g_view_shape;
+    if (shape >= 1 || state < GUEST_LO || (state & 3)) return;
+    float *fov = (float *)(uintptr_t)(state + 0x68), was = *fov;
+    *fov = taller_fov(was, shape);
+    static float logged;
+    if (fabsf(was - logged) > 0.002f && *fov != was) {
+        static int n;
+        if (n++ < 40) LOG("[wide] the camera's field of view %.2f -> %.2f degrees up and down, %.2f across\n", was * 57.29578f,
+                          *fov * 57.29578f, 2 * atanf(tanf(was * 0.5f) * 16 / 9) * 57.29578f);
+        logged = was;
+    }
 }
 
 static void wide_frame(Cpu *c) {
@@ -1958,7 +1999,8 @@ static void wide_frame(Cpu *c) {
         base = *aspect;
         LOG("[wide] the game's aspect ratio: %g\n", base);
     }
-    float want = (float)(base * (widescreen_allowed() ? output_scale_shape() : 1.0));
+    float shape = (float)(widescreen_allowed() ? output_scale_shape() : 1.0), want = base * shape;
+    g_view_shape = shape;
     if (*aspect != want) {
         static float logged;
         if (want != logged) LOG("[wide] projection aspect %g -> %g\n", *aspect, want), logged = want;

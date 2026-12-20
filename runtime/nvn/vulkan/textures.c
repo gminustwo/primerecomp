@@ -191,7 +191,7 @@ uint64_t renderer_present_count(void);
 
 // The game's 16:9 render targets drawn at the output resolution - but not the quarter-size ones and smaller (under
 // 480 wide: the 1600x900 frame's 400x225 to 50x28), or half-size ones (800x450, under 960 wide) when rendering below
-// 900p (g_rs_y < 1): its glow (bloom), exposure and fog/lighting chains, whose blurs step a texel of the game's size
+// 900p (a scale under 1; in a window taller than 16:9 its width's is the lower one): its glow (bloom), exposure and fog/lighting chains, whose blurs step a texel of the game's size
 // at a time. Scaled, each step skipped texels, breaking into a grid (2160p frigate lights; sub-900p fog/lighting,
 // issue #104); at the game's size they're what the Switch draws. (test) LARECOMP_SCALE_SMALL=1: scaled as before.
 static bool tex_scalable(const NvnTexture *t) {
@@ -199,7 +199,7 @@ static bool tex_scalable(const NvnTexture *t) {
     if (off < 0) off = getenv("LARECOMP_NO_SCALE") != NULL, small = getenv("LARECOMP_SCALE_SMALL") != NULL;
     if (off || t->target != 1 || t->samples > 1 || !(t->flags & 8) || t->width < 32 || t->height < 16) return false;
     float a = (float)t->width / (float)t->height;
-    if (a <= 1.74f || a >= 1.81f || ((t->width < 480 || (t->width < 960 && g_rs_y < 0.99f)) && !small)) {
+    if (a <= 1.74f || a >= 1.81f || ((t->width < 480 || (t->width < 960 && fminf(g_rs_x, g_rs_y) < 0.99f)) && !small)) {
         static int said;
         if (t->width >= 480 && t->width < 960 && a > 1.74f && a < 1.81f && !small && said < 4)
             said++, LOG("[scale] %ux%u target kept at the game's size (half-size, below 900p: issue #104)\n", t->width,

@@ -3,8 +3,9 @@
 // it scaled up to 1080p) are allocated at (sx, sy) times their size; the image is then drawn into (vx, vy, vw, vh)
 // of the window. Video tab "Internal resolution" (g_settings.res_mode):
 //   Match display  render at the window's own pixel size (default): a 4K window renders 3840 x 2160
-//   900p .. 8K     that many lines (RES_FIXED, g_settings.res_lines; wide windows keep their shape); more than the
-//                  window is drawn into it smaller (supersampling); capped to the GPU's 16384-pixel texture limit
+//   900p .. 8K     that many lines (RES_FIXED, g_settings.res_lines; wide windows keep their shape, taller ones than
+//                  16:9 the 16:9 picture's width: 900p is 1600 x 1000 at 16:10); more than the window is drawn into it
+//                  smaller (supersampling); capped to the GPU's 16384-pixel texture limit
 //   200% / 150%    of Match display (supersampling: drawn into the window smaller, by the Scaling filter - Area for
 //                  AMD FSR 1, which only scales up)
 //   .75x / .50x / .25x  of Match display (scaled up to the window by the Scaling filter)
@@ -19,6 +20,9 @@
 #include "output_scale.h"
 
 #define MAX_TEX 16384.0
+// The tallest shape drawn, over 16:9: 5:4. Past it (a window on its side) the view up and down would turn into a fisheye:
+// bars above and below from there.
+#define MIN_SHAPE (5.0 / 4.0 / (16.0 / 9.0))
 
 // Dynamic resolution: a factor on the Match display scale, 0.5 .. 1 in 0.05 steps.
 static double g_dyn = 1.0;
@@ -61,7 +65,7 @@ static void dyn_update(double now, double gpu_ms) {
 double output_scale_dynamic_factor(void) { return g_dyn; }
 
 static double g_render_w = 1920, g_render_h = 1080;
-static _Atomic double g_shape = 1;  // (read by the game thread: runtime/hle/game.c widens the projection by it)
+static _Atomic double g_shape = 1;  // (read by the game thread: runtime/hle/game.c reshapes the projection by it)
 void output_scale_render_size(double *w, double *h) { *w = g_render_w; *h = g_render_h; }
 double output_scale_shape(void) { return g_shape; }
 
@@ -72,17 +76,18 @@ void output_scale(double dw, double dh, double bw, double bh, bool reshape_allow
     if (forced < 0) forced = getenv("LARECOMP_SCALE") ? atof(getenv("LARECOMP_SCALE")) : 0;
     if (wide_test < 0) wide_test = getenv("LARECOMP_WIDE_TEST") ? atof(getenv("LARECOMP_WIDE_TEST")) : 0;
     double shape = wide_test > 0 ? wide_test : (dw / dh) / (bw / bh);
-    // (wider only: a taller window would narrow the game's view - its vertical field of view stays - so it keeps
-    // the game's shape, with bars)
-    bool reshape = reshape_allowed && shape > 1.005;
+    // A wider window shows more to the sides (the game's vertical field of view stays), a taller one - 16:10, 3:2, 4:3 -
+    // more above and below (its horizontal one stays: runtime/hle/game.c rt_camera_behavior)
+    bool reshape = reshape_allowed && fabs(shape - 1.0) > 0.005;
     if (!reshape) shape = 1.0;
-    // render height in units of the game's own (bh lines)
+    else if (shape < MIN_SHAPE) shape = MIN_SHAPE;
+    // the scale of the 16:9 picture inside the window's, in units of the game's own (bh lines)
     double h;
     int mode = g_settings.res_mode;
     if (forced > 0) h = forced;
     else if (mode == RES_FIXED) h = g_settings.res_lines / bh;
     else {
-        h = reshape ? dh / bh : fit;  // Match display
+        h = fit;  // Match display
         if (mode == RES_DYNAMIC) { dyn_update(now, gpu_ms); h *= g_dyn; }
         else if (mode == RES_Q75) h *= 0.75;
         else if (mode == RES_Q25) h *= 0.25;
@@ -91,14 +96,14 @@ void output_scale(double dw, double dh, double bw, double bh, bool reshape_allow
         else if (mode == RES_Q200) h *= 2.0;
     }
     h = fmax(h, 0.1);  // (.25x of a small window)
-    double sx = h * shape, sy = h;
+    double sx = h * fmax(shape, 1.0), sy = h / fmin(shape, 1.0);
     double cap = fmin(MAX_TEX / (bw * sx), MAX_TEX / (bh * sy));
     if (cap < 1.0) { sx *= cap; sy *= cap; }
     o->sx = sx; o->sy = sy; o->shape = shape;
     g_shape = shape;
     g_render_w = round(bw * sx); g_render_h = round(bh * sy);
     // where the image goes in the window: fills it when reshaped, else a fitted box of the game's shape
-    if (reshape) { o->vw = dw; o->vh = dh; }
+    if (reshape) { o->vw = dw; o->vh = shape > MIN_SHAPE ? dh : fmin(dh, bh * fit / shape); }
     else { o->vw = bw * fit; o->vh = bh * fit; }
     if (wide_test > 0) {
         double f2 = fmin(dw / (bw * wide_test), dh / bh);

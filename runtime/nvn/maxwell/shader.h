@@ -49,7 +49,10 @@ typedef struct {
     uint8_t x_mode;         // bit 0: mirror the image left to right (mirror mode's scene composite); bit 1 (vertex,
                             // GLSL): ultrawide edge stretch - clip x divided by rscale[0].x, vertices at the left /
                             // right edge (|x / w| > 0.995) put on the window's edge instead (Vulkan exec.c: UI boxed
-                            // into the 16:9 middle). (In the padding after flip_y: keys without it hash as before -
+                            // into the 16:9 middle); bit 2: the same up and down (a window taller than 16:9), clip y
+                            // and rscale[0].y; bit 3: spread up and down there - what's past 0.33 of the box's half height
+                            // moves out to the window's top or bottom as it is, what's between is drawn out to follow
+                            // (the HUD's frame, the helmet's). (In the padding after flip_y: keys without it hash as before -
                             // shader caches stay valid.)
     uint8_t gs_follows;     // vertex, GLSL: a geometry shader takes the outputs (it does the clip space epilogue)
     uint32_t vs_out_mask;   // fragment: varyings the vertex shader provides (geometry: its inputs; fragment after a
