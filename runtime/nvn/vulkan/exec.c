@@ -5230,6 +5230,12 @@ static bool helmet_light(CmdRec *r) {
     return g_cur_fs_hash == 0xc4028b01cf7837acull && r->x[2] <= 30;
 }
 
+// Sideways (a wider window), the lights stretch with the helmet's frame (draw_ hud_k) - they stayed in the box, beside
+// the lamps they light (v0.2.2 and before). Not a quad over the whole screen: that's the scan lines, to the window's edges.
+static bool helmet_lamps(Prog *pr, CmdRec *r, bool indexed) {
+    return helmet_light(r) && !spans_screen(pr, r, indexed);
+}
+
 // The scan lines of the visor powering on (edge_overlay), in a window taller than 16:9: stretched to its height like the
 // films. They are bands across the screen: the edge stretch drew only the outermost ones out to its top and bottom.
 static bool scan_lines(CmdRec *r) {
@@ -5876,7 +5882,7 @@ static void draw_(CmdRec *r, bool indexed) {
                  (helmet_frame(r) || helmet_outline(r) || helmet_shape(r) || helmet_light(r)))
             spread = true;  // (in play, on the pause screens and an item's message alike)
         else if (place != HUD_MIDDLE && hud_far >= 1 && game_in_play()) {
-            if (helmet_frame(r)) hud_k = tw / bw;
+            if (helmet_frame(r) || helmet_lamps(pr, r, indexed)) hud_k = tw / bw;
             else if (!edge_overlay(g_cur_fs_hash)) {
                 // (the rows go down as NDC y goes up with a lower left origin: set_viewport, ShaderKey.flip_y)
                 hud = hud_side(pr, r, indexed, &hud_split, !tall ? 0 : vkey.flip_y == (st.viewport[0][3] >= 0) ? 1 : -1);
@@ -5884,7 +5890,8 @@ static void draw_(CmdRec *r, bool indexed) {
                 if (hud == 4) hud = 0, spread = !edge_quad(r);
                 if (hud == 0 && !tall && hud_split.hi - hud_split.lo > 2.2f) hud_k = tw / bw;
             }
-        } else if (place != HUD_MIDDLE && hud_far >= 1 && pause_screen_up() && (helmet_frame(r) || helmet_outline(r))) {
+        } else if (place != HUD_MIDDLE && hud_far >= 1 && pause_screen_up() &&
+               (helmet_frame(r) || helmet_outline(r) || helmet_lamps(pr, r, indexed))) {
             // the map and the pause menu in the 16:9 middle (Pause screen: Middle 16:9, issue #132): the helmet's
             // frame and its outline keep the width they had in play - they narrowed to 16:9 as the screens opened,
             // and stayed so. Nothing else moves (the inventory's own frame, 1200 vertices with the outline's shader
