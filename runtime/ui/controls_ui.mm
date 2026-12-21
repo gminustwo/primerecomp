@@ -38,22 +38,30 @@ static void cell(int dev, int slot, int fam, int cap_dev, int cap_slot, int ms_l
     char lbl[160], keys[96];
     bool waiting = cap_dev == dev && cap_slot == slot;
     int secs = (ms_left + 999) / 1000;
+    bool ball = slot >= BIND_BALL_BOMB && slot <= BIND_BALL_SPIDER;
+    int16_t pv = dev == BIND_DEV_PAD && bind_pad_ref(slot) ? *bind_pad_ref(slot) : -1;
     if (waiting && dev == BIND_DEV_PAD) snprintf(lbl, sizeof lbl, "Press a button...  %d##%d_%d", secs, dev, slot);
     else if (waiting) {  // (the keys held so far: what the countdown's end takes)
         int k[BIND_COMBO], n = bind_capture_keys(k);
         if (n) snprintf(lbl, sizeof lbl, "%s  ...  %d##%d_%d", keys_name(k, n, keys, sizeof keys), secs, dev, slot);
         else snprintf(lbl, sizeof lbl, "Hold a key or keys...  %d##%d_%d", secs, dev, slot);
+    } else if (dev == BIND_DEV_PAD && ball && pv < 0) {  // (none of its own: the button the game's scheme has for it)
+        int swap, btn = input_ball_button(slot - BIND_BALL_BOMB, playlog_controls(&swap));
+        if (btn >= 0) snprintf(lbl, sizeof lbl, "As in the game (%s)##%d_%d", bind_pad_label(g_bind_pad[btn], fam), dev, slot);
+        else snprintf(lbl, sizeof lbl, "A flick (no button in this scheme)##%d_%d", dev, slot);
     } else
-        snprintf(lbl, sizeof lbl, "%s##%d_%d", dev == BIND_DEV_PAD ? bind_pad_label(g_bind_pad[slot], fam) :
+        snprintf(lbl, sizeof lbl, "%s##%d_%d", dev == BIND_DEV_PAD ? bind_pad_label(pv, fam) :
                                                bind_key_combo_name(slot, keys, sizeof keys), dev, slot);
     // changed from the default: orange text; the same button / keys on two inputs (a hand-edited primerecomp.ini): red
     // (the keyboard's menu keys are a set of their own: Space jumping in play and accepting in menus is no clash)
     bool menu_slot = dev == BIND_DEV_KEY && slot >= BIND_PLAY_KEY_COUNT;
-    int n = dev == BIND_DEV_PAD ? BIND_PAD_COUNT : menu_slot ? BIND_KEY_COUNT : BIND_PLAY_KEY_COUNT, pushed = 0;
+    // (the controller's Morph Ball actions are a set of their own: a button can be one and a Switch button too)
+    int from = dev == BIND_DEV_PAD ? (ball ? BIND_BALL_BOMB : 0) : menu_slot ? BIND_PLAY_KEY_COUNT : 0;
+    int n = dev == BIND_DEV_PAD ? (ball ? BIND_BALL_SPIDER + 1 : BIND_PAD_COUNT) : menu_slot ? BIND_KEY_COUNT : BIND_PLAY_KEY_COUNT, pushed = 0;
     bool dup = false;
     // (two defaults on one button aren't a clash: the GameCube layout's L is the Switch's ZL and L, its R ZR and R)
-    for (int i = menu_slot ? BIND_PLAY_KEY_COUNT : 0; i < n; i++)
-        dup |= i != slot && (dev == BIND_DEV_PAD ? g_bind_pad[i] == g_bind_pad[slot] && g_bind_pad[slot] > -1 &&
+    for (int i = from; i < n; i++)
+        dup |= i != slot && (dev == BIND_DEV_PAD ? *bind_pad_ref(i) == pv && pv > -1 &&
                                                        !(bind_is_default_slot(dev, i) && bind_is_default_slot(dev, slot))
                                                  : same_keys(i, slot));
     if (waiting) { ImGui::PushStyleColor(ImGuiCol_Button, theme::frame_on); pushed++; }
@@ -181,11 +189,13 @@ extern "C" void controls_bindings_draw(float scale) {
         seen_serial = serial;
         char now[96] = "", other[96] = "";
         if (rslot >= 0) {
-            if (rdev == BIND_DEV_PAD) snprintf(now, sizeof now, "%s", bind_pad_label(g_bind_pad[rslot], fam));
+            if (rdev == BIND_DEV_PAD) snprintf(now, sizeof now, "%s", *bind_pad_ref(rslot) < 0 ? "the game's button" :
+                                                                     bind_pad_label(*bind_pad_ref(rslot), fam));
             else bind_key_combo_name(rslot, now, sizeof now);
         }
         if (rother >= 0) {
-            if (rdev == BIND_DEV_PAD) snprintf(other, sizeof other, "%s", bind_pad_label(g_bind_pad[rother], fam));
+            if (rdev == BIND_DEV_PAD) snprintf(other, sizeof other, "%s", *bind_pad_ref(rother) < 0 ? "the game's button" :
+                                                                       bind_pad_label(*bind_pad_ref(rother), fam));
             else bind_key_combo_name(rother, other, sizeof other);
         }
         if (kind == 5) snprintf(msg, sizeof msg, "%s bindings reset to the defaults.", rdev == BIND_DEV_PAD ? "Controller"
@@ -232,7 +242,6 @@ extern "C" void controls_bindings_draw(float scale) {
                                     BIND_BEAM_PLASMA, BIND_BEAM_NEXT, BIND_BEAM_PREV, BIND_VISOR_NEXT, BIND_VISOR_PREV,
                                     BIND_BALL_BOMB, BIND_BALL_POWER_BOMB, BIND_BALL_BOOST, BIND_BALL_SPRING,
                                     BIND_BALL_SPIDER, BIND_MENU_ACCEPT, BIND_MENU_BACK};
-        int swap, scheme = playlog_controls(&swap);  // (the game's control scheme: the Morph Ball's buttons)
         for (int slot : order) {
             if (slot == BIND_BALL_BOMB) {
                 ImGui::TableNextRow();
@@ -241,7 +250,8 @@ extern "C" void controls_bindings_draw(float scale) {
                 ImGui::TextColored(theme::accent, "Morph Ball");
                 ImGui::TableNextColumn();
                 ImGui::AlignTextToFramePadding();
-                ImGui::TextDisabled("Keys of their own; on foot they do nothing");
+                ImGui::TextDisabled("In the ball only: a button here does this there instead of its usual job (on "
+                                    "foot it does what it always does); keys of their own do nothing on foot");
             }
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
@@ -251,13 +261,7 @@ extern "C" void controls_bindings_draw(float scale) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextDisabled("%s", bind_input_action(slot));
             ImGui::TableNextColumn();
-            if (slot < BIND_PAD_COUNT) cell(BIND_DEV_PAD, slot, fam, cd, cs, ms);
-            else if (slot >= BIND_BALL_BOMB && slot <= BIND_BALL_SPIDER) {  // (the button it is in this scheme)
-                int btn = input_ball_button(slot - BIND_BALL_BOMB, scheme);
-                ImGui::AlignTextToFramePadding();
-                if (btn >= 0) ImGui::TextDisabled("Same as %s", bind_input_name(btn));
-                else ImGui::TextDisabled("A flick (no button in this scheme)");
-            }
+            if (slot < BIND_PAD_COUNT || (slot >= BIND_BALL_BOMB && slot <= BIND_BALL_SPIDER)) cell(BIND_DEV_PAD, slot, fam, cd, cs, ms);
             else if (slot >= BIND_BEAM_NEXT && slot <= BIND_VISOR_PREV) {
                 ImGui::AlignTextToFramePadding();
                 ImGui::TextDisabled("Keyboard and mouse");
@@ -287,8 +291,8 @@ extern "C" void controls_bindings_draw(float scale) {
                         "go by the buttons labeled A and B (as Face buttons places them). The in-game menu always opens "
                         "with F1, or both of the controller's sticks pressed in, Back + Start held together, or its Home / "
                         "Guide button - so this page can't be locked out. The game's button icons follow the bindings. Next / Previous "
-                        "beam and visor step through the ones Samus has; the Morph Ball's own keys act in the ball "
-                        "only, as the game's control scheme has each there.",
+                        "beam and visor step through the ones Samus has; the Morph Ball's own buttons and keys act in "
+                        "the ball only, as the game's control scheme has each there.",
                         bind_key_label(g_bind_key[BIND_MENU_ACCEPT]), bind_key_label(g_bind_key[BIND_MENU_BACK]));
     ImGui::PopTextWrapPos();
 }

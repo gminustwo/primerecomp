@@ -33,6 +33,10 @@ enum {
 _Static_assert(BTN_DOWN == BIND_DOWN && BTN_ZL == BIND_ZL, "bindings follow the button bits");
 
 static _Atomic uint64_t key_buttons, pad_buttons;
+// In the Morph Ball (issue #164): the controller's buttons without those bound to its actions, and those actions held
+// (BIND_BALL_*, a bit each) - recompute_pad, fill_state
+static _Atomic uint64_t pad_buttons_ball;
+static _Atomic unsigned pad_ball;
 static _Atomic int32_t key_lx, key_ly, key_rx, key_ry, pad_lx, pad_ly, pad_rx, pad_ry;
 static _Atomic bool key_rs_beam;  // the keyboard's right stick is a beam key's push (the GameCube layout: key_ease)
 static uint8_t keys_down[BIND_KEY_HOST_COUNT];  // keys, then mouse buttons and the wheel (BIND_MOUSE_*)
@@ -343,14 +347,17 @@ static const int8_t k_ball_button[BALL_ACTIONS][4] = {
 int input_ball_button(int action, int scheme) {
     return action >= 0 && action < BALL_ACTIONS ? k_ball_button[action][scheme >= 0 && scheme < 4 ? scheme : 0] : -1;
 }
-// the buttons the Morph Ball's keys press now: in the ball only (CPlayerMP1 +0x4d4: 1 morphed), in play
-static uint64_t ball_buttons(void) {
-    unsigned held = key_ball;
-    if (!held || !game_in_play()) return 0;
+// Samus in the Morph Ball (CPlayerMP1 +0x4d4: 1 morphed), in play
+static bool in_ball(void) {
+    if (!game_in_play()) return false;
     extern uint64_t game_player(void);  // runtime/hle/game.c
-    uint64_t pl = game_player(), b = 0;
-    if (pl < GUEST_LO || pl >= GUEST_HI || (pl & 7) || LD32(pl + 0x4d4) != 1) return 0;
+    uint64_t pl = game_player();
+    return pl >= GUEST_LO && pl < GUEST_HI && !(pl & 7) && LD32(pl + 0x4d4) == 1;
+}
+// the buttons the Morph Ball's keys and controller buttons held (BIND_BALL_* bits) press: the game's control scheme's
+static uint64_t ball_buttons(unsigned held) {
     int swap, scheme = playlog_controls(&swap);
+    uint64_t b = 0;
     for (int i = 0; i < BALL_ACTIONS; i++)
         if (held >> i & 1 && input_ball_button(i, scheme) >= 0) b |= 1ull << input_ball_button(i, scheme);
     return b;
@@ -490,11 +497,25 @@ static void recompute_pad(void) {
                           (!message || bind_face_label(0, f) == BIND_A);
         if ((host >> f & 1) && pad_menu[f]) menu_held |= 1u << f;
     }
-    uint64_t b = 0;
-    for (int i = 0; i < BIND_PAD_COUNT; i++)
-        if (g_bind_pad[i] >= 0 && g_bind_pad[i] < PADB_HOST_COUNT && ((host & ~menu_held) >> g_bind_pad[i] & 1)) b |= 1ull << i;
+    // (the Morph Ball's actions: their buttons, held now; in the ball those buttons do nothing else)
+    uint32_t ball_hosts = 0;
+    unsigned ball = 0;
+    for (int k = 0; k < BALL_ACTIONS; k++) {
+        int h = g_bind_pad_ball[k];
+        if (h < 0 || h >= PADB_HOST_COUNT) continue;
+        ball_hosts |= 1u << h;
+        if (host >> h & 1) ball |= 1u << k;
+    }
+    uint64_t b = 0, bb = 0;
+    for (int i = 0; i < BIND_PAD_COUNT; i++) {
+        int h = g_bind_pad[i];
+        if (h < 0 || h >= PADB_HOST_COUNT) continue;
+        if ((host & ~menu_held) >> h & 1) b |= 1ull << i;
+        if ((host & ~menu_held & ~ball_hosts) >> h & 1) bb |= 1ull << i;
+    }
     for (int f = 0; f < 4; f++)
-        if (menu_held >> f & 1) b |= 1ull << bind_face_label(0, f);
+        if (menu_held >> f & 1) b |= 1ull << bind_face_label(0, f), bb |= 1ull << bind_face_label(0, f);
+    pad_buttons_ball = bb, pad_ball = ball;
     pad_buttons = b;
     if (!pad || host_test) {  // (a test's resting stick: through the dead zone as a real one)
         raw_rx = test_rx, raw_ry = test_ry;
@@ -1121,14 +1142,17 @@ static void fill_state(Cpu *c) {
     uint64_t wm_b = wiimote_buttons(&wm_lx, &wm_ly, &wm_rx, &wm_ry);
     if (wm_b) glyphs_note_device(GLYPH_DEV_WII), pad_used();
     glyphs_frame();  // (the button icons: what they should show now)
-    uint64_t b = menu ? script_buttons : key_buttons | pad_buttons | wm_b | script_buttons;
+    // (the Morph Ball's own keys and buttons: in the ball, they press what the game's scheme has for each)
+    unsigned ball_held = key_ball | pad_ball;
+    bool ball = !menu && (ball_held || pad_buttons_ball != pad_buttons) && in_ball();
+    uint64_t b = menu ? script_buttons : key_buttons | (ball ? pad_buttons_ball : pad_buttons) | wm_b | script_buttons;
     if (!menu && sampling >= menu_a_from && sampling < menu_a_to) b |= 1ull << BTN_A;  // (a click on a menu item)
     if (!menu && sampling >= menu_b_from && sampling < menu_b_to) b |= 1ull << BTN_B;  // (Left Alt let go: back)
     if (!menu && sampling >= flick_from && sampling < flick_to) b |= 1ull << flick_button;  // (a mouse flick: Spring Ball)
     if (!menu) cycle_frame();  // (Next / previous beam or visor: a step's pick, held for a few reads)
     bool cycling = !menu && sampling >= cycle_from && sampling < cycle_to;
     if (cycling) b |= cycle_mask;
-    if (!menu) b |= ball_buttons();  // (the Morph Ball's own keys)
+    if (ball) b |= ball_buttons(ball_held);
     bool legacy = legacy_swap && game_in_play();  // (Legacy sticks: in play only - menus get the sticks as they are)
     // (Swap map sticks, issue #91: on the map screen the controller's sticks trade places - the left one pans the map,
     // the right one turns it; the game has it the other way round)
