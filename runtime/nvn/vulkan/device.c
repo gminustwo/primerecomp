@@ -2,6 +2,7 @@
 #ifdef __APPLE__
 #include <dlfcn.h>
 #endif
+#include <dirent.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <math.h>
@@ -1301,6 +1302,79 @@ static void choose_api(void) {
 }
 #endif
 
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(VKGL)
+// The Vulkan loader finds the GPU's driver through its manifest files (/usr/share/vulkan/icd.d and the like); finding
+// none, it offers no window surfaces and the window can't be made: "Installed Vulkan doesn't implement the
+// VK_KHR_surface extension" (#193: a Steam Deck in Desktop Mode, where vulkaninfo found the driver - a test run with
+// VK_DRIVER_FILES naming no file gives the same message). Then what the loader was given goes in the log, and two ways
+// of hiding the driver are undone for this run: driver variables that lead to none, a data path without /usr/share.
+static bool vk_driver_found(void) {
+    uint32_t n = 0;
+    if (vkEnumerateInstanceExtensionProperties(NULL, &n, NULL) != VK_SUCCESS || !n) return false;
+    VkExtensionProperties *e = calloc(n, sizeof *e);
+    bool found = false;
+    if (vkEnumerateInstanceExtensionProperties(NULL, &n, e) >= VK_SUCCESS)
+        for (uint32_t i = 0; i < n && !found; i++) found = !strcmp(e[i].extensionName, VK_KHR_SURFACE_EXTENSION_NAME);
+    free(e);
+    return found;
+}
+
+static void vk_find_driver(void) {
+    if (vk_driver_found()) return;
+    char lib[512] = "?";  // (the loader this process has: its line in the memory map)
+    FILE *maps = fopen("/proc/self/maps", "r");
+    for (char line[1024]; maps && fgets(line, sizeof line, maps);) {
+        char *p = strstr(line, "libvulkan"), *path = strchr(line, '/');
+        if (p && path && path < p) {
+            line[strcspn(line, "\n")] = 0;
+            snprintf(lib, sizeof lib, "%s", path);
+            break;
+        }
+    }
+    if (maps) fclose(maps);
+    uint32_t v = VK_API_VERSION_1_0;  // (a 1.0 loader has no vkEnumerateInstanceVersion)
+    PFN_vkEnumerateInstanceVersion eiv = (PFN_vkEnumerateInstanceVersion)vkGetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
+    if (eiv) eiv(&v);
+    LOG("[vk] the Vulkan loader (%s, %u.%u.%u) finds no GPU driver. What it was given:\n",
+        lib, VK_API_VERSION_MAJOR(v), VK_API_VERSION_MINOR(v), VK_API_VERSION_PATCH(v));
+    static const char *vars[] = {"VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_ADD_DRIVER_FILES", "VK_LOADER_DRIVERS_SELECT",
+                                 "VK_LOADER_DRIVERS_DISABLE", "XDG_DATA_DIRS", "XDG_CONFIG_DIRS", "LD_LIBRARY_PATH", "LD_PRELOAD"};
+    for (size_t i = 0; i < sizeof vars / sizeof *vars; i++)
+        LOG("[vk]   %s=%s\n", vars[i], getenv(vars[i]) ? getenv(vars[i]) : "(not set)");
+    static const char *dirs[] = {"/usr/share/vulkan/icd.d", "/usr/local/share/vulkan/icd.d", "/etc/vulkan/icd.d"};
+    for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++) {
+        DIR *d = opendir(dirs[i]);
+        if (!d) continue;
+        char names[512] = "";
+        for (struct dirent *e; (e = readdir(d));)
+            if (strstr(e->d_name, ".json")) snprintf(names + strlen(names), sizeof names - strlen(names), " %s", e->d_name);
+        closedir(d);
+        LOG("[vk]   %s:%s\n", dirs[i], names[0] ? names : " (no driver files)");
+    }
+    static const char *drv[] = {"VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_LOADER_DRIVERS_SELECT", "VK_LOADER_DRIVERS_DISABLE"};
+    bool set = false;
+    for (size_t i = 0; i < sizeof drv / sizeof *drv; i++) set |= getenv(drv[i]) != NULL;
+    if (set) {
+        for (size_t i = 0; i < sizeof drv / sizeof *drv; i++) unsetenv(drv[i]);
+        if (vk_driver_found()) {
+            LOG("[vk] a driver is found without VK_DRIVER_FILES, VK_ICD_FILENAMES and VK_LOADER_DRIVERS_*: left out for this run\n");
+            return;
+        }
+    }
+    const char *x = getenv("XDG_DATA_DIRS");
+    char *was = x ? strdup(x) : NULL, path[4096];
+    snprintf(path, sizeof path, "%s%s/usr/local/share:/usr/share", was && *was ? was : "", was && *was ? ":" : "");
+    setenv("XDG_DATA_DIRS", path, 1);
+    if (vk_driver_found()) LOG("[vk] a driver is found with /usr/share added to XDG_DATA_DIRS: added for this run\n");
+    else {
+        if (was) setenv("XDG_DATA_DIRS", was, 1);
+        else unsetenv("XDG_DATA_DIRS");
+        LOG("[vk] still no GPU driver\n");
+    }
+    free(was);
+}
+#endif
+
 void ui_window_init(void) {
     if (window) return;
     atexit(quick_exit_handler);
@@ -1347,7 +1421,12 @@ void ui_window_init(void) {
         bool scripted = v ? atoi(v) != 0 : (getenv("LARECOMP_INPUT") || getenv("LARECOMP_HOST_INPUT") || getenv("LARECOMP_BIND_TEST"));
         if (scripted) SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
     }
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(VKGL)
+    vk_find_driver();
+#endif
     window = SDL_CreateWindow("PrimeRecomp", win_w, win_h, wflags);
+    if (!window && strstr(SDL_GetError(), "VK_KHR_surface"))
+        FATAL("Vulkan finds no graphics driver (SDL_CreateWindow: %s): the [vk] lines above say what it was given\n", SDL_GetError());
     if (!window) FATAL("SDL_CreateWindow: %s\n", SDL_GetError());
     rt_window_icon(window);
     // the Fullscreen setting applies from the start screen on (not only once the game runs); test windows stay windows
