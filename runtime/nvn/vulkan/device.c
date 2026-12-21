@@ -3,6 +3,9 @@
 #include <dlfcn.h>
 #endif
 #include <dirent.h>
+#ifdef _WIN32
+#include <windows.h>  // (GlobalMemoryStatusEx: the free system memory, logged at start)
+#endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <math.h>
@@ -309,6 +312,10 @@ static void create_device(void) {
     if (g_vk.divisor) ext[n_ext++] = VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME;
     g_vk.host_import = has_ext(ep, ne, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME);  // guest heap as a GPU buffer (exec.c)
     if (g_vk.host_import) ext[n_ext++] = VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME;
+    // (the allocator: the driver's own count of this process' video memory and the budget it allows - other programs'
+    // use taken off - instead of its own estimate, 80% of each heap: the vertex cache leaves room by it, exec.c)
+    bool budget_ext = has_ext(ep, ne, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+    if (budget_ext) ext[n_ext++] = VK_EXT_MEMORY_BUDGET_EXTENSION_NAME;
     bool fault = has_ext(ep, ne, VK_EXT_DEVICE_FAULT_EXTENSION_NAME);  // device-lost diagnostics (vk_device_fault_report)
     if (fault) ext[n_ext++] = VK_EXT_DEVICE_FAULT_EXTENSION_NAME;
     g_fault_ext = fault;
@@ -588,12 +595,47 @@ static void create_device(void) {
     if (fsr_feat) fsr_init(g_vk.inst, g_vk.phys, g_vk.dev, (void *)vkGetDeviceProcAddr);
 
     VmaAllocatorCreateInfo ai = {.physicalDevice = g_vk.phys, .device = g_vk.dev, .instance = g_vk.inst,
-                                 .vulkanApiVersion = g_vk.api};
+                                 .vulkanApiVersion = g_vk.api, .flags = budget_ext ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT : 0};
 #ifdef VKGL
     VmaVulkanFunctions vf = {.vkGetInstanceProcAddr = vkGetInstanceProcAddr, .vkGetDeviceProcAddr = vkGetDeviceProcAddr};
     ai.pVulkanFunctions = &vf;
 #endif
+    // LARECOMP_VK_VRAM_MB=<n>: the device-local heaps hold n MB at most (VMA's heap size limit), as on a card with less
+    // video memory than this one - a test of running out (#201: a 3 GB card in the frigate)
+    VkDeviceSize heap_limit[VK_MAX_MEMORY_HEAPS];
+    if (getenv("LARECOMP_VK_VRAM_MB")) {
+        VkPhysicalDeviceMemoryProperties mp;
+        vkGetPhysicalDeviceMemoryProperties(g_vk.phys, &mp);
+        for (uint32_t i = 0; i < VK_MAX_MEMORY_HEAPS; i++)
+            heap_limit[i] = i < mp.memoryHeapCount && mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT
+                                ? (VkDeviceSize)atoll(getenv("LARECOMP_VK_VRAM_MB")) << 20 : VK_WHOLE_SIZE;
+        ai.pHeapSizeLimit = heap_limit;
+        LOG("[vk] LARECOMP_VK_VRAM_MB: device-local heaps limited to %s MB\n", getenv("LARECOMP_VK_VRAM_MB"));
+    }
     VK_CHECK(vmaCreateAllocator(&ai, &g_vk.vma));
+    {   // (the memory the GPU has, as the driver gives it, and the PC's: running out of either ended the game in #201
+        // and #202)
+        const VkPhysicalDeviceMemoryProperties *mp;
+        vmaGetMemoryProperties(g_vk.vma, &mp);
+        VmaBudget bud[VK_MAX_MEMORY_HEAPS];
+        vmaGetHeapBudgets(g_vk.vma, bud);
+        for (uint32_t i = 0; i < mp->memoryHeapCount; i++)
+            LOG("[vk] memory heap %u: %llu MB%s, budget %llu MB%s\n", i, (unsigned long long)(mp->memoryHeaps[i].size >> 20),
+                mp->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ? " (video memory)" : " (system memory)",
+                (unsigned long long)(bud[i].budget >> 20), budget_ext ? "" : " (estimated: no VK_EXT_memory_budget)");
+        unsigned long long avail = 0;
+#ifdef _WIN32
+        MEMORYSTATUSEX ms = {.dwLength = sizeof ms};
+        if (GlobalMemoryStatusEx(&ms)) avail = ms.ullAvailPhys >> 20;
+#elif defined(__linux__)
+        FILE *mi = fopen("/proc/meminfo", "r");
+        for (char line[256]; mi && fgets(line, sizeof line, mi);)
+            if (sscanf(line, "MemAvailable: %llu kB", &avail) == 1) { avail >>= 10; break; }
+        if (mi) fclose(mi);
+#endif
+        if (avail) LOG("[vk] system memory %d MB, %llu MB of it free\n", SDL_GetSystemRAM(), avail);
+        else LOG("[vk] system memory %d MB\n", SDL_GetSystemRAM());
+    }
 
     // (no timeline semaphores: a plain one, only the token compat.c knows the backend's timeline by)
     VkSemaphoreTypeCreateInfo st = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,

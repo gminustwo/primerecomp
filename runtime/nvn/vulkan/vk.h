@@ -232,6 +232,11 @@ typedef struct TexBackend {
     uint32_t suit_gen;
     float mod_sx, mod_sy;
     struct ModImage *mod_img;
+    // video memory (textures.c vram_count): the image's allocation, its kind (VRAM_*), whether it's in system memory
+    // and, for ASTC unpacked to RGBA8, the game's packed size
+    uint64_t vram_size, vram_packed;
+    uint8_t vram_kind;
+    bool vram_host;
 } TexBackend;
 
 TexBackend *vk_tex(NvnTexture *t, bool for_render);  // backend image (uploads CPU contents unless for_render)

@@ -323,6 +323,54 @@ static VkResult create_sampled_image(const VkImageCreateInfo *ci, const VmaAlloc
     return r;
 }
 
+// Video memory by kind, what the images were given: the "[vram]" line (vk_vram_note) says where it went whenever the
+// total moved by 256 MB - running out of it on a 3 GB card in the frigate (#201) and an integrated GPU (#202)
+enum { VRAM_ASTC, VRAM_TARGET, VRAM_TEX, VRAM_KINDS };
+static int64_t g_vram[VRAM_KINDS], g_vram_packed, g_vram_host;
+static void vram_count(TexBackend *b, int kind, uint64_t packed) {
+    VmaAllocationInfo inf;
+    vmaGetAllocationInfo(g_vk.vma, b->mem, &inf);
+    const VkPhysicalDeviceMemoryProperties *mp;
+    vmaGetMemoryProperties(g_vk.vma, &mp);
+    b->vram_size = inf.size, b->vram_kind = (uint8_t)kind, b->vram_packed = kind == VRAM_ASTC ? packed : 0;
+    b->vram_host = !(mp->memoryHeaps[mp->memoryTypes[inf.memoryType].heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT);
+    g_vram[kind] += (int64_t)b->vram_size, g_vram_packed += (int64_t)b->vram_packed;
+    if (b->vram_host) g_vram_host += (int64_t)b->vram_size;
+}
+static void vram_uncount(TexBackend *b) {
+    if (!b->vram_size) return;
+    g_vram[b->vram_kind] -= (int64_t)b->vram_size, g_vram_packed -= (int64_t)b->vram_packed;
+    if (b->vram_host) g_vram_host -= (int64_t)b->vram_size;
+    b->vram_size = b->vram_packed = 0, b->vram_host = false;
+}
+void vk_vram_note(void) {  // (exec.c renderer_stats, once per stats interval)
+    static int64_t last = -1;
+    int64_t total = g_vram[VRAM_ASTC] + g_vram[VRAM_TARGET] + g_vram[VRAM_TEX];
+    if (last >= 0 && llabs(total - last) < (256ll << 20)) return;
+    last = total;
+    // (the device-local heaps: the driver's count for this process, the allocator's blocks, what's handed out of them -
+    // images here, the rest buffers; the driver's count past the blocks is outside the allocator: the swapchain, the
+    // game's memory imported for the GPU, the driver's own)
+    const VkPhysicalDeviceMemoryProperties *mp;
+    vmaGetMemoryProperties(g_vk.vma, &mp);
+    VmaBudget bud[VK_MAX_MEMORY_HEAPS];
+    vmaGetHeapBudgets(g_vk.vma, bud);
+    uint64_t usage = 0, blocks = 0, given = 0;
+    for (uint32_t i = 0; i < mp->memoryHeapCount; i++)
+        if (mp->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
+            usage += bud[i].usage, blocks += bud[i].statistics.blockBytes, given += bud[i].statistics.allocationBytes;
+    int64_t img_dev = total - g_vram_host;
+    extern uint64_t vk_vcache_bytes(void);
+    LOG("[vram] video memory %llu MB: allocator blocks %llu MB (images %lld MB, buffers %lld MB of which the vertex cache %llu "
+        "MB, free %llu MB), outside the allocator %lld MB. Images %lld MB: ASTC textures unpacked to RGBA8 %lld MB (packed %lld MB), render targets %lld MB, "
+        "other textures %lld MB, in system memory %lld MB\n", (unsigned long long)(usage >> 20), (unsigned long long)(blocks >> 20),
+        (long long)(img_dev >> 20), (long long)(((int64_t)given - img_dev) >> 20), (unsigned long long)(vk_vcache_bytes() >> 20),
+        (unsigned long long)((blocks - given) >> 20),
+        (long long)(((int64_t)usage - (int64_t)blocks) >> 20), (long long)(total >> 20), (long long)(g_vram[VRAM_ASTC] >> 20),
+        (long long)(g_vram_packed >> 20), (long long)(g_vram[VRAM_TARGET] >> 20), (long long)(g_vram[VRAM_TEX] >> 20),
+        (long long)(g_vram_host >> 20));
+}
+
 static void create_image(NvnTexture *t, TexBackend *b, bool render) {
     VkFmt mf = fmt_of(t->format);
     b->sx = b->scalable ? g_rs_x : 1;
@@ -387,16 +435,40 @@ static void create_image(NvnTexture *t, TexBackend *b, bool render) {
     VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
     VkResult r = render ? VK_ERROR_UNKNOWN : create_sampled_image(&ci, &ai, b);
     if (r != VK_SUCCESS) r = vmaCreateImage(g_vk.vma, &ci, &ai, &b->image, &b->mem, NULL);
+    {   // LARECOMP_VK_IMAGE_FAIL=<n>: the n-th image made finds no memory, once (a test of what follows)
+        static long fail_at = -1, made;
+        if (fail_at < 0) fail_at = getenv("LARECOMP_VK_IMAGE_FAIL") ? atol(getenv("LARECOMP_VK_IMAGE_FAIL")) : 0;
+        if (r == VK_SUCCESS && ++made == fail_at) {
+            vmaDestroyImage(g_vk.vma, b->image, b->mem);
+            b->image = VK_NULL_HANDLE, b->mem = VK_NULL_HANDLE, r = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        }
+    }
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY || r == VK_ERROR_OUT_OF_HOST_MEMORY) {
+        // No memory for it, in video memory or out of it (a 3 GB card in the frigate, #201; an integrated GPU, #202):
+        // the vertex cache's copies go (exec.c), the GPU is waited for and the images the game let go are freed, then
+        // once more
+        extern uint64_t vk_vcache_trim(void);
+        uint64_t freed = vk_vcache_trim();
+        vk_collect_dead();
+        r = vmaCreateImage(g_vk.vma, &ci, &ai, &b->image, &b->mem, NULL);
+        LOG("[vram] no memory for a %ux%u texture: the vertex cache gave back %llu MB and textures let go were freed - %s\n",
+            tw, th, (unsigned long long)freed, r == VK_SUCCESS ? "it fits now" : "still none");
+    }
     if (r != VK_SUCCESS) {
         LOG("[vk] image creation failed (%d): nvn fmt %#x %ux%ux%u target %u\n", r, t->format, t->width, t->height, t->depth, t->target);
         ci.format = vf = VK_FORMAT_R8G8B8A8_UNORM;
         ci.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         ci.flags &= ~VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
-        VK_CHECK(vmaCreateImage(g_vk.vma, &ci, &ai, &b->image, &b->mem, NULL));
+        r = vmaCreateImage(g_vk.vma, &ci, &ai, &b->image, &b->mem, NULL);
+        if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY || r == VK_ERROR_OUT_OF_HOST_MEMORY)
+            FATAL("out of memory for the game's textures (a %ux%u one, error %d): the graphics card's memory and the "
+                  "system's are full. A lower Resolution (Graphics) or closing other programs leaves more\n", tw, th, r);
+        VK_CHECK(r);
         depthfmt = false;
     }
     b->format = vf;
+    vram_count(b, b->astc_bw ? VRAM_ASTC : render || b->scalable ? VRAM_TARGET : VRAM_TEX, tegra_total_size(&t->layout));
     b->width = tw; b->height = th; b->depth = depth; b->layers = layers; b->levels = levels; b->samples = samples;
     b->aspect = depthfmt ? aspect_of(t->format) : VK_IMAGE_ASPECT_COLOR_BIT;
     b->base_type = type == VK_IMAGE_TYPE_1D ? (layers > 1 ? VK_IMAGE_VIEW_TYPE_1D_ARRAY : VK_IMAGE_VIEW_TYPE_1D)
@@ -449,6 +521,7 @@ static uint32_t level_h(const TexBackend *b, uint32_t lv) { uint32_t v = b->heig
 
 static void destroy_image(TexBackend *b) {
     views_forget(b);
+    vram_uncount(b);
     if (b->image || b->mem) defer((Dead){.img = b->image, .mem = b->mem});  // (never the same allocation twice)
     b->image = VK_NULL_HANDLE;
     b->mem = VK_NULL_HANDLE;
@@ -1169,6 +1242,7 @@ static bool mod_apply(NvnTexture *t, TexBackend *b, ModImage *m) {
     defer((Dead){.buf = buf, .mem = bmem});
     destroy_image(b);
     b->image = img, b->mem = mem, b->format = vf;
+    vram_count(b, VRAM_TEX, 0);
     b->width = m->w, b->height = m->h, b->depth = 1, b->layers = 1, b->levels = m->levels;
     b->base_type = VK_IMAGE_VIEW_TYPE_2D, b->aspect = VK_IMAGE_ASPECT_COLOR_BIT, b->astc_bw = b->astc_bh = 0;
     b->mod = true, b->mod_sx = (float)m->w / (float)t->width, b->mod_sy = (float)m->h / (float)t->height;
