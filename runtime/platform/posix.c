@@ -79,7 +79,12 @@ void plat_fatal_notice(void) {
             if (end) *end = 0;
             snprintf(text, sizeof text, "PrimeRecomp stopped because of an error:\n\n%.600s", line);
 #ifdef __linux__
-            if (strstr(line, "Vulkan") || strstr(line, "VK_") || strstr(line, "vk")) {
+            if (strstr(line, "finds no graphics driver")) {  // (runtime/nvn/vulkan/device.c vk_find_driver)
+                size_t l = strlen(text);
+                snprintf(text + l, sizeof text - l, "\n\nVulkan found no graphics driver when PrimeRecomp was started this way. "
+                         "If vulkaninfo works in a terminal, start PrimeRecomp from that terminal: whatever started it this "
+                         "time changed where Vulkan looks for the driver (the log lists what it was given).");
+            } else if (strstr(line, "Vulkan") || strstr(line, "VK_") || strstr(line, "vk")) {
                 size_t l = strlen(text);
                 snprintf(text + l, sizeof text - l, "\n\nPrimeRecomp needs a graphics driver with Vulkan 1.3 (Mesa "
                          "RADV / ANV, or NVIDIA's): update your distribution's graphics drivers.");
