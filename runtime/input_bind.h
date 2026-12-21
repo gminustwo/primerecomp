@@ -37,6 +37,12 @@ enum {
 };
 #define BIND_PLAY_KEY_COUNT BIND_MENU_ACCEPT              // (the keyboard's bindings in play: those before the menu keys)
 #define BALL_ACTIONS 5                                    // (BIND_BALL_BOMB .. BIND_BALL_SPIDER)
+// The Morph Ball's actions on the controller too (issue #164): a button for each, which in the ball does that action
+// in place of its usual job there (on foot it's what it always is); -1, the default: none of its own - the button the
+// game's control scheme has for it. One table for both layouts (runtime/hle/input.c recompute_pad).
+extern int16_t g_bind_pad_ball[BALL_ACTIONS];
+// a controller binding: the Switch button's (slot < BIND_PAD_COUNT) or a Morph Ball action's; NULL for other slots
+int16_t *bind_pad_ref(int slot);
 // the Switch button (BTN_*: A 0, B 1, X 2, R 7, ZL 8) the Morph Ball's action (0 Bomb .. 4 Spider Ball) is in a control
 // scheme (EControlScheme; anything else: Dual Stick's); -1: none there (runtime/hle/input.c)
 int input_ball_button(int action, int scheme);

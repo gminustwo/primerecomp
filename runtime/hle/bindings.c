@@ -181,10 +181,17 @@ static int face_swap(int host) {
     }
 }
 
+int16_t g_bind_pad_ball[BALL_ACTIONS] = {-1, -1, -1, -1, -1};
+static bool ball_slot(int slot) { return slot >= BIND_BALL_BOMB && slot <= BIND_BALL_SPIDER; }
+int16_t *bind_pad_ref(int slot) {
+    return slot >= 0 && slot < BIND_PAD_COUNT ? &g_bind_pad[slot] : ball_slot(slot) ? &g_bind_pad_ball[slot - BIND_BALL_BOMB] : NULL;
+}
+static bool pad_slot(int slot) { return bind_pad_ref(slot) != NULL; }
+
 static int16_t def_std(int slot) {
     return (int16_t)(g_settings.face_buttons == FACE_XBOX ? face_swap(k_def_pad[slot]) : k_def_pad[slot]);
 }
-static int16_t def_pad(int slot) { return g_gc_on ? k_def_gc[slot] : def_std(slot); }  // (the table in use's)
+static int16_t def_pad(int slot) { return ball_slot(slot) ? -1 : g_gc_on ? k_def_gc[slot] : def_std(slot); }  // (the table in use's)
 
 // (the face buttons setting is the other controllers': the GameCube layout's table stays as it is)
 void bind_set_face_buttons(int mode) {
@@ -235,6 +242,7 @@ static const char *const k_pad_ini[PADB_HOST_COUNT] = {
     "dpad_up", "dpad_down", "dpad_left", "dpad_right", "misc1", "rpaddle1", "lpaddle1", "rpaddle2", "lpaddle2",
     "touchpad", "misc2", "misc3", "misc4", "misc5", "misc6", "ltrigger", "rtrigger",
 };
+static const char *pad_ini_name(int host) { return host >= 0 && host < PADB_HOST_COUNT ? k_pad_ini[host] : "none"; }
 
 int bind_slot_from_name(const char *name) {
     for (int i = 0; i < BIND_KEY_COUNT; i++) if (!strcmp(name, k_ini[i])) return i;
@@ -360,7 +368,10 @@ int bind_label_family(void) {
 static void result(int kind, int dev, int slot, int other);
 
 void bind_reset(int dev) {  // (the controller's: those of the face buttons setting)
-    if (dev == BIND_DEV_PAD) for (int i = 0; i < BIND_PAD_COUNT; i++) g_bind_pad[i] = def_pad(i);
+    if (dev == BIND_DEV_PAD) {
+        for (int i = 0; i < BIND_PAD_COUNT; i++) g_bind_pad[i] = def_pad(i);
+        for (int i = 0; i < BALL_ACTIONS; i++) g_bind_pad_ball[i] = -1;
+    }
     else memcpy(g_bind_key, def_keys(), sizeof g_bind_key), memset(g_bind_key_mod, 0, sizeof g_bind_key_mod);
     LOG("[input] %s bindings reset to the defaults\n", dev == BIND_DEV_PAD ? "controller" : g_kbo_on ? "keyboard-only" : "keyboard");
     result(5, dev, -1, -1);
@@ -374,13 +385,13 @@ static bool keys_default(const int16_t *t, int16_t (*mods)[BIND_MODS], const int
 }
 
 bool bind_is_default_slot(int dev, int slot) {
-    if (dev == BIND_DEV_PAD) return g_bind_pad[slot] == def_pad(slot);
+    if (dev == BIND_DEV_PAD) return !pad_slot(slot) || *bind_pad_ref(slot) == def_pad(slot);
     return keys_default(g_bind_key, g_bind_key_mod, def_keys(), slot);
 }
 
 bool bind_is_default(int dev) {
-    for (int i = 0; i < (dev == BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT); i++)
-        if (!bind_is_default_slot(dev, i)) return false;
+    for (int i = 0; i < BIND_KEY_COUNT; i++)
+        if ((dev != BIND_DEV_PAD || pad_slot(i)) && !bind_is_default_slot(dev, i)) return false;
     return true;
 }
 
@@ -400,7 +411,7 @@ static void result(int kind, int dev, int slot, int other) {
 }
 
 void bind_capture_begin(int dev, int slot) {
-    if (slot < 0 || slot >= (dev == BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT)) return;
+    if (slot < 0 || (dev == BIND_DEV_PAD ? !pad_slot(slot) : slot >= BIND_KEY_COUNT)) return;
     SDL_LockSpinlock(&cap_lock);
     cap_nheld = cap_nbest = 0;
     SDL_UnlockSpinlock(&cap_lock);
@@ -474,17 +485,25 @@ int bind_last_result(int *dev, int *slot, int *other, int *serial) {
     return res_kind;
 }
 
-// Bind `host` to `slot`; an input already on `host` takes the slot's old binding (swap).
+// Bind `host` to `slot`; an input already on `host` takes the slot's old binding (swap). On the controller the Morph
+// Ball's actions are a set of their own: a button can be one of them and a Switch button too (its job on foot).
 static void assign(int dev, int slot, int host) {
-    int16_t *t = dev == BIND_DEV_PAD ? g_bind_pad : g_bind_key;
-    int n = dev == BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT, other = -1;
-    for (int i = 0; i < n; i++)
-        if (i != slot && t[i] == host) { other = i; t[i] = t[slot]; }
-    t[slot] = (int16_t)host;
+    int other = -1;
+    if (dev == BIND_DEV_PAD) {
+        bool ball = ball_slot(slot);
+        for (int i = ball ? BIND_BALL_BOMB : 0; i < (ball ? BIND_BALL_SPIDER + 1 : BIND_PAD_COUNT); i++)
+            if (i != slot && host >= 0 && *bind_pad_ref(i) == host) { other = i; *bind_pad_ref(i) = *bind_pad_ref(slot); }
+        *bind_pad_ref(slot) = (int16_t)host;
+    } else {
+        for (int i = 0; i < BIND_KEY_COUNT; i++)
+            if (i != slot && g_bind_key[i] == host) { other = i; g_bind_key[i] = g_bind_key[slot]; }
+        g_bind_key[slot] = (int16_t)host;
+    }
     LOG("[input] %s %s -> %s%s%s%s\n", dev == BIND_DEV_PAD ? "controller" : "keyboard", k_names[slot],
-        dev == BIND_DEV_PAD ? k_pad_ini[host] : bind_key_label(host), other >= 0 ? " (swapped with " : "",
+        dev == BIND_DEV_PAD ? pad_ini_name(host) : bind_key_label(host), other >= 0 ? " (swapped with " : "",
         other >= 0 ? k_names[other] : "", other >= 0 ? ")" : "");
-    if (other >= 0) LOG("[input]   %s -> %s\n", k_names[other], dev == BIND_DEV_PAD ? k_pad_ini[t[other]] : bind_key_label(t[other]));
+    if (other >= 0)
+        LOG("[input]   %s -> %s\n", k_names[other], dev == BIND_DEV_PAD ? pad_ini_name(*bind_pad_ref(other)) : bind_key_label(g_bind_key[other]));
     result(other >= 0 ? 2 : 1, dev, slot, other);
 }
 
@@ -515,7 +534,13 @@ static void assign_keys(int slot, const int *keys, int n) {
 }
 
 void bind_reset_slot(int dev, int slot) {
-    if (slot < 0 || slot >= (dev == BIND_DEV_PAD ? BIND_PAD_COUNT : BIND_KEY_COUNT) || bind_is_default_slot(dev, slot)) return;
+    if (slot < 0 || (dev == BIND_DEV_PAD ? !pad_slot(slot) : slot >= BIND_KEY_COUNT) || bind_is_default_slot(dev, slot)) return;
+    if (dev == BIND_DEV_PAD && ball_slot(slot)) {  // (none of its own again: the game's button)
+        *bind_pad_ref(slot) = -1;
+        LOG("[input] controller %s -> none (the game's button)\n", k_names[slot]);
+        result(1, dev, slot, -1);
+        return;
+    }
     if (dev == BIND_DEV_PAD) { assign(dev, slot, def_pad(slot)); return; }
     int k = def_keys()[slot];
     if (k) { assign_keys(slot, &k, 1); return; }
@@ -628,11 +653,14 @@ bool bind_settings_load(const char *key, const char *val) {
         if (!logged++) LOG("[input] keyboard bindings from before the shooter layout: the new defaults instead\n");
         return true;
     }
-    for (int i = 0; i < (pad ? BIND_PAD_COUNT : BIND_KEY_COUNT); i++) {
+    for (int i = 0; i < BIND_KEY_COUNT; i++) {
         if (strcmp(key + 9, k_ini[i])) continue;
         if (pad) {
+            if (!pad_slot(i)) continue;
+            int16_t *t = ball_slot(i) ? bind_pad_ref(i) : &std_table()[i];  // (the Morph Ball's: one table for both)
+            if (ball_slot(i) && !strcmp(val, "none")) *t = -1;
             for (int h = 0; h < PADB_HOST_COUNT; h++)
-                if (!strcmp(val, k_pad_ini[h])) std_table()[i] = (int16_t)h;
+                if (!strcmp(val, k_pad_ini[h])) *t = (int16_t)h;
         } else {
             int sc = strcmp(val, "none") ? bind_key_from_name(val) : 0;
             if (sc || !strcmp(val, "none")) (i >= BIND_PLAY_KEY_COUNT ? g_bind_key : km_keys())[i] = (int16_t)sc;
@@ -683,6 +711,9 @@ void bind_settings_save(void (*put)(void *ctx, const char *fmt, ...), void *ctx)
     for (int i = 0; i < BIND_PAD_COUNT; i++)
         if (g[i] != k_def_gc[i] && g[i] >= 0 && g[i] < PADB_HOST_COUNT)
             put(ctx, "bind_gc_%s = %s\n", k_ini[i], k_pad_ini[g[i]]);
+    for (int i = 0; i < BALL_ACTIONS; i++)
+        if (g_bind_pad_ball[i] >= 0 && g_bind_pad_ball[i] < PADB_HOST_COUNT)
+            put(ctx, "bind_pad_%s = %s\n", k_ini[BIND_BALL_BOMB + i], k_pad_ini[g_bind_pad_ball[i]]);
     put(ctx, "bind_keys = fps\n");
     save_keys(put, ctx, "key", km_keys(), km_mods(), k_def_key, 0, BIND_PLAY_KEY_COUNT);
     save_keys(put, ctx, "key", g_bind_key, g_bind_key_mod, k_def_key, BIND_PLAY_KEY_COUNT, BIND_KEY_COUNT);  // (menu keys)
