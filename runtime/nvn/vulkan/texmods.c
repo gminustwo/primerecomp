@@ -50,7 +50,7 @@ uint64_t texmods_key(const uint8_t *p, uint64_t n, uint32_t w, uint32_t h, uint3
 }
 
 // ---- the mods folder: replacement files by key
-typedef struct { uint64_t key; char *path; uint32_t asked; } ModFile;  // asked: requests (texmods_request)
+typedef struct { uint64_t key; char *path; uint32_t asked; uint64_t last_ns; } ModFile;  // asked: requests in a row (tab_get)
 static ModFile *g_tab;  // open addressing, g_cap slots
 static size_t g_cap, g_n;
 static bool g_init;
@@ -88,11 +88,18 @@ static ModFile *tab_find(uint64_t key) {
 
 // A texture the game makes anew again and again (a working image of its own, the same contents each time - the
 // screen-sized ones it fills each frame): loaded and let go each time, thousands of loads (a test with every dumped
-// texture put back had two such, 3680 loads each in 90 s). After a few, it stays the game's.
+// texture put back had two such, 3680 loads each in 90 s). After a few in a row, it stays the game's. In a row: each
+// within ASK_GAP_NS of the one before. One the game makes anew at each world it loads (the doors' at every elevator
+// ride) comes back after a longer gap than that and starts a new count; one made each frame never has such a gap.
 #define MAX_ASKS 8
+#define ASK_GAP_NS 3000000000ull
 static const char *tab_get(uint64_t key) {
     ModFile *f = tab_find(key);
-    return f && f->asked < MAX_ASKS ? f->path : NULL;
+    if (!f) return NULL;
+    uint64_t now = SDL_GetTicksNS();
+    if (now - f->last_ns > ASK_GAP_NS) f->asked = 0;
+    f->last_ns = now;
+    return f->asked < MAX_ASKS ? f->path : NULL;
 }
 
 static bool is_dir(const char *p) {
@@ -289,7 +296,7 @@ ModImage *texmods_request(uint64_t key) {
     const char *path = tab_get(key);
     if (!path) return NULL;
     if (++tab_find(key)->asked == MAX_ASKS)
-        LOG("[mods] %s: the game keeps making this texture anew - it stays the game's from now on\n", path);
+        LOG("[mods] %s: the game keeps making this texture anew - it stays the game's while it does\n", path);
     ModImage *m = calloc(1, sizeof *m);
     m->key = key;
     Job *j = malloc(sizeof *j);

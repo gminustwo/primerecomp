@@ -1773,7 +1773,7 @@ static void debug_load_areas(Cpu *c) {
 // room and starts at its spawn point - a test run reaches any room. (State manager in x0.)
 // Several, separated by ';', run in turn.
 static void debug_warp(Cpu *c) {
-    enum { MAXW = 8 };
+    enum { MAXW = 16 };
     static long ats[MAXW];
     static uint64_t ids[MAXW][4];  // world lo, hi; room lo, hi
     static int nw = -1, cur;
