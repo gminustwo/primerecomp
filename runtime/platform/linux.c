@@ -18,6 +18,7 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/ucontext.h>
 #include <time.h>
@@ -225,7 +226,26 @@ void plat_init(void) {
     }
     return;
 #endif
-    // (the AppImage is read-only): $XDG_DATA_HOME/primerecomp, ~/.local/share/primerecomp by default (runtime/paths.c)
+    // Portable (#197): an AppImage with portable.txt or a Setup's extracted/ beside it keeps everything in its own
+    // folder - game files, saves, settings, the log - wherever it's started from (a Steam shortcut starts it in
+    // another). Taken from LARECOMP_DATA_ROOT by the log (posix_log_to_file), runtime/paths.c and the processes this
+    // one starts; RecompLauncher's folder and --data-root, set before, win.
+    const char *ai = getenv("APPIMAGE"), *ai_end = ai ? strrchr(ai, '/') : NULL;
+    if (ai_end && ai_end > ai && !getenv("LARECOMP_DATA_ROOT")) {
+        char beside[900];
+        struct stat st;
+        int n = (int)(ai_end - ai);
+        snprintf(beside, sizeof beside, "%.*s/portable.txt", n, ai);
+        bool portable = stat(beside, &st) == 0;
+        snprintf(beside, sizeof beside, "%.*s/extracted", n, ai);
+        portable |= stat(beside, &st) == 0 && S_ISDIR(st.st_mode);
+        if (portable && n < (int)sizeof beside) {
+            beside[n] = 0;
+            setenv("LARECOMP_DATA_ROOT", beside, 1);
+        }
+    }
+    // (else, the AppImage being read-only: $XDG_DATA_HOME/primerecomp, ~/.local/share/primerecomp by default -
+    // runtime/paths.c)
     const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
     char dir[900];
     if (xdg && *xdg == '/') snprintf(dir, sizeof dir, "%s/primerecomp", xdg);
