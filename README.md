@@ -215,8 +215,10 @@ appears, MoltenVK compiles its shader for Metal, which can show as a brief hitch
 2. Run it. The start screen works as on Windows: choose the folder that holds `exefs` and `romfs`, **Set up**,
    then **Play**.
 
-Everything it writes goes to `~/.local/share/primerecomp`. If the AppImage won't start with a FUSE error, install
-your distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
+Everything it writes goes to `~/.local/share/primerecomp`. To keep it all next to the AppImage instead, put an empty
+file named `portable.txt` beside it (the folder is then used as is: move what's in `~/.local/share/primerecomp`
+there first to keep your setup and saves). If the AppImage won't start with a FUSE error, install your
+distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
 
 ### Steam Deck
 
@@ -294,7 +296,7 @@ hand:
   problem is gone, so copy it somewhere before you play again. Drag it into the issue. Both are in PrimeRecomp's
   folder (on the start screen, **Settings > Prelaunch > Game files**: Show in Explorer / Open folder / Show in Finder):
   - Windows: next to `primerecomp.exe`
-  - Linux and Steam Deck: `~/.local/share/primerecomp`
+  - Linux and Steam Deck: `~/.local/share/primerecomp`, or next to the AppImage with `portable.txt` beside it
   - macOS: `~/Library/Application Support/io.github.primerecomp`
   - Android: `Android/data/io.github.primerecomp/files`
   - Started from RecompLauncher: the game's `recompdata` folder (the launcher's Log folder button opens it)

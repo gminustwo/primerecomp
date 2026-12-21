@@ -29,7 +29,8 @@ CPU). Set it up once in Desktop Mode; play it from Game Mode afterwards:
    use, through Steam Input too (its own gyro is read the same way).
 
 To keep those 8 GB on the SD card instead, move `~/.local/share/primerecomp` there before the setup and leave a
-link in its place (`ln -s /run/media/deck/<card name>/primerecomp ~/.local/share/primerecomp`). The folder picker is a
+link in its place (`ln -s /run/media/deck/<card name>/primerecomp ~/.local/share/primerecomp`), or keep the AppImage on
+the card with an empty `portable.txt` next to it ([portable](#running-the-appimage) below). The folder picker is a
 desktop file dialog, which is why the setup is done in Desktop Mode. The log is
 `~/.local/share/primerecomp/primerecomp.log`: attach it to bug reports.
 
@@ -75,6 +76,11 @@ Everything the app writes lives in `~/.local/share/primerecomp` (`$XDG_DATA_HOME
 saves, settings (`primerecomp.ini`), shader caches, imported fonts. Started without a terminal the log is
 `~/.local/share/primerecomp/primerecomp.log` (from a terminal it prints there instead; the run before is
 `primerecomp.previous.log`). `LARECOMP_DATA_ROOT=<dir>` uses another folder.
+
+Portable: with a file named `portable.txt` next to the AppImage (its contents don't matter), or a set-up game's
+`extracted/` folder there, everything above lives in the AppImage's own folder instead, wherever PrimeRecomp is started
+from. To keep a setup and saves you already have, move what's in `~/.local/share/primerecomp` into that folder first;
+otherwise the start screen asks for the game files again.
 
 Controllers work as on the other systems (SDL3's gamepad support, bundled): Xbox, PlayStation (DualShock 4,
 DualSense), Switch Pro / Joy-Con, 8BitDo and other pads through the kernel's drivers, plugged in or paired while the
