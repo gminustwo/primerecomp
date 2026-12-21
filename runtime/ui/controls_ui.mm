@@ -250,8 +250,7 @@ extern "C" void controls_bindings_draw(float scale) {
                 ImGui::TextColored(theme::accent, "Morph Ball");
                 ImGui::TableNextColumn();
                 ImGui::AlignTextToFramePadding();
-                ImGui::TextDisabled("In the ball only: a button here does this there instead of its usual job (on "
-                                    "foot it does what it always does); keys of their own do nothing on foot");
+                ImGui::TextDisabled("In the ball only");
             }
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
@@ -291,8 +290,9 @@ extern "C" void controls_bindings_draw(float scale) {
                         "go by the buttons labeled A and B (as Face buttons places them). The in-game menu always opens "
                         "with F1, or both of the controller's sticks pressed in, Back + Start held together, or its Home / "
                         "Guide button - so this page can't be locked out. The game's button icons follow the bindings. Next / Previous "
-                        "beam and visor step through the ones Samus has; the Morph Ball's own buttons and keys act in "
-                        "the ball only, as the game's control scheme has each there.",
+                        "beam and visor step through the ones Samus has. The Morph Ball's own buttons and keys act in "
+                        "the ball only, as the game's control scheme has each there: a controller button bound to one "
+                        "does it there instead of its usual job, and its usual job on foot.",
                         bind_key_label(g_bind_key[BIND_MENU_ACCEPT]), bind_key_label(g_bind_key[BIND_MENU_BACK]));
     ImGui::PopTextWrapPos();
 }
