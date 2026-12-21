@@ -23,15 +23,11 @@ RADV, and the glow's pass on RX 9000 cards; v0.2.1 leaves the glow's pass out on
 [#189](https://github.com/gminustwo/primerecomp/issues/189)), which newer Mesa versions name by code name. The cause in
 the driver is still unknown. If you still see the blocks or dark edges, please add your `primerecomp.log` to the issue.
 
-### Black Samus, enemies and objects ([#149](https://github.com/gminustwo/primerecomp/issues/149), [#188](https://github.com/gminustwo/primerecomp/issues/188))
+### The charge ball trails behind the arm cannon above 60 fps ([#198](https://github.com/gminustwo/primerecomp/issues/198))
 
-Samus' armor, enemies, crates and the gunship drawn black except for their glowing parts, on NVIDIA drivers 617 and
-newer and on Intel graphics. v0.2.2 fixes the two causes we found: the models' light textures were read the wrong
-way, which newer drivers turn black, and with Game memory at 6 or 8 GB the game's memory could grow past what the
-graphics card can address, which turned models black after a while or stopped the game ("device lost",
-[#180](https://github.com/gminustwo/primerecomp/issues/180)). Neither showed on our own PC, so if models still turn
-black in v0.2.2, please add your `primerecomp.log` and an **F9** capture of the spot (zip up `build/f9_<frame>/`) to
-#149.
+At 90, 120 and 144 fps a charged shot's ball lags behind the cannon while you turn or strafe, more at higher rates.
+The game moves its effects in steps of 1/60 s, and the ball only follows the cannon on those steps. We're working on
+it, so there's no need to send anything for this one.
 
 ### Rising lava in Magmoor Caverns doesn't stop or burn ([#54](https://github.com/gminustwo/primerecomp/issues/54))
 
