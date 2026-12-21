@@ -1,5 +1,5 @@
 // Vulkan device, window, swapchain and presentation.
-#if defined(__APPLE__) || defined(__linux__)
+#ifdef __APPLE__
 #include <dlfcn.h>
 #endif
 #include <dirent.h>
@@ -1321,13 +1321,22 @@ static bool vk_driver_found(void) {
 
 static void vk_find_driver(void) {
     if (vk_driver_found()) return;
-    Dl_info di = {0};
-    dladdr((void *)vkGetInstanceProcAddr, &di);
+    char lib[512] = "?";  // (the loader this process has: its line in the memory map)
+    FILE *maps = fopen("/proc/self/maps", "r");
+    for (char line[1024]; maps && fgets(line, sizeof line, maps);) {
+        char *p = strstr(line, "libvulkan"), *path = strchr(line, '/');
+        if (p && path && path < p) {
+            line[strcspn(line, "\n")] = 0;
+            snprintf(lib, sizeof lib, "%s", path);
+            break;
+        }
+    }
+    if (maps) fclose(maps);
     uint32_t v = VK_API_VERSION_1_0;  // (a 1.0 loader has no vkEnumerateInstanceVersion)
     PFN_vkEnumerateInstanceVersion eiv = (PFN_vkEnumerateInstanceVersion)vkGetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
     if (eiv) eiv(&v);
     LOG("[vk] the Vulkan loader (%s, %u.%u.%u) finds no GPU driver. What it was given:\n",
-        di.dli_fname ? di.dli_fname : "?", VK_API_VERSION_MAJOR(v), VK_API_VERSION_MINOR(v), VK_API_VERSION_PATCH(v));
+        lib, VK_API_VERSION_MAJOR(v), VK_API_VERSION_MINOR(v), VK_API_VERSION_PATCH(v));
     static const char *vars[] = {"VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_ADD_DRIVER_FILES", "VK_LOADER_DRIVERS_SELECT",
                                  "VK_LOADER_DRIVERS_DISABLE", "XDG_DATA_DIRS", "XDG_CONFIG_DIRS", "LD_LIBRARY_PATH", "LD_PRELOAD"};
     for (size_t i = 0; i < sizeof vars / sizeof *vars; i++)
