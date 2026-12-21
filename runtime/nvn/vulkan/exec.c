@@ -1161,6 +1161,10 @@ const char *renderer_stats(void) {
     }
     stat_feedback_copies = stat_upload_bytes = 0;
     {
+        extern void vk_vram_note(void);
+        vk_vram_note();
+    }
+    {
         extern void vk_alias_stats(void);
         vk_alias_stats();
     }
@@ -4202,7 +4206,15 @@ static void gfast_finish(VkCommandBuffer cb) {
 #define VC_PAGE 4096ull
 #define VC_TAB 8192                   // entries (open addressing)
 #define VC_MAX_RANGE (64ull << 20)    // larger bound ranges: read in place
-#define VC_BUDGET (768ull << 20)      // device-local bytes kept; the least recently used go first
+// Device-local bytes kept (the least recently used go first): 768 MB at most, a quarter of the card's video memory on
+// a smaller one, and on a discrete GPU only while a quarter of the video memory budget stays free (vc_room): textures
+// and render targets come first. (An integrated GPU's one heap may count the game's own memory in it - RADV on a
+// Steam Deck: 5461 MB, the cache as before.) A 3 GB card ran out in the frigate with the cache at 768 MB (#201), and a 512 MB integrated GPU
+// took its system memory (#202). A texture that finds no room empties the cache (vk_vcache_trim, textures.c).
+#define VC_BUDGET_MAX (768ull << 20)
+static uint64_t vc_budget = VC_BUDGET_MAX;
+static uint32_t vc_heap;  // the largest device-local heap (the one its buffers are in)
+static bool vc_discrete;
 typedef struct { uint64_t lo, hi, used_seq; uint32_t gen, epoch; VkBuffer buf; VmaAllocation mem; bool gpu; } VcEnt;
 static VcEnt vc_tab[VC_TAB];
 static uint32_t vc_pend[VC_TAB];  // entries the pending submission draws from (vc_flush brings them up to date)
@@ -4236,6 +4248,47 @@ static bool vc_drop(VcEnt *e) {  // (freed once the submissions that may read it
     memset(e, 0, sizeof *e);
     return true;
 }
+
+static int vc_lru(uint64_t pend) {  // (the least recently used entry the pending submission doesn't read; -1: none)
+    int lru = -1;
+    for (int i = 0; i < VC_TAB; i++)
+        if (vc_tab[i].buf && vc_tab[i].used_seq < pend && (lru < 0 || vc_tab[i].used_seq < vc_tab[lru].used_seq)) lru = i;
+    return lru;
+}
+
+static void vc_sizes(void) {  // (once: the budget for this card)
+    const VkPhysicalDeviceMemoryProperties *mp;
+    vmaGetMemoryProperties(g_vk.vma, &mp);
+    uint64_t big = 0;
+    for (uint32_t i = 0; i < mp->memoryHeapCount; i++)
+        if (mp->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT && mp->memoryHeaps[i].size > big)
+            big = mp->memoryHeaps[i].size, vc_heap = i;
+    vc_budget = big / 4 < VC_BUDGET_MAX ? big / 4 : VC_BUDGET_MAX;
+    vc_discrete = g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+    LOG("[vk] vertex cache: up to %llu MB of video memory%s\n", (unsigned long long)(vc_budget >> 20),
+        vc_discrete ? ", while a quarter of its budget is free" : "");
+}
+
+// Room for size more bytes: the video memory in use (the driver's count where it gives one) leaves a quarter of the
+// budget free after it
+static bool vc_room(uint64_t size) {
+    if (!vc_discrete) return true;
+    VmaBudget b[VK_MAX_MEMORY_HEAPS];
+    vmaGetHeapBudgets(g_vk.vma, b);
+    return b[vc_heap].usage + size + b[vc_heap].budget / 4 <= b[vc_heap].budget;
+}
+
+// No room for a texture (textures.c): everything the pending submission doesn't read goes, and the GPU is waited
+// for so the memory is free when this returns. Its bytes in MB.
+uint64_t vk_vcache_trim(void) {
+    uint64_t was = vc_bytes, pend = vk_pending_seq();
+    for (int i = 0; i < VC_TAB; i++)
+        if (vc_tab[i].buf && vc_tab[i].used_seq < pend && !vc_drop(&vc_tab[i])) break;
+    if (pend > 1) vk_wait_seq(pend - 1);
+    vc_free_dead(false);
+    return (was - vc_bytes) >> 20;
+}
+uint64_t vk_vcache_bytes(void) { return vc_bytes; }
 
 // The page tables (vc_page_gen / vc_page_gpu) exist whenever the OS gives write tracking: the vertex cache and the
 // texture upload checks (vk_pages_changed) share them. Each write tracking query resets the OS bits, so every query
@@ -4510,6 +4563,7 @@ static bool vcache_lookup(uint64_t addr, uint64_t size, VkBuffer *buf, VkDeviceS
             LOG("[vk] vertex cache off: no page write tracking\n");
             vc_on = 0;
         }
+        if (vc_on) vc_sizes();
     }
     if (!vc_on || gmem_untracked || gmem_mirror || !gmem_buf || size > VC_MAX_RANGE) return false;  // (a mirror: read in place)
     uint64_t lo = (addr - HEAP_BASE) & ~(VC_PAGE - 1), hi = (addr - HEAP_BASE + size + VC_PAGE - 1) & ~(VC_PAGE - 1);
@@ -4531,16 +4585,20 @@ static bool vcache_lookup(uint64_t addr, uint64_t size, VkBuffer *buf, VkDeviceS
             if (old_slot == ~0u || !vc_drop(&vc_tab[old_slot])) return false;
             free_slot = old_slot;
         }
-        while (vc_bytes + (hi - lo) > VC_BUDGET) {  // over budget: the least recently used entry goes
-            int lru = -1;
-            for (int i = 0; i < VC_TAB; i++)
-                if (vc_tab[i].buf && vc_tab[i].used_seq < pend && (lru < 0 || vc_tab[i].used_seq < vc_tab[lru].used_seq)) lru = i;
+        while (vc_bytes + (hi - lo) > vc_budget) {  // over budget: the least recently used entry goes
+            int lru = vc_lru(pend);
             if (lru < 0 || !vc_drop(&vc_tab[lru])) return false;
+        }
+        if (!vc_room(hi - lo)) {  // (video memory short: read in place, and the cache gives one entry back)
+            int lru = vc_lru(pend);
+            if (lru >= 0) vc_drop(&vc_tab[lru]);
+            return false;
         }
         e = &vc_tab[free_slot];
         VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = hi - lo,
                                  .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
-        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+        // (video memory only: a copy in system memory of what's in system memory already is no use)
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, .requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT};
         if (vmaCreateBuffer(g_vk.vma, &bi, &ai, &e->buf, &e->mem, NULL) != VK_SUCCESS) { memset(e, 0, sizeof *e); return false; }
         e->lo = lo; e->hi = hi;
         vc_bytes += hi - lo;
