@@ -68,7 +68,8 @@ CLI override is provided.
 packed, nothing encrypted; runtime/nup.c unpacks the title whose `exefs/main` is v1.0.0's). `--prepare` opens no
 window and returns 0 only when the prepared game is ready. It prints flushed
 `progress <0..1> <message>` lines on stdout and writes detailed English diagnostics to
-`primerecomp-setup.log` in the data folder. Invalid arguments return 2; setup failures return 1.
+`primerecomp-setup.log` in the data folder. Invalid arguments (also a file for `--game` that isn't a `.nup`)
+return 2; setup failures return 1.
 A closed progress pipe cancels the operation and ends compiler subprocesses. No game content or
 compilation output is downloaded by this command beyond the project's existing toolchain. The
 selected folder's path and file metadata are recorded locally to identify repeat setup.
