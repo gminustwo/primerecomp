@@ -21,7 +21,8 @@
   },
   "start": {
     "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
-    "args": ["--play", "--done={data}/primerecomp.prepared"]
+    "args": ["--play", "--done={data}/primerecomp.prepared"],
+    "opens": "game"
   },
   "config": [
     {
@@ -778,5 +779,47 @@
     { "id": "logs", "label": "Log folder", "help": "primerecomp.log holds the latest run, primerecomp.previous.log the one before.", "open": "logs" },
     { "id": "cache", "label": "Shader cache", "help": "Shaders and pipelines the game has built. Clearing it only helps if graphics look wrong after an update; they are built again on the next start.", "clear": "data/cache" }
   ],
-  "looks": { "graphics": "vulkan" }
+  "looks": { "graphics": "vulkan" },
+  "system": {
+    "windows": {
+      "version": "10",
+      "minimum": {
+        "os": "Windows 10 or 11, 64-bit",
+        "cpu": "64-bit x86 with SSE4.2 (2008 or newer), 4 cores / 8 threads",
+        "gpu": "A Vulkan 1.1 driver or newer (any current NVIDIA, AMD or Intel driver; on Linux, Mesa's RADV / ANV or NVIDIA's). 2 GB of video memory. Integrated graphics work"
+      },
+      "recommended": {
+        "cpu": "AVX2 (Intel Haswell / 2013, AMD Zen or newer): the game code is built for it and runs faster",
+        "gpu": "4 GB of video memory or more, for 1440p, 4K and texture packs"
+      }
+    },
+    "linux": {
+      "glibc": "2.35",
+      "graphics": { "vulkan": "1.1" },
+      "minimum": {
+        "os": "A 64-bit x86 distribution with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36, Arch, SteamOS on the Steam Deck, ...)",
+        "cpu": "64-bit x86 with SSE4.2 (2008 or newer), 4 cores / 8 threads",
+        "gpu": "A Vulkan 1.1 driver or newer (any current NVIDIA, AMD or Intel driver; on Linux, Mesa's RADV / ANV or NVIDIA's). 2 GB of video memory. Integrated graphics work"
+      },
+      "recommended": {
+        "cpu": "AVX2 (Intel Haswell / 2013, AMD Zen or newer): the game code is built for it and runs faster",
+        "gpu": "4 GB of video memory or more, for 1440p, 4K and texture packs"
+      }
+    },
+    "macos": {
+      "version": "15",
+      "minimum": {
+        "os": "macOS 15 or newer",
+        "cpu": "Apple Silicon (M1 or newer)",
+        "ram": "8 GB of memory"
+      },
+      "recommended": { "ram": "16 GB of memory" }
+    },
+    "minimum": {
+      "ram": "8 GB",
+      "storage": "About 8 GB once set up (the game files and the recompiled game), plus about 2 GB while the setup builds the game's code"
+    },
+    "recommended": { "ram": "16 GB" },
+    "notes": "GPUs whose last driver stops at Vulkan 1.1 or 1.2, such as the GeForce GTX 600 / 700 series and Radeon HD 7000 to R9 300, use a compatibility path. On Windows, a GPU without Vulkan runs on OpenGL 4.5 instead (64-bit integers in shaders needed: GL_ARB_gpu_shader_int64)."
+  }
 }
