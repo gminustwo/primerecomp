@@ -140,7 +140,8 @@ static bool check_context(char *why, size_t n) {
     caps.aniso = maj * 10 + min >= 46 || gl_ext("GL_ARB_texture_filter_anisotropic") || gl_ext("GL_EXT_texture_filter_anisotropic");
     if (caps.aniso) gl_GetIntegerv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &caps.max_aniso);
     caps.shadow_lod = gl_ext("GL_EXT_texture_shadow_lod");
-    caps.layer_vs = gl_ext("GL_ARB_shader_viewport_layer_array") || gl_ext("GL_NV_viewport_array2");
+    caps.layer_vs = (gl_ext("GL_ARB_shader_viewport_layer_array") || gl_ext("GL_NV_viewport_array2")) &&
+                    !getenv("LARECOMP_GL_NO_LAYER_VS");  // (test: as an older card, such as a GTX 700)
     {   // video memory: NVIDIA's and AMD's extensions say; else 2 GB
         GLint kb[4] = {0};
         if (gl_ext("GL_NVX_gpu_memory_info")) gl_GetIntegerv(0x9047 /* GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX */, kb);

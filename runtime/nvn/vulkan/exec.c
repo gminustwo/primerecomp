@@ -3010,6 +3010,15 @@ static bool pre_old_tables(const ProgIn *in) {
     return false;
 }
 
+// A program get_program would make on this device: the record keeps its programs when the graphics card or the Graphics
+// API changes, and the shipped list has them for every device. A geometry shader runs one way or the other, and only a
+// device whose vertex shaders can pick the layer takes that kind (a GTX 700 in OpenGL can't: its driver refused them at
+// each pre-load, issue #139).
+static bool prog_for_device(const RecProg *r) {
+    if (r->vkey.layer_attr && !g_vk.output_layer) return false;
+    return r->nstages == 2 || (r->gs && g_vk.geometry) || (r->emul && !g_vk.geometry);
+}
+
 static atomic_bool pre_running;
 static atomic_int pre_done, pre_total;  // its steps: programs translated and compiled, pipelines built
 
@@ -3166,7 +3175,7 @@ static void shader_list_seed(void) {
         if (at + ns * sizeof(ListLoc) > n) break;
         memcpy(lp[i].loc, b + at, ns * sizeof(ListLoc));
         at += ns * sizeof(ListLoc);
-        bool fits = lp[i].r.nstages == 2 || (lp[i].r.gs && g_vk.geometry) || (lp[i].r.emul && !g_vk.geometry);
+        bool fits = prog_for_device(&lp[i].r);
         pthread_mutex_lock(&rec_lock);
         bool had = set_has(&rec_progs, lp[i].r.ckey);
         pthread_mutex_unlock(&rec_lock);
@@ -3278,12 +3287,12 @@ static void *preload_thread(void *arg) {
     for (pre_cap = 16; pre_cap < (size_t)pp.np * 2; pre_cap *= 2) {}
     pre_tab = calloc(pre_cap, sizeof *pre_tab);
     pre_all = malloc((pp.np ? pp.np : 1) * sizeof *pre_all);
-    int nold = 0;
+    int nold = 0, nother = 0;
     for (int i = 0; i < pp.np; i++) {
         PreProg *o = pp.progs[i];
-        bool old = pre_old_tables(&o->in);
-        nold += old;
-        if (old || pre_lookup(o->in.r.ckey)) {  // (or recorded twice: two processes at once)
+        bool other = !prog_for_device(&o->in.r), old = !other && pre_old_tables(&o->in);
+        nold += old, nother += other;
+        if (old || other || pre_lookup(o->in.r.ckey)) {  // (or recorded twice: two processes at once)
             for (int k = 0; k < 3; k++) free((void *)o->in.code[k]);
             free(o);
             continue;
@@ -3301,6 +3310,7 @@ static void *preload_thread(void *arg) {
         o->prog = t;
     }
     free(pp.progs);
+    if (nother) LOG("[shader] pre-load: %d recorded programs for another kind of device left out\n", nother);
     if (nold) LOG("[shader] pre-load: %d recorded programs from before jump tables were read left out\n", nold);
     int npipes = 0;
     U64Set seen = {0};
