@@ -23,12 +23,6 @@ RADV, and the glow's pass on RX 9000 cards; v0.2.1 leaves the glow's pass out on
 [#189](https://github.com/gminustwo/primerecomp/issues/189)), which newer Mesa versions name by code name. The cause in
 the driver is still unknown. If you still see the blocks or dark edges, please add your `primerecomp.log` to the issue.
 
-### The charge ball trails behind the arm cannon above 60 fps ([#198](https://github.com/gminustwo/primerecomp/issues/198))
-
-At 90, 120 and 144 fps a charged shot's ball lags behind the cannon while you turn or strafe, more at higher rates.
-The game moves its effects in steps of 1/60 s, and the ball only follows the cannon on those steps. We're working on
-it, so there's no need to send anything for this one.
-
 ### Rising lava in Magmoor Caverns doesn't stop or burn ([#54](https://github.com/gminustwo/primerecomp/issues/54))
 
 In the narrow section on the way to the Phendrana Drifts elevator, the lava keeps rising out of bounds and touching it
