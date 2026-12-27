@@ -1078,6 +1078,7 @@ void vk_game_rect(float r[4]) {
     if (r[2] <= 0 || r[3] <= 0) r[0] = r[1] = 0, r[2] = r[3] = 1;  // (nothing presented yet)
 }
 
+static void stop_at_close(void);
 void backend_present(NvnTexture *t);
 void backend_represent(void) {
     if (g_last_presented) backend_present(g_last_presented);
@@ -1085,6 +1086,7 @@ void backend_represent(void) {
 }
 
 void backend_present(NvnTexture *t) {
+    stop_at_close();
     g_last_presented = t;
     TexBackend *b = vk_tex(t, true);
     b->presented = true;
@@ -1187,7 +1189,9 @@ void backend_present(NvnTexture *t) {
     if (slow_ms < 0) slow_ms = getenv("LARECOMP_SLOW_FRAME_MS") ? atol(getenv("LARECOMP_SLOW_FRAME_MS")) : 0;
     static long slow_until = -1;  // LARECOMP_SLOW_FRAME_UNTIL=<frame>: the stall ends there (frame pacing recovery tests)
     if (slow_until < 0) slow_until = getenv("LARECOMP_SLOW_FRAME_UNTIL") ? atol(getenv("LARECOMP_SLOW_FRAME_UNTIL")) : 0;
-    if (slow_ms > 0 && total_frames > 2600 && (!slow_until || (long)total_frames < slow_until)) SDL_Delay((Uint32)slow_ms);
+    static long slow_from = -1;  // LARECOMP_SLOW_FRAME_FROM=<frame> (2600)
+    if (slow_from < 0) slow_from = getenv("LARECOMP_SLOW_FRAME_FROM") ? atol(getenv("LARECOMP_SLOW_FRAME_FROM")) : 2600;
+    if (slow_ms > 0 && (long)total_frames > slow_from && (!slow_until || (long)total_frames < slow_until)) SDL_Delay((Uint32)slow_ms);
     extern void fnprof_frame(uint64_t frame);
     fnprof_frame(total_frames);
     extern void reboot_test_frame(uint64_t frame);  // runtime/main.c (LARECOMP_REBOOT_AT)
@@ -1278,6 +1282,21 @@ void backend_present(NvnTexture *t) {
 // ================================================================== UI thread
 void vk_exec_init(void);
 void vk_shaders_init(void);
+
+// The window closed: the game's render thread stops at its next frame before exit() begins (issue #160: exit() had taken
+// Steam's overlay layer down while the game still presented through it - a crash report at every close on a Deck).
+static _Atomic int g_closing;  // 1: asked, 2: stopped
+static void stop_at_close(void) {  // (the render thread, holding nothing)
+    if (!g_closing) return;
+    g_closing = 2;
+    for (;;) SDL_Delay(1000);
+}
+
+static void close_game(void) {
+    g_closing = 1;
+    for (int i = 0; i < 100 && g_closing != 2; i++) SDL_Delay(5);  // (half a second at most: it may be stuck itself)
+    exit(0);
+}
 
 // exit() from any thread: let the GPU finish, keep the pipeline cache, then end the process without the DLL
 // teardown (driver / validation-layer threads can stall it for minutes while the game's threads still run).
@@ -1539,7 +1558,7 @@ int ui_run(void) {
         if (got) do {
             if (e.type == SDL_EVENT_QUIT) {
                 LOG("window closed\n");
-                exit(0);
+                close_game();
             }
             if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST || e.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
                 LOG("[window] focus %s (frame %llu)\n", e.type == SDL_EVENT_WINDOW_FOCUS_LOST ? "lost" : "gained",
