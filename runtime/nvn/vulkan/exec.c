@@ -44,6 +44,28 @@ static bool gmem_windowed(void) {
     return v;
 }
 
+// How many windows it takes to reach the whole heap, each of at most gmem_wsize bytes (issues #207, #208): 1 where one
+// buffer holds it all, and on macOS (one window that grows). maxwell_gmem_windows: the shaders look an address up in them.
+// Fewer where the device binds fewer storage buffers a stage: then the lowest pools stay out of reach.
+#define GMEM_PIECE (64ull << 20)  // (what windows start at multiples of; the dma-bufs' size)
+static uint64_t gmem_wsize(void) { return g_vk.max_alloc & ~(GMEM_PIECE - 1); }
+static int gmem_nwin(void) {
+    static _Atomic int num = 0;
+    int v = atomic_load(&num);
+    if (!v) {
+        uint64_t w = gmem_wsize();
+        v = 1;
+        if (gmem_windowed() && !GMEM_WINDOW && w) {
+            uint64_t n = (HEAP_MAX + w - 1) / w, most = g_vk.props.limits.maxPerStageDescriptorStorageBuffers;
+            most = most > 4 ? most - 3 : 1;  // (beside them: the compute copy, transform feedback's count)
+            if (most > GMEM_WINDOWS_MAX) most = GMEM_WINDOWS_MAX;
+            v = (int)(n < most ? n : most);
+        }
+        atomic_store(&num, v);
+    }
+    return v;
+}
+
 static uint64_t stat_draws, stat_skipped, stat_passes, stat_dispatches, stat_wait_ns, stat_flushes, stat_feedback_copies;
 // skipped draws / dispatches by reason (the stats line): compute program not ready, no program, graphics program not
 // ready (translation failed or still compiling), topology, pipeline not ready, skip lists
@@ -674,7 +696,8 @@ VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout layout) {
     for (;;) {
         if (s->cur_pool == s->npools) {
             if (s->npools == 16) FATAL("descriptor pools exhausted\n");
-            VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 32768}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4096},
+            VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 32768},
+                                            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4096u * (uint32_t)gmem_nwin()},
                                             {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 32768},
                                             {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1024}, {VK_DESCRIPTOR_TYPE_SAMPLER, 1024}};
             VkDescriptorPoolCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 8192,
@@ -2022,6 +2045,7 @@ static void translate_program(void *arg) {
     maxwell_gmem_base = HEAP_BASE;
     maxwell_gmem_size = HEAP_MAX;
     maxwell_gmem_window = gmem_windowed();
+    maxwell_gmem_windows = gmem_nwin();
     maxwell_clip_distances = g_vk.clip_distance && !getenv("LARECOMP_NO_CLIP_DISTANCE");  // ((test) off: as before)
     pthread_mutex_lock(&translate_lock);
     p->vi = maxwell_translate((const uint8_t *)(uintptr_t)p->code[0], p->cmax[0], STAGE_VERTEX, &p->vkey);
@@ -3769,6 +3793,13 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
 // past the device's 4 GB with Game memory at 6 GB - 4094 then 4222 MB on NVIDIA's Linux driver, where Samus and the
 // enemies turned black after a while and a restart cleared it (issue #149), 4095 then 4223 MB on RADV, whose next
 // submission failed ("not enough memory for command submission", device lost - issue #180). Now its bottom goes.
+// Several windows (gmem_nwin > 1: wherever one buffer can't hold the whole heap, but on macOS): the pools don't stay
+// within one. AMD's Windows driver has 2 GB: after ~33 minutes, an elevator from the Phazon Mines made a pool at +1147 MB,
+// 5 MB below the window, and Samus, the enemies and the gunship were black from there on - their lights read as zero
+// (issue #207). Intel's UHD 620 has 1 GB, and the pools span 1.5 GB at the title screen: black from the start (issue
+// #208; v0.1.4 bound the whole heap there, past the device's limit). So the first window ends at the heap's top and never
+// moves, and gmem_low[i] are the ones below it, each ending where the one above it may reach down to and made as far
+// down as the pools go, with some room (gmem_lower): 0.5 GB, so that none is made in play (0.1 to 0.4 s for that much).
 // LARECOMP_VK_NO_GMEM=1: no import, reads return zero.
 // Where the heap is shareable memory (Linux with udmabuf, platform.h plat_guest_shared) it is imported as dma-bufs
 // instead, 64 MB pieces bound into one sparse buffer: a host-pointer import is an amdgpu userptr buffer, whose every
@@ -3777,7 +3808,6 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
 // host-pointer import.
 #define GMEM_USAGE (VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | \
                     VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT)
-#define GMEM_PIECE (64ull << 20)
 static VkBuffer gmem_buf;
 static VkDeviceMemory gmem_mem;                              // (host-pointer import)
 static VkDeviceMemory gmem_piece[HEAP_MAX_LIMIT / GMEM_PIECE + 1];  // (dma-buf import) bound into gmem_buf
@@ -3786,6 +3816,25 @@ static VmaAllocation gmem_alloc;  // (mirror: gmem_mirror) its device-local memo
 static bool gmem_mirror;     // gmem_buf is a device-local copy of the window, not the heap itself (gmem_mirror_make)
 static bool gmem_untracked;  // (Linux) a host-pointer import: no write tracking, no vertex cache
 static uint64_t gmem_base, gmem_size;  // the window: heap offsets [gmem_base, gmem_base + gmem_size)
+typedef struct { VkBuffer buf; VkDeviceMemory mem, pieces[HEAP_MAX_LIMIT / GMEM_PIECE + 1]; int npieces; VmaAllocation alloc;
+                 uint64_t base, size; uint64_t tried; } GmemWin;  // (tried: 1 + the base last attempted)
+static GmemWin gmem_low[GMEM_WINDOWS_MAX - 1];  // the windows below it, from the top down (gmem_nwin() - 1 of them)
+
+// The window that holds heap offsets [off, off + size) whole: its buffer and where it starts. False: none does.
+static bool gmem_find(uint64_t off, uint64_t size, VkBuffer *buf, uint64_t *base) {
+    if (!gmem_buf) return false;
+    if (off >= gmem_base && off + size <= gmem_base + gmem_size) { *buf = gmem_buf, *base = gmem_base; return true; }
+    for (int i = 0; i < gmem_nwin() - 1; i++) {
+        const GmemWin *w = &gmem_low[i];
+        if (w->buf && off >= w->base && off + size <= w->base + w->size) { *buf = w->buf, *base = w->base; return true; }
+    }
+    return false;
+}
+static bool gmem_edge(uint64_t off) {  // (does a window start there?)
+    if (off == gmem_base) return true;
+    for (int i = 0; i < gmem_nwin() - 1; i++) if (gmem_low[i].buf && gmem_low[i].base == off) return true;
+    return false;
+}
 // The heap span of the game's memory pools (nvnMemoryPoolInitialize on the game's threads; heap offsets)
 static _Atomic uint64_t pool_lo = UINT64_MAX, pool_hi;
 
@@ -3797,7 +3846,7 @@ void backend_pool_created(uint64_t addr, uint64_t size, uint32_t flags) {
 }
 
 // Windows replaced by a larger one: freed once the submissions that may still use them are done.
-#define GMEM_DEAD 8
+#define GMEM_DEAD 16
 static struct { VkBuffer buf; VkDeviceMemory mem, pieces[HEAP_MAX_LIMIT / GMEM_PIECE + 1]; int npieces; uint64_t seq;
                 VmaAllocation alloc; } gmem_dead[GMEM_DEAD];
 static int gmem_ndead;
@@ -3825,6 +3874,11 @@ static void gmem_release(void) {  // (nothing submitted may still use it)
     gmem_mem = VK_NULL_HANDLE;
     gmem_alloc = VK_NULL_HANDLE;
     gmem_npiece = 0;
+    for (int i = 0; i < GMEM_WINDOWS_MAX - 1; i++) {
+        GmemWin *w = &gmem_low[i];
+        gmem_free(w->buf, w->mem, w->pieces, w->npieces, w->alloc);
+        memset(w, 0, sizeof *w);
+    }
 }
 
 // The current window, replaced: freed after the pending submission (draws recorded into it may use it). The caller
@@ -3840,6 +3894,16 @@ static void gmem_retire(void) {
     gmem_mem = VK_NULL_HANDLE;
     gmem_alloc = VK_NULL_HANDLE;
     gmem_npiece = 0;
+}
+
+static void gmem_retire_low(GmemWin *w) {  // (as gmem_retire: the caller has made room)
+    gmem_dead[gmem_ndead].buf = w->buf;
+    gmem_dead[gmem_ndead].mem = w->mem;
+    memcpy(gmem_dead[gmem_ndead].pieces, w->pieces, sizeof w->pieces[0] * (size_t)w->npieces);
+    gmem_dead[gmem_ndead].npieces = w->npieces;
+    gmem_dead[gmem_ndead].alloc = w->alloc;
+    gmem_dead[gmem_ndead++].seq = vk_pending_seq();
+    memset(w, 0, sizeof *w);
 }
 
 static bool gmem_import_dmabuf(uint64_t base, uint64_t size, VkBuffer *pbuf, VkDeviceMemory *pieces, int *npieces) {
@@ -3944,7 +4008,8 @@ static int gmem_mirror_mode(void) {  // 1 always, 0 where it can't be imported, 
     if (m == -2) { const char *e = getenv("LARECOMP_VK_GMEM_MIRROR"); m = !e ? 0 : atoi(e) ? 1 : -1; }
     return m;
 }
-static bool gmem_mirror_make(uint64_t base, uint64_t size, VkBuffer *pbuf, VmaAllocation *palloc);
+static bool gmem_mirror_make(uint64_t base, uint64_t size, VkBuffer *pbuf, VmaAllocation *palloc, VkBuffer obuf, uint64_t obase,
+                             uint64_t osize);
 static void gmem_mirror_writeback(VkCommandBuffer cb, VkBuffer src, uint64_t src_off, uint64_t off, uint64_t size);
 static bool pt_init(void);
 
@@ -3961,7 +4026,7 @@ static bool gmem_import(uint64_t base, uint64_t size) {
     void *host = (void *)(uintptr_t)(HEAP_BASE + base);
     uint64_t t0 = SDL_GetTicksNS();
     if (mm == 1 || (!gmem_import_dmabuf(base, size, &buf, pieces, &npieces) && !gmem_import_host(host, size, &buf, &mem))) {
-        if (mm < 0 || !gmem_mirror_make(base, size, &buf, &alloc)) return false;
+        if (mm < 0 || !gmem_mirror_make(base, size, &buf, &alloc, gmem_mirror ? gmem_buf : VK_NULL_HANDLE, gmem_base, gmem_size)) return false;
         mirror = true;
     }
     if (gmem_buf) gmem_retire();  // (the window grew: draws recorded since the last submission may use the old one)
@@ -4008,6 +4073,12 @@ static void gmem_clamp(uint64_t *lo, uint64_t *hi) {
 static bool gmem_want(uint64_t *lo, uint64_t *hi) {
     uint64_t l = 0, h = (kernel_heap_size() + 0xFFFF) & ~0xFFFFull;
     if (h > HEAP_MAX) h = HEAP_MAX;
+    if (gmem_nwin() > 1) {  // (the first of several: the heap's top, wherever the pools are - gmem_lower)
+        if (atomic_load(&pool_lo) >= atomic_load(&pool_hi) || !h) return false;
+        uint64_t w = gmem_wsize();
+        *lo = h > w ? (h - w + GMEM_PIECE - 1) & ~(GMEM_PIECE - 1) : 0, *hi = h;
+        return true;
+    }
     if (gmem_windowed()) {
         uint64_t pl = atomic_load(&pool_lo), ph = atomic_load(&pool_hi);
         if (pl >= ph) return false;  // (no pools yet: nothing the GPU can address)
@@ -4032,6 +4103,56 @@ static bool gmem_grown(uint64_t *lo, uint64_t *hi) {
 
 static uint64_t gmem_tried_lo, gmem_tried_hi;  // the window last attempted (gmem_info: not again and again)
 
+// One of the windows below the first, over [base, base + size), replacing what it was.
+static bool gmem_low_make(GmemWin *w, uint64_t base, uint64_t size) {
+    VkBuffer buf = VK_NULL_HANDLE;
+    VkDeviceMemory mem = VK_NULL_HANDLE, pieces[HEAP_MAX_LIMIT / GMEM_PIECE + 1];
+    VmaAllocation alloc = VK_NULL_HANDLE;
+    int npieces = 0;
+    uint64_t t0 = SDL_GetTicksNS();
+    if (gmem_mirror ? !gmem_mirror_make(base, size, &buf, &alloc, w->buf, w->base, w->size)
+                    : !gmem_import_dmabuf(base, size, &buf, pieces, &npieces) &&
+                          !gmem_import_host((void *)(uintptr_t)(HEAP_BASE + base), size, &buf, &mem))
+        return false;
+    uint64_t tried = w->tried;
+    if (w->buf) gmem_retire_low(w);
+    w->buf = buf, w->mem = mem, w->alloc = alloc, w->base = base, w->size = size, w->tried = tried;
+    memcpy(w->pieces, pieces, sizeof pieces[0] * (size_t)npieces);
+    w->npieces = npieces;
+    LOG("[vk] guest heap window %d: heap +%llu MB to +%llu MB %s, %.1f ms\n", (int)(w - gmem_low) + 2, (unsigned long long)(base >> 20),
+        (unsigned long long)((base + size) >> 20), gmem_mirror ? "mirrored" : "imported", (SDL_GetTicksNS() - t0) / 1e6);
+    return true;
+}
+
+// The windows below the first, as far down as the pools go: made with the first one, 512 MB below the lowest pool then
+// (a mirror is video memory: 256 MB), so that the pools of later rooms are in reach already (the first room's are ~200 MB
+// lower than the title screen's); a pool below that makes its window again, larger (a mirror: a freeze of seconds).
+// (test) LARECOMP_VK_GMEM_ROOM_MB: that room.
+static void gmem_lower(void) {
+    static int mb = -1;
+    if (mb < 0) { const char *e = getenv("LARECOMP_VK_GMEM_ROOM_MB"); mb = e ? atoi(e) : gmem_mirror ? 256 : 512; }
+    uint64_t pl = atomic_load(&pool_lo), room = (uint64_t)mb << 20, top = gmem_base, w = gmem_wsize();
+    uint64_t want = pl > room ? (pl - room) & ~(GMEM_PIECE - 1) : 0;
+    for (int i = 0; i < gmem_nwin() - 1 && top && want < top; i++) {
+        GmemWin *g = &gmem_low[i];
+        uint64_t end = top > w ? top - w : 0, lo = want > end ? want : end;  // (end: as far down as this one goes)
+        if ((!g->buf || (pl < g->base && g->base > end)) && g->tried != lo + 1) {
+            if (g->buf && gmem_ndead == GMEM_DEAD) return;  // (old windows still in use: later)
+            g->tried = lo + 1;
+            if (!gmem_low_make(g, lo, top - lo))
+                LOG("[vk] guest heap window %d (heap +%llu MB to +%llu MB) failed: shaders read zero there\n", i + 2,
+                    (unsigned long long)(lo >> 20), (unsigned long long)(top >> 20));
+        }
+        top = end;
+    }
+}
+
+static uint64_t gmem_reach(void) {  // (the lowest heap offset the windows cover, without a gap)
+    uint64_t lo = gmem_base;
+    for (int i = 0; i < gmem_nwin() - 1 && gmem_low[i].buf && gmem_low[i].base + gmem_low[i].size == lo; i++) lo = gmem_low[i].base;
+    return lo;
+}
+
 static bool gmem_touched;  // (a mirror) work recorded since the last gmem_mirror_sync reads or writes it
 static VkDescriptorBufferInfo gmem_info(void) {
     static int off = -1;
@@ -4042,7 +4163,12 @@ static VkDescriptorBufferInfo gmem_info(void) {
     uint64_t lo, hi;
     // (macOS: only the first window is made here, with draws recorded - gmem_grow grows it, between command lists)
     if (!off && !(GMEM_WINDOW && gmem_buf) && gmem_want(&lo, &hi) && (!gmem_buf || lo < gmem_base || hi > gmem_base + gmem_size) &&
-        (!gmem_buf || gmem_grown(&lo, &hi))) {
+        (!gmem_buf || gmem_nwin() > 1 || gmem_grown(&lo, &hi))) {
+        if (gmem_buf && gmem_nwin() > 1) {  // (the heap grew: all of them anew, the old ones freed once unused)
+            if (gmem_ndead + gmem_nwin() > GMEM_DEAD) goto made;
+            for (int i = 0; i < gmem_nwin() - 1; i++) if (gmem_low[i].buf) gmem_retire_low(&gmem_low[i]);
+            memset(gmem_low, 0, sizeof gmem_low);
+        }
         if ((lo != gmem_tried_lo || hi != gmem_tried_hi) && (gmem_tried_lo = lo, gmem_tried_hi = hi, !gmem_import(lo, hi - lo))) {
             if (!gmem_buf) {
                 LOG("[vk] guest heap import failed (%llu MB): shader global memory reads return zero\n", (unsigned long long)((hi - lo) >> 20));
@@ -4055,19 +4181,30 @@ static VkDescriptorBufferInfo gmem_info(void) {
             }
         }
     }
+made:
+    if (gmem_buf && gmem_nwin() > 1) gmem_lower();
     if (gmem_buf) {
-        // (said once) pools the window misses: shaders read zero there, transform feedback into them isn't captured
+        // (said once) pools the windows miss: shaders read zero there, transform feedback into them isn't captured
         // (issue #40: Samus' shadow on AMD's Windows driver), vertex data there is copied. (macOS: the window catches
         // up with new pools before the next command list - gmem_grow)
         static bool said;
         uint64_t pl = atomic_load(&pool_lo), ph = atomic_load(&pool_hi);
-        if (!GMEM_WINDOW && !said && pl < ph && (pl < gmem_base || ph > gmem_base + gmem_size))
+        if (!GMEM_WINDOW && !said && pl < ph && (pl < gmem_reach() || ph > gmem_base + gmem_size))
             said = true, LOG("[vk] the game's memory pools (heap +%llu MB to +%llu MB) reach outside the heap window "
-                             "(+%llu MB to +%llu MB)\n", (unsigned long long)(pl >> 20), (unsigned long long)(ph >> 20),
-                             (unsigned long long)(gmem_base >> 20), (unsigned long long)((gmem_base + gmem_size) >> 20));
+                             "(+%llu MB to +%llu MB): models may be black\n", (unsigned long long)(pl >> 20),
+                             (unsigned long long)(ph >> 20), (unsigned long long)(gmem_reach() >> 20),
+                             (unsigned long long)((gmem_base + gmem_size) >> 20));
         return (VkDescriptorBufferInfo){gmem_buf, 0, gmem_size};
     }
     static uint32_t zero[1024];
+    VkSpan s = vk_transient_copy(zero, sizeof zero, 256);
+    return (VkDescriptorBufferInfo){s.buf, s.off, sizeof zero};
+}
+
+// Window i + 2, as gmem_info left it (not there: anything, its size in GBase is 0)
+static VkDescriptorBufferInfo gmem_low_info(int i) {
+    if (i >= 0 && i < GMEM_WINDOWS_MAX - 1 && gmem_low[i].buf) return (VkDescriptorBufferInfo){gmem_low[i].buf, 0, gmem_low[i].size};
+    static uint32_t zero[64];
     VkSpan s = vk_transient_copy(zero, sizeof zero, 256);
     return (VkDescriptorBufferInfo){s.buf, s.off, sizeof zero};
 }
@@ -4114,7 +4251,8 @@ static VkBuffer gfast_buf;
 static VmaAllocation gfast_mem;
 static uint32_t gmap_tab[(GMAP_MAX + 1) * 4];  // this dispatch's table (stage_set copies it into binding 20)
 static VkBufferCopy gfast_cp[GMAP_MAX];       // its copies heap -> gfast_buf (reversed after a storing dispatch)
-static VkBuffer gfast_src;                    // the heap window they were made from (its offsets; kept alive: gmem_retire)
+static VkBuffer gfast_src[GMAP_MAX];          // the heap window each was made from (its offsets; kept alive: gmem_retire)
+static uint64_t gfast_off[GMAP_MAX];          // ... and the heap offset
 static int gfast_n;
 
 static VkDescriptorBufferInfo gfast_info(void) {
@@ -4136,21 +4274,21 @@ static void gfast_prepare(VkCommandBuffer cb) {
     gmem_info();  // (the heap import, made on first use)
     gfast_info();
     if (!on || !gmem_buf) return;
-    struct { uint64_t lo, hi; } r[16];
+    struct { uint64_t lo, hi, base; VkBuffer buf; } r[16];
     int n = 0;
     for (int i = 0; i < 16; i++) {  // heap offsets of the bound storage buffers, 256-aligned
         uint64_t a = st.sbuf[5][i].addr, sz = st.sbuf[5][i].size;
-        if (!a || !sz || a < HEAP_BASE + gmem_base || a - HEAP_BASE + sz > gmem_base + gmem_size) continue;
-        uint64_t lo = (a - HEAP_BASE) & ~255ull, hi = (a - HEAP_BASE + sz + 255) & ~255ull;
-        if (lo < gmem_base) lo = gmem_base;
-        if (hi > gmem_base + gmem_size) hi = gmem_base + gmem_size;
+        VkBuffer wb;
+        uint64_t base;
+        if (!a || !sz || a < HEAP_BASE || !gmem_find(a - HEAP_BASE, sz, &wb, &base)) continue;
+        uint64_t lo = (a - HEAP_BASE) & ~255ull, hi = (a - HEAP_BASE + sz + 255) & ~255ull;  // (windows: 64 KB-aligned)
         int k = n++;
         while (k > 0 && r[k - 1].lo > lo) { r[k] = r[k - 1]; k--; }  // (insertion sort by start)
-        r[k].lo = lo; r[k].hi = hi;
+        r[k].lo = lo; r[k].hi = hi; r[k].buf = wb; r[k].base = base;
     }
     int m = 0;
     for (int i = 0; i < n; i++) {  // merge overlapping / nearby ranges (a small gap costs less than another table entry)
-        if (m && r[i].lo <= r[m - 1].hi + 4096) { if (r[i].hi > r[m - 1].hi) r[m - 1].hi = r[i].hi; }
+        if (m && r[i].buf == r[m - 1].buf && r[i].lo <= r[m - 1].hi + 4096) { if (r[i].hi > r[m - 1].hi) r[m - 1].hi = r[i].hi; }
         else r[m++] = r[i];
     }
     VkBufferCopy cp[16];
@@ -4158,7 +4296,7 @@ static void gfast_prepare(VkCommandBuffer cb) {
     for (int i = 0; i < m; i++) {
         uint64_t len = r[i].hi - r[i].lo;
         if (m > GMAP_MAX || off + len > GFAST_SIZE) return;  // (too much: the heap as before)
-        cp[i] = (VkBufferCopy){r[i].lo - gmem_base, off, len};
+        cp[i] = (VkBufferCopy){r[i].lo - r[i].base, off, len};
         gmap_tab[i * 4 + 0] = (uint32_t)r[i].lo;
         gmap_tab[i * 4 + 1] = (uint32_t)len;
         gmap_tab[i * 4 + 2] = (uint32_t)(off >> 2);
@@ -4173,11 +4311,14 @@ static void gfast_prepare(VkCommandBuffer cb) {
             LOG("\n");
         }
     }
-    vkCmdCopyBuffer(cb, gmem_buf, gfast_buf, (uint32_t)m, cp);
+    for (int i = 0, j; i < m; i = j) {  // (the ranges of each window together)
+        for (j = i + 1; j < m && r[j].buf == r[i].buf;) j++;
+        vkCmdCopyBuffer(cb, r[i].buf, gfast_buf, (uint32_t)(j - i), &cp[i]);
+    }
     vk_full_barrier(cb);
     gmap_tab[GMAP_MAX * 4] = (uint32_t)m;
     memcpy(gfast_cp, cp, (size_t)m * sizeof cp[0]);
-    gfast_src = gmem_buf;
+    for (int i = 0; i < m; i++) gfast_src[i] = r[i].buf, gfast_off[i] = r[i].lo;
     gfast_n = m;
 }
 
@@ -4187,10 +4328,13 @@ static void gfast_finish(VkCommandBuffer cb) {
     VkBufferCopy back[GMAP_MAX];
     for (int i = 0; i < gfast_n; i++) back[i] = (VkBufferCopy){gfast_cp[i].dstOffset, gfast_cp[i].srcOffset, gfast_cp[i].size};
     vk_full_barrier(cb);
-    vkCmdCopyBuffer(cb, gfast_buf, gfast_src, (uint32_t)gfast_n, back);
+    for (int i = 0, j; i < gfast_n; i = j) {
+        for (j = i + 1; j < gfast_n && gfast_src[j] == gfast_src[i];) j++;
+        vkCmdCopyBuffer(cb, gfast_buf, gfast_src[i], (uint32_t)(j - i), &back[i]);
+    }
     vk_full_barrier(cb);
     for (int i = 0; i < gfast_n; i++)  // (a mirror: the results to the heap too, for the CPU)
-        gmem_mirror_writeback(cb, gfast_buf, gfast_cp[i].dstOffset, gmem_base + gfast_cp[i].srcOffset, gfast_cp[i].size);
+        gmem_mirror_writeback(cb, gfast_buf, gfast_cp[i].dstOffset, gfast_off[i], gfast_cp[i].size);
     gfast_n = 0;
 }
 
@@ -4340,7 +4484,9 @@ int vk_pages_changed(uint64_t addr, uint64_t size, uint32_t since, uint32_t *now
 // tracking (macOS, Linux without dma-bufs) there's no mirror: shader reads of the heap return zero, as before.
 static uint32_t *mirror_gen;  // per heap page: the vc_page_gen it was copied at (0: not since the window was made)
 
-static bool gmem_mirror_make(uint64_t base, uint64_t size, VkBuffer *pbuf, VmaAllocation *palloc) {
+// (obuf: the window it replaces - a mirror too - over [obase, obase + osize); none: VK_NULL_HANDLE)
+static bool gmem_mirror_make(uint64_t base, uint64_t size, VkBuffer *pbuf, VmaAllocation *palloc, VkBuffer obuf, uint64_t obase,
+                             uint64_t osize) {
     if (!pt_init()) return false;
     VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = GMEM_USAGE};
     VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
@@ -4353,13 +4499,13 @@ static bool gmem_mirror_make(uint64_t base, uint64_t size, VkBuffer *pbuf, VmaAl
     // other page the CPU has written comes from the heap at the submission
     VkCommandBuffer cb = vk_upload_cmd();
     vkCmdFillBuffer(cb, *pbuf, 0, VK_WHOLE_SIZE, 0);
-    uint64_t olo = gmem_buf && gmem_mirror ? gmem_base : 0, ohi = gmem_buf && gmem_mirror ? gmem_base + gmem_size : 0;
+    uint64_t olo = obuf ? obase : 0, ohi = obuf ? obase + osize : 0;
     if (olo < base) olo = base;
     if (ohi > base + size) ohi = base + size;
     if (ohi > olo) {
         vk_full_barrier(cb);
-        VkBufferCopy cp = {olo - gmem_base, olo - base, ohi - olo};
-        vkCmdCopyBuffer(cb, gmem_buf, *pbuf, 1, &cp);
+        VkBufferCopy cp = {olo - obase, olo - base, ohi - olo};
+        vkCmdCopyBuffer(cb, obuf, *pbuf, 1, &cp);
     }
     vk_full_barrier(cb);
     for (uint64_t p = base / VC_PAGE; p < (base + size) / VC_PAGE; p++)
@@ -4378,7 +4524,7 @@ void gmem_mirror_sync(void) {
     gmem_touched = false;
     uint64_t t0 = SDL_GetTicksNS();
     uint64_t plo = atomic_load(&pool_lo), phi = atomic_load(&pool_hi);
-    if (plo < gmem_base) plo = gmem_base;
+    if (plo < gmem_reach()) plo = gmem_reach();
     if (phi > gmem_base + gmem_size) phi = gmem_base + gmem_size;
     if (phi <= plo) return;  // (no pools yet)
     uint64_t lo = plo / VC_PAGE, hi = (phi + VC_PAGE - 1) / VC_PAGE;
@@ -4399,7 +4545,8 @@ void gmem_mirror_sync(void) {
     for (uint64_t p = lo; p < hi;) {
         if (vc_page_gen[p] <= mirror_gen[p]) { p++; continue; }
         uint64_t q = p;
-        while (q < hi && vc_page_gen[q] > mirror_gen[q] && (q - p + 1) * VC_PAGE <= MIRROR_SPAN) mirror_gen[q++] = g;
+        while (q < hi && vc_page_gen[q] > mirror_gen[q] && (q - p + 1) * VC_PAGE <= MIRROR_SPAN && (q == p || !gmem_edge(q * VC_PAGE)))
+            mirror_gen[q++] = g;  // (a run stays within one window)
         if (nrun == run_cap) { run_cap = run_cap ? run_cap * 2 : 1024; run = realloc(run, (size_t)run_cap * sizeof *run); }
         run[nrun].p = p, run[nrun++].n = q - p;
         total += (q - p) * VC_PAGE;
@@ -4410,22 +4557,26 @@ void gmem_mirror_sync(void) {
     int nc = 0;
     VkSpan span = {0};
     uint64_t used = 0, cap_left = 0;
+    VkBuffer to = gmem_buf;  // (the window the copies gathered go to)
     for (int i = 0; i < nrun; i++) {
-        uint64_t len = run[i].n * VC_PAGE;
-        if (nc == 256) { vkCmdCopyBuffer(cb, span.buf, gmem_buf, (uint32_t)nc, cp); nc = 0; }  // (the span goes on)
+        uint64_t len = run[i].n * VC_PAGE, base = gmem_base;
+        VkBuffer wb = gmem_buf;
+        if (!gmem_find(run[i].p * VC_PAGE, len, &wb, &base)) continue;
+        if (nc && (nc == 256 || wb != to)) { vkCmdCopyBuffer(cb, span.buf, to, (uint32_t)nc, cp); nc = 0; }  // (the span goes on)
+        to = wb;
         if (len > cap_left) {  // (this span full: its copies, then the next one)
-            if (nc) vkCmdCopyBuffer(cb, span.buf, gmem_buf, (uint32_t)nc, cp);
+            if (nc) vkCmdCopyBuffer(cb, span.buf, to, (uint32_t)nc, cp);
             uint64_t want = total < MIRROR_SPAN ? total : MIRROR_SPAN;
             span = vk_transient(want, 256);
             used = 0, nc = 0, cap_left = want;
         }
         memcpy((uint8_t *)span.ptr + used, (const void *)(uintptr_t)(HEAP_BASE + run[i].p * VC_PAGE), len);
-        cp[nc++] = (VkBufferCopy){span.off + used, run[i].p * VC_PAGE - gmem_base, len};
+        cp[nc++] = (VkBufferCopy){span.off + used, run[i].p * VC_PAGE - base, len};
         used += len, cap_left -= len, total -= len;
         prof_mirror_bytes += len;
     }
 #undef MIRROR_SPAN
-    if (nc) vkCmdCopyBuffer(cb, span.buf, gmem_buf, (uint32_t)nc, cp);
+    if (nc) vkCmdCopyBuffer(cb, span.buf, to, (uint32_t)nc, cp);
     prof_mirror_ns += SDL_GetTicksNS() - t0;
 }
 
@@ -4488,7 +4639,9 @@ static bool xfb_layout(const NvnProgram *np, uint32_t out[4 + XFB_WORDS]) {
                             (unsigned long long)np->stages[2].code_addr, n, stride);
         return false;
     }
-    if (a < HEAP_BASE + gmem_base || a + sz > HEAP_BASE + gmem_base + gmem_size || (a & 3)) {
+    VkBuffer wb;
+    uint64_t base;
+    if (a < HEAP_BASE || !gmem_find(a - HEAP_BASE, sz, &wb, &base) || (a & 3)) {
         if (nlog++ < 3) LOG("[xfb] buffer %llx+%llx outside the heap window: not captured\n", (unsigned long long)a,
                             (unsigned long long)sz);
         return false;
@@ -4504,7 +4657,7 @@ static bool xfb_layout(const NvnProgram *np, uint32_t out[4 + XFB_WORDS]) {
         for (uint32_t cc = 0; cc < comps; cc++) out[4 + k++] = attr << 2 | cc;
     }
     while (k < XFB_WORDS) out[4 + k++] = 0xFFFFFFFFu;
-    out[0] = (uint32_t)((a - HEAP_BASE - gmem_base) / 4);
+    out[0] = (uint32_t)((a - HEAP_BASE - (gmem_nwin() > 1 ? 0 : gmem_base)) / 4);  // (several windows: gm_st takes the heap's words)
     out[1] = words;
     out[2] = (uint32_t)(sz / (3ull * stride));
     out[3] = 0;
@@ -4542,14 +4695,15 @@ static void xfb_begin(bool resume) {
 // caller wrote it 0), on the GPU after the draws. False: no capture to count.
 static bool xfb_report(uint32_t type, uint64_t *out) {
     uint64_t a = (uint64_t)(uintptr_t)out;
-    if (!xfb_counted || !xfb_cnt || !gmem_buf || a < HEAP_BASE + gmem_base || a + 8 > HEAP_BASE + gmem_base + gmem_size)
-        return false;
+    VkBuffer wb;
+    uint64_t base;
+    if (!xfb_counted || !xfb_cnt || a < HEAP_BASE || !gmem_find(a - HEAP_BASE, 8, &wb, &base)) return false;
     vk_end_pass();
     VkCommandBuffer cb = vk_cmd();
     vk_full_barrier(cb);
-    VkBufferCopy cp = {type == 13 ? 0 : 4, a - HEAP_BASE - gmem_base, 4};
+    VkBufferCopy cp = {type == 13 ? 0 : 4, a - HEAP_BASE - base, 4};
     gmem_touched = true;
-    vkCmdCopyBuffer(cb, xfb_cnt, gmem_buf, 1, &cp);
+    vkCmdCopyBuffer(cb, xfb_cnt, wb, 1, &cp);
     vk_full_barrier(cb);
     gmem_mirror_writeback(cb, xfb_cnt, cp.srcOffset, a - HEAP_BASE, 4);  // (the CPU reads the count)
     return true;
@@ -4567,7 +4721,9 @@ static bool vcache_lookup(uint64_t addr, uint64_t size, VkBuffer *buf, VkDeviceS
     }
     if (!vc_on || gmem_untracked || gmem_mirror || !gmem_buf || size > VC_MAX_RANGE) return false;  // (a mirror: read in place)
     uint64_t lo = (addr - HEAP_BASE) & ~(VC_PAGE - 1), hi = (addr - HEAP_BASE + size + VC_PAGE - 1) & ~(VC_PAGE - 1);
-    if (lo < gmem_base || hi > gmem_base + gmem_size) return false;  // (windows only grow: still inside at vc_flush)
+    VkBuffer wb;
+    uint64_t base;
+    if (!gmem_find(lo, hi - lo, &wb, &base)) return false;  // (windows only grow: still inside at vc_flush)
     uint64_t pend = vk_pending_seq();
     uint64_t h = (lo * 0x9E3779B97F4A7C15ull) ^ (hi * 0xC2B2AE3D27D4EB4Full);
     uint32_t slot = (uint32_t)(h ^ (h >> 32)) & (VC_TAB - 1), free_slot = ~0u, old_slot = ~0u;
@@ -4652,15 +4808,18 @@ void vc_flush(void) {
         VcEnt *e = &vc_tab[vc_pend[i]];
         VkBufferCopy cp[64];
         int nc = 0;
+        VkBuffer wb;
+        uint64_t base;
+        if (!gmem_find(e->lo, e->hi - e->lo, &wb, &base)) continue;
         for (uint64_t p = e->lo / VC_PAGE; p < e->hi / VC_PAGE; p++) {
             if (e->gen && vc_page_gen[p] <= e->gen) continue;
             uint64_t o = p * VC_PAGE;
-            if (nc && cp[nc - 1].srcOffset + cp[nc - 1].size == o - gmem_base) { cp[nc - 1].size += VC_PAGE; continue; }
-            if (nc == 64) { nc = 1; cp[0] = (VkBufferCopy){e->lo - gmem_base, 0, e->hi - e->lo}; break; }  // (scattered: the whole range)
-            cp[nc++] = (VkBufferCopy){o - gmem_base, o - e->lo, VC_PAGE};
+            if (nc && cp[nc - 1].srcOffset + cp[nc - 1].size == o - base) { cp[nc - 1].size += VC_PAGE; continue; }
+            if (nc == 64) { nc = 1; cp[0] = (VkBufferCopy){e->lo - base, 0, e->hi - e->lo}; break; }  // (scattered: the whole range)
+            cp[nc++] = (VkBufferCopy){o - base, o - e->lo, VC_PAGE};
         }
         if (nc) {
-            vkCmdCopyBuffer(cb, gmem_buf, e->buf, (uint32_t)nc, cp);
+            vkCmdCopyBuffer(cb, wb, e->buf, (uint32_t)nc, cp);
             for (int k = 0; k < nc; k++) prof_vc_copied += cp[k].size;
         }
         e->gen = g;
@@ -4676,16 +4835,16 @@ static bool guest_direct(uint64_t addr, uint64_t size, VkBuffer *buf, VkDeviceSi
     static int copy = -1;
     if (copy < 0) copy = getenv("LARECOMP_VK_COPY_VERTICES") != NULL;
     if (copy || addr < HEAP_BASE) return false;
-    bool in = addr >= HEAP_BASE + gmem_base && addr + size <= HEAP_BASE + gmem_base + gmem_size;
-    if (!in) {  // (the window made / grown: a new pool's data)
+    VkBuffer wb;
+    uint64_t base;
+    if (!gmem_find(addr - HEAP_BASE, size, &wb, &base)) {  // (the window made / grown: a new pool's data)
         gmem_info();
-        in = addr >= HEAP_BASE + gmem_base && addr + size <= HEAP_BASE + gmem_base + gmem_size;
+        if (!gmem_find(addr - HEAP_BASE, size, &wb, &base)) return false;
     }
-    if (!gmem_buf || !in) return false;
     if (vcache_lookup(addr, size, buf, off)) return true;
     gmem_touched = true;
-    *buf = gmem_buf;
-    *off = addr - HEAP_BASE - gmem_base;
+    *buf = wb;
+    *off = addr - HEAP_BASE - base;
     return true;
 }
 
@@ -4822,6 +4981,10 @@ static VkDescriptorSet stage_set(Prog *p, VkDescriptorSetLayout layout, uint32_t
     rs[65][0] = g_mirror_w;
     // (the patched tonemapper: hdr.c hdr_patch_tonemap)
     rs[64][1] = vk_hdr_scene_gain(), rs[64][2] = vk_hdr_shoulder(), rs[64][3] = vk_hdr_wide();
+    VkDescriptorBufferInfo heap = {0};  // (the heap's windows made / grown before any of their bindings is written)
+    for (int i = 0; i < p->nbinds; i++)
+        if (p->binds[i].set == set && p->binds[i].type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER && p->binds[i].binding == GMEM_BUFFER_INDEX)
+            heap = gmem_info();
     for (int i = 0; i < p->nbinds; i++) {
         VkBindingInfo *b = &p->binds[i];
         if (b->set != set) continue;
@@ -4860,7 +5023,8 @@ static VkDescriptorSet stage_set(Prog *p, VkDescriptorSetLayout layout, uint32_t
             bi[n] = cbuf_info(stage, si, (int)b->binding, gx, gy, gz);
             w[n].pBufferInfo = &bi[n];
         } else if (b->type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
-            bi[n] = b->binding == GFAST_BUFFER_INDEX ? gfast_info() : b->binding == XFB_BUFFER_INDEX ? xfb_cnt_info() : gmem_info();
+            bi[n] = b->binding == GFAST_BUFFER_INDEX ? gfast_info() : b->binding == XFB_BUFFER_INDEX ? xfb_cnt_info()
+                    : b->binding >= GMEM_LOW_INDEX ? gmem_low_info((int)b->binding - GMEM_LOW_INDEX) : heap;
             w[n].pBufferInfo = &bi[n];
         } else {
             continue;  // rscale: written below, once the textures (and their scales) are known
@@ -4877,8 +5041,15 @@ static VkDescriptorSet stage_set(Prog *p, VkDescriptorSetLayout layout, uint32_t
         if (b->binding == GMAP_BUFFER_INDEX) {  // (compute) this dispatch's fast-copy table: gfast_prepare
             bi[n] = ubo_span(vk_transient_copy(gmap_tab, sizeof gmap_tab, 256), sizeof gmap_tab);
         } else if (b->binding == GBASE_BUFFER_INDEX) {  // the heap window binding 17 holds (gmem_info, above): where, how big
-            uint32_t gb[4] = {(uint32_t)gmem_base, gmem_buf ? (uint32_t)gmem_size : 0, 0, 0};
-            bi[n] = ubo_span(vk_transient_copy(gb, sizeof gb, 256), sizeof gb);
+            uint32_t gb[GMEM_WINDOWS_MAX][4] = {{(uint32_t)gmem_base, gmem_buf ? (uint32_t)gmem_size : 0, 0, 0}};
+            if (gmem_nwin() > 1) {  // (several: each one's start and size in words)
+                gb[0][0] = (uint32_t)(gmem_base >> 2), gb[0][1] = gmem_buf ? (uint32_t)(gmem_size >> 2) : 0;
+                for (int k = 1; k < gmem_nwin(); k++)
+                    gb[k][0] = (uint32_t)(gmem_low[k - 1].base >> 2),
+                    gb[k][1] = gmem_low[k - 1].buf ? (uint32_t)(gmem_low[k - 1].size >> 2) : 0;
+            }
+            size_t gbs = sizeof gb[0] * (size_t)gmem_nwin();
+            bi[n] = ubo_span(vk_transient_copy(gb, gbs, 256), gbs);
         } else if (b->binding == XFB_MAP_INDEX) {  // (transform feedback) the capture's layout: xfb_layout
             bi[n] = ubo_span(vk_transient_copy(xfb_cur, sizeof xfb_cur, 256), sizeof xfb_cur);
         } else {
@@ -4934,6 +5105,7 @@ static CsProg *compute_program(NvnProgram *np) {
     maxwell_gmem_base = HEAP_BASE;
     maxwell_gmem_size = HEAP_MAX;
     maxwell_gmem_window = gmem_windowed();
+    maxwell_gmem_windows = gmem_nwin();
     ShaderKey k = {0};
     k.glsl = 1;
     pthread_mutex_lock(&translate_lock);
