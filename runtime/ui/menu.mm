@@ -163,6 +163,7 @@ static int g_kbd_max = 8;
 static bool capturing() { return g_open.load() || g_kbd.load() == 1; }
 // The game gets no input while this is true (runtime/hle/input.c): menu or name entry up.
 extern "C" bool menu_input_captured(void) { return capturing(); }
+extern "C" float vk_stereo_x(float x, float *shape);  // runtime/nvn/vulkan/device.c
 
 // The keyboard's menu keys (Controls: Menus: accept / back - Space and Left Alt by default) in ImGui's terms, here and
 // on the start screen (launcher.mm): accept as Space (activates), back as Escape. A modifier as back (Left Alt) acts as
@@ -304,7 +305,18 @@ bool menu_handle_event(const SDL_Event *e) {
     }
     case SDL_EVENT_MOUSE_MOTION:
         if (!capturing()) return false;
-        { QEvent q = {}; q.kind = QEvent::MOUSE_POS; q.x = e->motion.x * g_pixel_density; q.y = e->motion.y * g_pixel_density; push(q); }
+        {
+            QEvent q = {};
+            int ww = 0, wh = 0;
+            q.kind = QEvent::MOUSE_POS; q.x = e->motion.x; q.y = e->motion.y * g_pixel_density;
+            if (SDL_GetWindowSize(SDL_GetWindowFromID(e->motion.windowID), &ww, &wh) && ww > 0) {  // (stereoscopic 3D: in either eye's)
+                float shape;
+                q.x = vk_stereo_x(q.x / ww, &shape) * ww;
+                q.x *= shape;
+            }
+            q.x *= g_pixel_density;
+            push(q);
+        }
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP:
         if (!capturing()) return false;
@@ -702,6 +714,29 @@ static void tab_display(void) {
         if (narrow) opt_disable_next();
         opt_choice("Pause screen", &g_settings.pause, fits, 2, PAUSE_MIDDLE, d);
     }
+    opt_section("Stereoscopic 3D");
+    {   // (runtime/nvn/vulkan/exec.c sv)
+        const char *modes[] = {"Off", "Side by side, half width", "Side by side, full width"};
+        opt_choice("Stereoscopic 3D", &g_settings.stereo, modes, 3, STEREO_OFF,
+                   "The world in 3D: a picture drawn for each eye, side by side. Half width: each squeezed into half the "
+                   "screen, as 3D TVs and projectors take it (in their side-by-side 3D mode) - play in fullscreen. Full "
+                   "width: each at its own shape in half the window, for VR headsets that show the desktop or a window in "
+                   "side-by-side 3D, and for a window twice as wide as one eye's picture.\n\nThe HUD, the helmet, the menus "
+                   "and the pause screens are at the screen's depth. Every frame is drawn twice: about half the frame rate "
+                   "where the graphics card or the processor holds it back. DLSS and FSR 3 / 4 aren't used with it.");
+        if (!g_settings.stereo) opt_disable_next();
+        opt_int("3D depth", &g_settings.stereo_depth, STEREO_DEPTH_MIN, STEREO_DEPTH_MAX, 10, 100, "%d%%",
+                "How deep the world is: 100% is the distance between a person's eyes. Lower it if it strains your eyes.");
+        if (!g_settings.stereo) opt_disable_next();
+        opt_slider("Screen distance", &g_settings.stereo_screen, STEREO_SCREEN_MIN, STEREO_SCREEN_MAX, 0.25f, 2.5f, "%.2f m",
+                   "What's this far from Samus is seen at the screen's own depth: nearer things come out of it, farther "
+                   "ones are behind it. Raise it for a gentler picture with more coming out of the screen; lower it to push "
+                   "everything back.");
+        if (!g_settings.stereo) opt_disable_next();
+        opt_toggle("Swap eyes", &g_settings.stereo_swap, false,
+                   "The right eye's picture at the left: for a display that takes them the other way round, or for looking "
+                   "at the two with your eyes crossed.");
+    }
     opt_section("HDR");
     {   // (runtime/nvn/vulkan/hdr.c; device.c makes the swapchain again on a change)
         int st = vk_hdr_status();
@@ -1004,6 +1039,21 @@ static void tab_gameplay(void) {
                "around them - just the world, the arm cannon and the visor's glass (water, steam, reflections), for "
                "screenshots and a clean view. The crosshair goes with it. The pause screens, the map "
                "and this menu are shown as ever.");
+    opt_section("Scan Visor");
+    {   // (runtime/hle/cheats.c scan_frame; discussion #170)
+        static const char *const names[] = {"Game's own", "2x", "4x", "Instant"};
+        static const int speeds[] = {1, 2, 4, SCAN_INSTANT};
+        int i = 0;
+        for (int k = 0; k < 4; k++) if (g_settings.scan_speed == speeds[k]) i = k;
+        if (opt_choice("Scan speed", &i, names, 4, 0,
+                       "How fast the Scan Visor scans what you've locked on to. 2x and 4x fill the bar in a half or a "
+                       "quarter of the time; Instant finishes a scan as it starts. What a scan shows and unlocks stays "
+                       "the game's own.", false))
+            g_settings.scan_speed = speeds[i];
+    }
+    opt_toggle("Scan dash", &g_settings.scan_dash, false,  // (runtime/hle/cheats.c scan_dash_frame; discussion #174)
+               "Dash sideways off what you've locked on to with the Scan Visor, as in the GameCube game's first version: "
+               "lock on, hold left or right and jump. Let go of the lock-on during the dash to fly on.");
     opt_section("Cutscenes");
     opt_toggle("Skip any cutscene", &g_settings.skippable_cutscenes, false,
                "Every cutscene can be skipped with the game's own skip prompt, the first time too. The game normally "
@@ -1320,6 +1370,10 @@ static void tab_cheats(void) {
     opt_toggle("Moon jump", &g_settings.moon_jump, false,  // (runtime/hle/cheats.c moon_jump_frame)
                "Hold jump (B; your binding for it on a keyboard) and Samus keeps rising, however high - over walls, "
                "up to ledges, out of pits. Let go and she falls as usual. In the Morph Ball it lifts the ball too.");
+    opt_toggle("Phazon Beam", &g_settings.phazon_beam, false,  // (runtime/hle/cheats.c phazon_frame; discussion #168)
+               "Click the right stick (P on a keyboard; Controls tab: Right stick press) to turn the arm cannon's beam "
+               "into the Phazon Beam, anywhere, and again to change back. The game itself only has it in the Phazon "
+               "pools near the end. While it's on, the other beams can't be picked, as in the pools.");
     opt_section("Unlocks");
     opt_toggle("Hard difficulty", &g_settings.unlock_hard, false,  // (runtime/hle/cheats.c rt_frontend_think; #64)
                "Hard on the new-game Difficulty screen without finishing the game first. It's the game's own Hard: "

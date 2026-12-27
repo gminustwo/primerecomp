@@ -32,7 +32,11 @@ screen).
 
 ## Features
 
+- Stereoscopic 3D, side by side at half or full width (F1 menu, Display tab), for 3D TVs, projectors and headsets that
+  show the desktop: the world drawn once for each eye, with the depth and the screen's distance adjustable
 - Mouse aim that turns and aims directly, as in a PC shooter; full keyboard, mouse and controller rebinding
+- The mouse in the game's menus, the pause screens too: point at a row, click to open it, click a choice or drag a
+  slider in Options, right-click to go back, the wheel to scroll
 - Next and previous beam and visor keys, as in PrimeHack: the mouse wheel steps through the beams Samus has, the
   mouse's side buttons through her visors (F1 menu, Controls tab), in every control scheme
 - Morph Ball buttons and keys of their own (F1 menu, Controls tab): Bomb, Power Bomb, Boost Ball, Spring Ball and
@@ -95,7 +99,10 @@ screen).
 - Save here (F1 menu, Quit tab, or F5 on a keyboard): saves the game in the room you're in, not only at a save
   station; loading it puts you back where you stood (Back to the same spot, on by default) or at the room's
   start point. Not during a cutscene or the frigate's self-destruct countdown
+- Scan speed (F1 menu, Gameplay tab): the Scan Visor at 2x or 4x the game's own speed, or instant; and scan dashing,
+  as in the GameCube game's first version, as an option
 - Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, moon jump (hold jump to keep rising),
+  the Phazon Beam anywhere (click the right stick, or P on a keyboard, to switch to it and back),
   a hint timer that cuts the game's
   15-40 minute wait for a hint down to as little as a second, and L3 held (keyboard: H) to show the next hint at once;
   Samus' upgrades set as you like - missiles, power bombs, energy tanks, suit, beams, visors, morph ball upgrades,

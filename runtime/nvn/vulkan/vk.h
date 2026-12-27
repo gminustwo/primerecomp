@@ -275,6 +275,8 @@ void vk_hdr_frame_begin(VkCommandBuffer cb, const float clear[4]);
 void vk_hdr_frame_resume(VkCommandBuffer cb);
 void vk_hdr_frame_finish(VkCommandBuffer cb, VkImageView sc_view);
 void vk_hdr_menu_begin(VkCommandBuffer cb);
+void vk_stereo_menu_begin(VkCommandBuffer cb, uint32_t w, uint32_t h);
+void vk_stereo_menu_end(VkCommandBuffer cb);
 void vk_hdr_menu_end(VkCommandBuffer cb);
 VkSpan vk_hdr_shot_copy(VkCommandBuffer cb, uint64_t extra);
 void vk_hdr_shot_convert(const VkSpan *s, uint8_t *rgba, uint32_t *w, uint32_t *h);

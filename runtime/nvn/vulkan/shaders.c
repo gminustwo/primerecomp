@@ -707,6 +707,19 @@ static const char *builtin_src(const char *name, int *stage) {
                "  o = u.a > 0.0 ? vec4(srgb_dec(clamp(u.rgb / u.a, 0.0, 1.0)) * u.a, u.a) : vec4(0.0);\n"
                "}\n";
     }
+    // The same over one eye of a stereoscopic window (hdr.c vk_stereo_menu_end): m.x: 1 linear (an HDR frame), 0 as it
+    // is; m.yz: 1 / the eye's part of the window, m.w: where it starts
+    if (!strcmp(name, "stereo_ui.frag")) {
+        *stage = STAGE_FRAGMENT;
+        return "#version 450\n"
+               "layout(set = 0, binding = 0) uniform sampler2D t;\n"
+               "layout(push_constant) uniform P { layout(offset = 32) vec4 m; } pc;\n"
+               "layout(location = 0) out vec4 o;\n" HDR_FUNCS
+               "void main() {\n"
+               "  vec4 u = textureLod(t, vec2(gl_FragCoord.x - pc.m.w, gl_FragCoord.y) * pc.m.yz, 0.0);\n"
+               "  o = pc.m.x < 0.5 ? u : u.a > 0.0 ? vec4(srgb_dec(clamp(u.rgb / u.a, 0.0, 1.0)) * u.a, u.a) : vec4(0.0);\n"
+               "}\n";
+    }
     // The composite into the HDR swapchain. m.x: 1 scRGB (linear BT.709, 1.0 = 80 nits), 2 HDR10 (BT.2020, PQ),
     // 3 (LARECOMP_HDR_TEST) sRGB-encoded, paper white = 1; m.y: the composite's 1.0 (the HUD's white), m.z: peak,
     // m.w: paper white, nits. A channel below 0: a

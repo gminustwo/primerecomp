@@ -1602,6 +1602,45 @@ static bool can_aim_directly(Cpu *c, uint64_t player, uint64_t sm) {
            first_person_camera(c, sm);
 }
 
+// Stereoscopic 3D (runtime/nvn/vulkan/exec.c stereo_block): how far away what Samus is aiming at is, for the reticles'
+// depth - drawn at the screen's they'd be seen double over it. The target locked on to or being scanned (+0x4ec), or the
+// one they're on before that (+0x518), else 10 m; a change takes a few frames. Each frame, from cheats.c cheats_frame.
+static _Atomic uint32_t stereo_aim_bits;
+float stereo_aim_distance(void) {
+    uint32_t b = stereo_aim_bits;
+    float d;
+    memcpy(&d, &b, 4);
+    return d > 0 ? d : 10;
+}
+static bool stereo_target(Cpu *c, uint64_t logic, uint32_t id, float out[3]) {  // (where it is: CActorMP1::GetOrbitPosition)
+    if (!id || id == 0xFFFFFFFFu) return false;
+    Cpu *saved = malloc(sizeof *saved);
+    *saved = *c;
+    c->x[0] = logic, c->x[1] = id;
+    guest_call(c, guest_sym("_ZN25CStateManagerGameLogicMP110ObjectByIdE15CValueVersionIdIjjtLj16ELj16EE"));
+    uint64_t o = c->x[0];
+    *c = *saved;
+    free(saved);
+    const float *t = GUEST_PTR_OK(o) ? player_transform(o) : NULL;
+    if (!t) return false;
+    out[0] = t[3], out[1] = t[7], out[2] = t[11];
+    return true;
+}
+void stereo_aim_frame(Cpu *c, uint64_t logic, uint64_t player) {
+    static float inv = 0.1f;
+    float want = 0.1f, t[3];
+    const float *m = player_transform(player);
+    if (m && (stereo_target(c, logic, LD32(player + 0x4ec), t) || stereo_target(c, logic, LD32(player + 0x518), t))) {
+        float x = t[0] - m[3], y = t[1] - (m[7] + 2.4f), z = t[2] - m[11], d = sqrtf(x * x + y * y + z * z);  // (from her eyes)
+        if (d > 0.5f && d < 200) want = 1 / d;
+    }
+    inv += (want - inv) * 0.2f;
+    float d = 1 / inv;
+    uint32_t b;
+    memcpy(&b, &d, 4);
+    stereo_aim_bits = b;
+}
+
 // Samus turned `right` radians to her right about the world's up axis (y) through CActorMP1::SetTransform, which also
 // tells whoever follows her. Every register is put back.
 static void turn_player(Cpu *c, uint64_t player, float right) {
