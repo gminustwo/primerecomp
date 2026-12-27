@@ -145,6 +145,8 @@ typedef struct {
     int stereo_depth;    // the eyes' distance, percent of a person's
     float stereo_screen; // how far away the screen is in the game's world, meters: what's there is seen at the screen
     bool stereo_swap;    // the right eye's picture at the left
+    bool scan_dash;      // Gameplay: dashing off a scan target, as the GameCube's first version let you (discussion #174;
+                         // runtime/hle/cheats.c scan_dash_frame)
     int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (SCAN_INSTANT: at once;
                          // discussion #170; runtime/hle/cheats.c scan_frame)
     int suit_style;      // SUIT_*: Samus' suit's colors (runtime/nvn/vulkan/suitmods.c)

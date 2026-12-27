@@ -529,6 +529,73 @@ static void scan_frame(void) {
     seen = since;
 }
 
+// ---- Scan dash (Gameplay tab, g_settings.scan_dash; discussion #174)
+// Locked on to an enemy, a jump with the stick held sideways is a dash (CPlayerMP1::ComputeDash). The GameCube game's
+// first version let it start from a scan target too; from then on, and here, SidewaysDashAllowed refuses with the Scan
+// Visor on. A dash that's begun isn't asked about the visor again, so with the option on it's begun here, as the jump
+// has started, on the conditions the game has for the rest: locked on, on foot, the stick at its edge and more to the
+// side than forward. The state is ComputeDash's: +0x558 dashing, +0x55c which way and how much, +0x560 its time, +0x568
+// dashed; and the jump's rise cut to a tenth.
+// (a dash keeps low: a tenth of the jump's rise, once it shows in her velocity)
+static bool dash_flatten(Cpu *c, uint64_t pl, uint64_t sm) {
+    bool done = false;
+    Cpu *saved = malloc(sizeof *saved);
+    *saved = *c;
+    c->x[0] = pl, c->x[1] = sm;
+    guest_call(c, guest_sym("_ZNK16CPhysicsActorMP113GetVelocityWRERK13CStateManager"));
+    uint64_t vp = c->x[0];
+    if (vp >= GUEST_LO && vp + 12 <= GUEST_HI && !(vp & 3)) {
+        const float *v = (const float *)(uintptr_t)vp;
+        if (v[1] > 0.5f) {
+            if (!g_moon_vel) g_moon_vel = hle_alloc(16);
+            g_moon_vel[0] = v[0], g_moon_vel[1] = v[1] * 0.1f, g_moon_vel[2] = v[2];
+            *c = *saved;
+            c->x[0] = pl, c->x[1] = sm, c->x[2] = (uint64_t)(uintptr_t)g_moon_vel;
+            guest_call(c, guest_sym("_ZN16CPhysicsActorMP113SetVelocityWRER13CStateManagerRK9CVector3f"));
+            done = true;
+        }
+    }
+    *c = *saved;
+    free(saved);
+    return done;
+}
+
+static void scan_dash_frame(Cpu *c, uint64_t ps) {
+    extern _Atomic uint64_t g_input_buttons;  // (the Switch buttons the game was given; B bit 1)
+    extern _Atomic int g_input_lx, g_input_ly;
+    extern uint64_t game_player(void);
+    static bool was_down;
+    static uint64_t until;  // (a jump pressed on a scan target: until when it can become a dash)
+    static float way;
+    static int logs, flatten;
+    bool down = g_input_buttons & 2, pressed = down && !was_down;
+    was_down = down;
+    uint64_t pl = game_player(), sm = c->x[0];
+    if (!g_settings.scan_dash || !GUEST_PTR_OK(pl)) { until = 0, flatten = 0; return; }
+    if (flatten > 0) flatten = LD8(pl + 0x558) && !dash_flatten(c, pl, sm) ? flatten - 1 : 0;
+    if (LD8(pl + 0x558) || (LD8(pl + 0x1075) & 0x30) || LD32(pl + 0x4e0) != 1 || LD32(pl + 0x4d4) != 0 ||
+        LD32(ps + 0x18) != 2 || LD32(ps + 0x1c) != 2) {
+        until = 0;
+        return;
+    }
+    if (pressed) {
+        float x = g_input_lx / 32767.0f, y = g_input_ly / 32767.0f;
+        until = fabsf(x) >= 0.75f && fabsf(x) >= fabsf(y) ? plat_now_ns() + 100000000ull : 0;
+        way = x;
+        return;
+    }
+    if (!until || !(*(const float *)(uintptr_t)(pl + 0x428) > 0)) return;  // (+0x428: the jump's time, once she's jumped)
+    bool late = plat_now_ns() > until;
+    until = 0;
+    if (late) return;
+    *(uint8_t *)(uintptr_t)(pl + 0x558) = 1;
+    *(float *)(uintptr_t)(pl + 0x55c) = way;
+    *(float *)(uintptr_t)(pl + 0x560) = 0;
+    *(uint8_t *)(uintptr_t)(pl + 0x568) = 1;
+    if (logs++ < 20) LOG("[cheat] scan dash to the %s\n", way < 0 ? "left" : "right");
+    flatten = dash_flatten(c, pl, sm) ? 0 : 6;
+}
+
 // ---- Phazon Beam anywhere (Cheats tab, g_settings.phazon_beam; discussion #168)
 // The game turns the beam into the Phazon Beam while Samus stands in one of the Impact Crater's Phazon pools with the
 // Phazon Suit. The gun (CPlayerGunMP1, the player's +0x690) keeps it in its flags, +0x784: 0x2000000 "in a pool",
@@ -640,6 +707,7 @@ void cheats_frame(Cpu *c) {
     if (g_settings.inf_power_bombs) refill(ps, ITEM_POWER_BOMBS);
     if (g_settings.moon_jump) moon_jump_frame(c);
     scan_frame();
+    scan_dash_frame(c, ps);
     phazon_frame();
     hint_frame(gs);
 }

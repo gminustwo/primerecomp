@@ -1051,6 +1051,9 @@ static void tab_gameplay(void) {
                        "the game's own.", false))
             g_settings.scan_speed = speeds[i];
     }
+    opt_toggle("Scan dash", &g_settings.scan_dash, false,  // (runtime/hle/cheats.c scan_dash_frame; discussion #174)
+               "Dash sideways off what you've locked on to with the Scan Visor, as in the GameCube game's first version: "
+               "lock on, hold left or right and jump. Let go of the lock-on during the dash to fly on.");
     opt_section("Cutscenes");
     opt_toggle("Skip any cutscene", &g_settings.skippable_cutscenes, false,
                "Every cutscene can be skipped with the game's own skip prompt, the first time too. The game normally "
