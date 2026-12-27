@@ -610,6 +610,13 @@ void cheats_frame(Cpu *c) {
     if (g_items_seen) items_frame(c, ps, game_in_play());
     if (!game_in_play()) return;
     g_items_seen = true;
+    if (g_settings.stereo) {  // (stereoscopic 3D: the reticles' depth, game.c)
+        extern void stereo_aim_frame(Cpu *c, uint64_t logic, uint64_t player);
+        extern uint64_t game_player(void);
+        uint64_t logic = GUEST_PTR_OK(c->x[0]) ? LD64(c->x[0] + GAME_LOGIC_OFF) : 0, player = game_player();
+        if (GUEST_PTR_OK(player) && GUEST_PTR_OK(logic) && LD64(logic) == guest_sym("_ZTV25CStateManagerGameLogicMP1") + 0x10)
+            stereo_aim_frame(c, logic, player);
+    }
     debug_damage(c, ps);
     {   // (the log: the cheats in play, as they change)
         static int was = -1;

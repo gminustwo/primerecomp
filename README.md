@@ -32,6 +32,8 @@ screen).
 
 ## Features
 
+- Stereoscopic 3D, side by side at half or full width (F1 menu, Display tab), for 3D TVs, projectors and headsets that
+  show the desktop: the world drawn once for each eye, with the depth and the screen's distance adjustable
 - Mouse aim that turns and aims directly, as in a PC shooter; full keyboard, mouse and controller rebinding
 - The mouse in the game's menus, the pause screens too: point at a row, click to open it, click a choice or drag a
   slider in Options, right-click to go back, the wheel to scroll

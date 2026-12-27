@@ -508,7 +508,8 @@ static void menu_pointer_at(SDL_WindowID wid, float x, float y) {
     SDL_Window *w = SDL_GetWindowFromID(wid);
     int ww = 0, wh = 0;
     if (!w || !SDL_GetWindowSize(w, &ww, &wh) || ww <= 0 || wh <= 0) return;
-    float fx = x / ww, fy = y / wh;
+    extern float vk_stereo_x(float x, float *shape);  // (stereoscopic 3D: in either eye's picture)
+    float fx = vk_stereo_x(x / ww, NULL), fy = y / wh;
     uint32_t bx, by;
     memcpy(&bx, &fx, 4), memcpy(&by, &fy, 4);
     menu_px_bits = bx, menu_py_bits = by;

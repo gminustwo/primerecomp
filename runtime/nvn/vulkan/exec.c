@@ -1536,6 +1536,7 @@ static void apply_scissor(void) {
 //   camera-attached draw (dlss_before_draw), and what changed since is HUD. Without a camera for both frames (menus,
 //   movies), zeros. LARECOMP_TU_NO_MOTION=1: zeros always (as before 2026-11-16); LARECOMP_TU_NO_HUD_MASK=1: no HUD copy.
 // LARECOMP_DLSS_JITTER_FLIP=1 negates the jitter DLSS / FSR is told, if the image shimmers or doubles while still.
+int vk_stereo_mode(void);
 static struct {
     uint32_t w, h, ow, oh;      // the game image of the last frame, and its place in the window
     TexBackend *depth;          // this frame's scene depth
@@ -1563,6 +1564,7 @@ static struct {
 // Which temporal upscaler takes the frames: 0 none, 1 NVIDIA DLSS (its checkbox wins), 3 / 4 AMD FSR 3 / FSR 4 (the
 // Upscaler choice; FSR 4 where this GPU has it, else FSR 3)
 static int tu_kind(void) {
+    if (vk_stereo_mode()) return 0;  // (stereoscopic 3D: two pictures a frame, one history)
     if (g_settings.dlss && dlss_available()) return 1;
     if (g_settings.upscaler == UPSCALE_FSR4 && fsr_available(4)) return 4;
     if ((g_settings.upscaler == UPSCALE_FSR4 || g_settings.upscaler == UPSCALE_FSR3) && fsr_available(3)) return 3;
@@ -3802,6 +3804,114 @@ static VkDescriptorBufferInfo ubo_span(VkSpan s, uint64_t size) {
     return (VkDescriptorBufferInfo){s.buf, s.off, size > max ? max : size};
 }
 
+// ---- Stereoscopic 3D (Display tab "Stereoscopic 3D", discussion #171): each frame drawn once for each eye, side by side.
+// The game draws one picture. Its command lists are run as they're submitted, for the left eye, and once more at the
+// present, for the right one (vk_stereo_frame): their memory is the game's until it's told the frame is done. The second
+// time leaves out what isn't drawing - copies in from memory and back out, timers, queries, fences, compute that writes
+// no image.
+// The eyes: every draw through a camera has the camera's block in vertex cbuf 3 (and the fragment stage's, to look up
+// light, shadows and reflections), 544 bytes, taken from the game's own matrices - the clip matrix (+0, column-major,
+// of the model where it has one), the model-view rows (+64 without, +112 with the translation), the model's and its
+// inverse (+160, +208), the view rows (+256, +304), the projection (+352), its inverse (+416), the world projection's
+// inverse (+480). Each eye's draws read a copy of it (stereo_block) with the eye moved to its side and the picture
+// shifted back so that what's stereo_screen meters away lands in the same place for both: at the screen. A true
+// off-axis camera, no shader changed. The sky (no translation) is endlessly far away. The arm cannon, half a meter from
+// the eyes, would stick out of the screen and strain them: as if STEREO_GUN times as big and as far (the same picture,
+// with less depth). The reticles and scan icons, drawn 1.25 m away whatever they're over: at the target's distance
+// (runtime/hle/game.c stereo_aim_frame). The helmet, the HUD, the pause screens and everything flat stay as they are, at the screen.
+#define STEREO_GUN 3.0f
+#define STEREO_EYES 0.064f  // (meters between the eyes at 100%)
+#define STEREO_LISTS 512
+static struct {
+    int mode;        // this frame's STEREO_* (latched at the last present: a frame has both eyes or one)
+    bool second;     // the second run, for the right eye
+    bool over;       // more lists than fit: this frame has one picture
+    int n;
+    uint32_t w, h;   // the presented image, in the game's units
+    struct { uint64_t handle; __typeof__(st) at; } *l;  // each list and the state it started from
+    TexBackend left; // the left eye's picture
+} sv;
+int vk_stereo_mode(void) { return sv.mode; }
+
+// The camera block of the draw being made is for the eyes: 0 no, 1 the world, 2 the arm cannon, 3 the reticles
+static int stereo_draw(void) {
+    if (!sv.mode || !sv.w) return 0;
+    float zn = st.depth_range[0][0], zf = st.depth_range[0][1];
+    int kind = zf < 0.0391f ? (zn > 0.0097f && zn < 0.0098f ? 2 : zn == 0 && zf > 0.0385f ? 3 : 0) : zn > 0.0385f ? 1 : 0;
+    if (!kind) return 0;
+    const NvnTexture *t = st.rt.ncolor && st.rt.color[0] ? st.rt.color[0] : st.rt.depth;
+    // (the screen's shape, down to a quarter of it: not shadow maps, reflections, probes)
+    return t && t->width * 4u >= sv.w && fabsf((float)t->width * sv.h - (float)t->height * sv.w) < 0.02f * t->width * sv.h ? kind : 0;
+}
+
+static bool stereo_block(float *f, int kind) {
+    const float *p = f + 88;
+    if (!(p[0] > 0.1f && fabsf(p[5]) > 0.1f && p[11] == -1.0f && p[15] == 0.0f && p[1] == 0 && p[2] == 0 && p[3] == 0 &&
+          p[4] == 0 && p[8] == 0 && p[12] == 0 && isfinite(f[12]) && isfinite(f[15])))
+        return false;
+    static int flat = -1;  // (debug) LARECOMP_STEREO_FLAT=1: both eyes in one place - the two pictures have to be the same
+    if (flat < 0) flat = getenv("LARECOMP_STEREO_FLAT") != NULL;
+    if (flat) return true;
+    float eye = STEREO_EYES * 0.5f * g_settings.stereo_depth / 100.0f * (sv.second ? 1 : -1), m = p[0];
+    float k = m * eye / g_settings.stereo_screen;
+    bool sky = fabsf(f[31]) < 1e-6f && fabsf(f[35]) < 1e-6f && fabsf(f[39]) < 1e-6f;
+    if (kind == 2) eye /= STEREO_GUN;
+    if (kind == 3) {
+        extern float stereo_aim_distance(void);
+        if (sky || !(f[39] < -1.2f && f[39] > -1.3f)) return false;
+        eye *= -f[39] / stereo_aim_distance();
+    }
+    if (sky) eye = 0;
+    for (int c = 0; c < 4; c++) f[c * 4] += k * f[c * 4 + 3];
+    f[12] -= m * eye;
+    f[31] -= eye, f[67] -= eye, f[79] -= eye;
+    f[96] -= k;
+    f[116] -= k / m, f[132] -= k / m;
+    return true;
+}
+
+// (debug) LARECOMP_STEREO_LOG=<frame>,...: every camera block that frame's draws read, and what it's taken for
+static void stereo_log(uint64_t addr, int kind) {
+    static const char *e = (const char *)1;
+    static uint64_t frame = ~0ull, seen[1024];
+    static int n;
+    static bool on;
+    if (e == (const char *)1) e = getenv("LARECOMP_STEREO_LOG");
+    if (!e || sv.second) return;
+    if (frame != renderer_present_count()) {
+        frame = renderer_present_count(), n = 0, on = false;
+        for (const char *p = e; *p;) { if (strtoull(p, (char **)&p, 10) == frame) on = true; if (*p) p++; }
+    }
+    if (!on) return;
+    for (int i = 0; i < n; i++) if (seen[i] == addr) return;
+    if (n < 1024) seen[n++] = addr;
+    const float *f = (const float *)(uintptr_t)addr;
+    extern float stereo_aim_distance(void);
+    if (kind == 3) LOG("[stereo] aiming %.2f m away\n", stereo_aim_distance());
+    LOG("[stereo] frame %llu %llx kind %d depth %g-%g target %u fs %016llx | m00 %.4f | at %.3f %.3f %.3f scale %.4f | view %.2f %.2f %.2f\n",
+        (unsigned long long)frame, (unsigned long long)addr, kind, st.depth_range[0][0], st.depth_range[0][1],
+        st.rt.ncolor && st.rt.color[0] ? st.rt.color[0]->width : 0, (unsigned long long)g_cur_fs_hash, f[88], f[31], f[35], f[39],
+        sqrtf(f[28] * f[28] + f[32] * f[32] + f[36] * f[36]), f[67], f[71], f[75]);
+}
+
+static bool stereo_cbuf(uint64_t addr, VkSpan *out) {
+    int kind = stereo_draw();
+    stereo_log(addr, kind);
+    if (!kind) return false;
+    static struct { uint64_t addr, seq; int kind; bool second, ok; VkSpan span; } tab[256];
+    uint64_t seq = vk_pending_seq() + (gcopy_gen << 40), h = (addr >> 8) * 0x9E3779B97F4A7C15ull;
+    uint32_t slot = (uint32_t)(h >> 40) & 255;
+    if (tab[slot].seq != seq || tab[slot].addr != addr || tab[slot].kind != kind || tab[slot].second != sv.second) {
+        float f[136];
+        memcpy(f, (const void *)(uintptr_t)addr, sizeof f);
+        tab[slot].ok = stereo_block(f, kind);
+        if (tab[slot].ok) tab[slot].span = vk_transient_copy(f, sizeof f, 256);
+        tab[slot].addr = addr, tab[slot].seq = seq, tab[slot].kind = kind, tab[slot].second = sv.second;
+    }
+    *out = tab[slot].span;
+    return tab[slot].ok;
+}
+
 // Constant buffer k of a stage, copied into transient memory.
 static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32_t gx, uint32_t gy, uint32_t gz) {
     static const uint8_t zeros[0x10000];
@@ -3841,6 +3951,8 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
     if ((si->cbuf_dynamic & (1u << k)) && r.size) size = r.size > 0x10000 ? 0x10000 : r.size;
     if (size > r.size && r.size) size = r.size;
     if (size < 16) size = 16;
+    VkSpan eye;
+    if (sv.mode && r.size == 544 && size <= 544 && stage <= 1 && stereo_cbuf(r.addr, &eye)) return ubo_span(eye, size);
     // snapshot: later CPU writes must not leak in. Shared by the draws of one submission binding the same range:
     // within a command list nothing writes guest memory (no inline UpdateUniformBuffer: that writes through below
     // and drops the shared copies).
@@ -5245,6 +5357,7 @@ static void dispatch_compute(uint32_t gx, uint32_t gy, uint32_t gz) {
     if (!st.program || !gx || !gy || !gz) return;
     CsProg *cp = compute_program(st.program);
     if (!cp || atomic_load(&cp->p.state) != 1) SKIP(SKIP_CS);
+    if (sv.second && !cp->si->nimg) return;  // (the right eye: what it writes to memory is there, and simulations go on once)
     {   // LARECOMP_SKIP_CS=<code address hex> (debug): skip that compute shader's dispatches, to see what it does
         static uint64_t skip = ~0ull;
         if (skip == ~0ull) { const char *e = getenv("LARECOMP_SKIP_CS"); skip = e ? strtoull(e, NULL, 16) : 0; }
@@ -7704,7 +7817,10 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
     return v;
 }
 
-// Inside the window image's rendering (device.c vk_frame_begin): the game image into (vx, vy, vw, vh).
+// Inside the window image's rendering (device.c vk_frame_begin): the game image into (vx, vy, vw, vh) - for an eye, of a
+// window of its own, which goes into its part of this one (vk_present_part: from x0 on, kx as wide).
+static float part_x0, part_kx = 1;
+void vk_present_part(float x0, float kx) { part_x0 = x0, part_kx = kx; }
 void vk_present_draw(VkCommandBuffer cb, TexBackend *b, float vx, float vy, float vw, float vh, const float pv[8]) {
     if (!b || !b->image || (b->aspect & ~VK_IMAGE_ASPECT_COLOR_BIT)) return;
     bool pq;
@@ -7718,7 +7834,7 @@ void vk_present_draw(VkCommandBuffer cb, TexBackend *b, float vx, float vy, floa
         pc[8] = pq ? 2.0f : tex_linear(b) ? 0.0f : 1.0f, pc[9] = vk_hdr_ui_nits(), pc[10] = lin_sdr;
         pc[11] = pc[14] = pc[15] = 0;
         pc[12] = g_settings.gamma, pc[13] = lin_sdr ? 1.0f : g_settings.hdr_hud / 100.0f;  // (present_hdr.frag n)
-        VkViewport vp = {vx, vy, vw, vh, 0, 1};
+        VkViewport vp = {part_x0 + vx * part_kx, vy, vw * part_kx, vh, 0, 1};
         vkCmdSetViewport(cb, 0, 1, &vp);
         VkFormat f = lin_sdr ? g_vk.sc_format : VK_FORMAT_R16G16B16A16_SFLOAT;
         vk_hdr_draw(cb, vk_hdr_pipeline("present.vert", "present_hdr.frag", f, false), src, pc);
@@ -7734,7 +7850,7 @@ void vk_present_draw(VkCommandBuffer cb, TexBackend *b, float vx, float vy, floa
     vkUpdateDescriptorSets(g_vk.dev, 1, &w, 0, NULL);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, present_layout, 0, 1, &ds, 0, NULL);
-    VkViewport vp = {vx, vy, vw, vh, 0, 1};
+    VkViewport vp = {part_x0 + vx * part_kx, vy, vw * part_kx, vh, 0, 1};
     vkCmdSetViewport(cb, 0, 1, &vp);
     float pc[12] = {0};
     memcpy(pc, pv, 32);
@@ -7814,6 +7930,12 @@ static void exec_list(uint64_t handle, int depth) {
         CmdRec *r = (CmdRec *)(uintptr_t)p;
         void *x = r->extra;
         if (r->op < CMD_COUNT) op_counts[r->op]++;
+        if (sv.second && (r->op == CMD_FENCE_SYNC || r->op == CMD_REPORT_COUNTER || r->op == CMD_RESET_COUNTER ||
+                          r->op == CMD_COPY_BUFFER_TO_TEXTURE || r->op == CMD_COPY_TEXTURE_TO_BUFFER ||
+                          r->op == CMD_COPY_BUFFER_TO_BUFFER || r->op == CMD_XFB_BIND || r->op == CMD_XFB_BEGIN)) {
+            p += r->size;  // (the right eye's run: the left one's did these)
+            continue;
+        }
         switch (r->op) {
         case CMD_END: return;
         case CMD_JUMP: p = r->x[0]; continue;
@@ -8089,7 +8211,80 @@ static void exec_list(uint64_t handle, int depth) {
     }
 }
 
+// The frame's right eye (device.c backend_present, before the window's rendering begins): b, the image presented, holds
+// the left one - kept aside, then the frame's lists run again. Returns the left eye's picture (b now the right one's),
+// or NULL: one picture for both (stereoscopic 3D off, or a frame that wasn't kept whole). t: b's texture.
+TexBackend *vk_stereo_frame(const NvnTexture *t, TexBackend *b) {
+    static bool have;  // (sv.left holds a frame's left eye)
+    TexBackend *d = &sv.left;
+    if (sv.mode && sv.n && !sv.over && b && b->image && b->samples == 1 && (b->aspect & VK_IMAGE_ASPECT_COLOR_BIT) && sv.w == t->width && sv.h == t->height) {
+        VkFormat f = raw_format(b);
+        vk_end_pass();  // (first: the new image's layout barrier can't go inside a pass)
+        if (d->image && (d->width != b->width || d->height != b->height || d->format != f)) {
+            vk_views_forget(d);
+            vk_defer_image(d->image, d->mem);
+            d->image = VK_NULL_HANDLE, d->mem = VK_NULL_HANDLE;
+        }
+        VkCommandBuffer cb = vk_cmd();
+        if (!d->image) {
+            VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = f,
+                                    .extent = {b->width, b->height, 1}, .mipLevels = 1, .arrayLayers = 1,
+                                    .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                                    .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+            VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+            VK_CHECK(vmaCreateImage(g_vk.vma, &ci, &ai, &d->image, &d->mem, NULL));
+            d->format = f; d->width = b->width; d->height = b->height; d->depth = 1; d->layers = 1; d->levels = 1;
+            d->samples = 1; d->aspect = VK_IMAGE_ASPECT_COLOR_BIT; d->base_type = VK_IMAGE_VIEW_TYPE_2D;
+            vk_image_init_layout(cb, d->image, d->aspect);
+        }
+        vk_full_barrier(cb);
+        VkImageCopy cp = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                          .extent = {b->width, b->height, 1}};
+        vkCmdCopyImage(cb, b->image, VK_IMAGE_LAYOUT_GENERAL, d->image, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
+        vk_full_barrier(cb);
+        __typeof__(st) *now = malloc(sizeof st);
+        *now = st;
+        sv.second = true;
+        guest_copy_flush();
+        for (int i = 0; i < sv.n; i++) {
+            st = sv.l[i].at;
+            st.rt_dirty = true;
+            exec_list(sv.l[i].handle, 0);
+        }
+        vk_end_pass();
+        sv.second = false;
+        guest_copy_flush();
+        st = *now;
+        st.rt_dirty = true;
+        free(now);
+        have = true;
+    } else if (sv.mode && sv.n) have = false;
+    TexBackend *left = sv.mode && have && d->image && b && d->width == b->width && d->height == b->height ? d : NULL;
+    // the next frame
+    int want = g_settings.stereo;
+    if (want != sv.mode) {
+        LOG("[stereo] stereoscopic 3D %s\n", want == STEREO_HALF ? "side by side, half width" : want ? "side by side, full width" : "off");
+        if (want && !sv.l) sv.l = malloc(STEREO_LISTS * sizeof *sv.l);
+        if (!want) free(sv.l), sv.l = NULL;
+        have = false;
+    }
+    static float depth, screen;
+    if (want && (depth != g_settings.stereo_depth || screen != g_settings.stereo_screen)) {
+        depth = g_settings.stereo_depth, screen = g_settings.stereo_screen;
+        LOG("[stereo] 3D depth %d%%, the screen %.2f m away%s, %d command lists a frame\n", g_settings.stereo_depth,
+            g_settings.stereo_screen, g_settings.stereo_swap ? ", eyes swapped" : "", sv.n);
+    }
+    sv.mode = sv.l ? want : 0;
+    sv.n = 0, sv.over = false;
+    sv.w = t->width, sv.h = t->height;
+    return left;
+}
+
 void backend_execute(uint64_t handle) {
+    if (sv.mode) {  // (kept for the right eye)
+        if (sv.n < STEREO_LISTS) sv.l[sv.n].handle = handle, sv.l[sv.n].at = st, sv.n++;
+        else sv.over = true;
+    }
     gmem_grow();  // (macOS: the heap window grown before this list records anything)
     PROF_T0();
     exec_list(handle, 0);

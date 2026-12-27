@@ -227,6 +227,33 @@ void vk_hdr_menu_end(VkCommandBuffer cb) {
     vk_hdr_draw(cb, p, frame_view(&g_ui), pc);
 }
 
+// Stereoscopic 3D: the same for each eye, SDR windows too - the menu into an image an eye's size, then over each half
+void vk_stereo_menu_begin(VkCommandBuffer cb, uint32_t w, uint32_t h) {
+    vkCmdEndRendering(cb);
+    frame_image(&g_ui, g_vk.sdr_format, w, h);
+    vk_hdr_pipeline("post.vert", "stereo_ui.frag", g_frame_hdr ? VK_FORMAT_R16G16B16A16_SFLOAT : g_vk.sc_format, true);
+    vk_full_barrier(cb);
+    static const float none[4] = {0, 0, 0, 0};
+    begin(cb, &g_ui, (VkExtent2D){w, h}, VK_ATTACHMENT_LOAD_OP_CLEAR, none);
+}
+
+void vk_stereo_menu_end(VkCommandBuffer cb) {
+    extern void vk_frame_resume(void);
+    vkCmdEndRendering(cb);
+    vk_full_barrier(cb);
+    vk_frame_resume();
+    VkPipeline p = vk_hdr_pipeline("post.vert", "stereo_ui.frag", g_frame_hdr ? VK_FORMAT_R16G16B16A16_SFLOAT : g_vk.sc_format, true);
+    float w = g_vk.sc_extent.width / 2.0f, h = (float)g_vk.sc_extent.height;
+    for (int i = 0; i < 2; i++) {
+        float pc[16] = {[8] = g_frame_hdr, [9] = 1 / w, [10] = 1 / h, [11] = i * w};
+        VkViewport vp = {i * w, 0, w, h, 0, 1};
+        vkCmdSetViewport(cb, 0, 1, &vp);
+        vk_hdr_draw(cb, p, frame_view(&g_ui), pc);
+    }
+    VkViewport full = {0, 0, (float)g_vk.sc_extent.width, h, 0, 1};
+    vkCmdSetViewport(cb, 0, 1, &full);
+}
+
 // device.c vk_frame_end: the composite (its rendering ended) into the swapchain image (in COLOR_ATTACHMENT_OPTIMAL),
 // in its colour space
 void vk_hdr_frame_finish(VkCommandBuffer cb, VkImageView sc_view) {

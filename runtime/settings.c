@@ -40,6 +40,8 @@ Settings g_settings = {
     .vsync = true,
     .hint_on_l3 = true,
     .scan_speed = 1,
+    .stereo_depth = 100,
+    .stereo_screen = 2.5f,
     .crosshair = true,
     .show_hud = true,
     .texture_mods = true,
@@ -270,6 +272,14 @@ void settings_load(void) {
         else if (!strcmp(key, "weapon_fov"))
             g_settings.weapon_fov = atoi(val) < FOV_MIN ? FOV_MIN : atoi(val) > FOV_MAX ? FOV_MAX : atoi(val);
         else if (!strcmp(key, "skippable_cutscenes")) g_settings.skippable_cutscenes = atoi(val) != 0;
+        else if (!strcmp(key, "stereo")) g_settings.stereo = !strcmp(val, "half") ? STEREO_HALF : !strcmp(val, "full") ? STEREO_FULL : STEREO_OFF;
+        else if (!strcmp(key, "stereo_depth")) {
+            int v = atoi(val);
+            g_settings.stereo_depth = v < STEREO_DEPTH_MIN ? STEREO_DEPTH_MIN : v > STEREO_DEPTH_MAX ? STEREO_DEPTH_MAX : v;
+        } else if (!strcmp(key, "stereo_screen")) {
+            float v = (float)atof(val);
+            g_settings.stereo_screen = !(v >= STEREO_SCREEN_MIN) ? STEREO_SCREEN_MIN : v > STEREO_SCREEN_MAX ? STEREO_SCREEN_MAX : v;
+        } else if (!strcmp(key, "stereo_swap")) g_settings.stereo_swap = atoi(val) != 0;
         else if (!strcmp(key, "scan_speed")) g_settings.scan_speed = settings_scan_speed(val);
         else if (!strcmp(key, "crosshair")) g_settings.crosshair = atoi(val) != 0;
         else if (!strcmp(key, "show_hud")) g_settings.show_hud = atoi(val) != 0;
@@ -465,6 +475,9 @@ static void write_settings(void *o) {
             g_settings.hint_seconds, g_settings.hint_on_l3, g_settings.inf_energy, g_settings.inf_missiles,
             g_settings.inf_power_bombs);
     put(o, "moon_jump = %d\nphazon_beam = %d\n", g_settings.moon_jump, g_settings.phazon_beam);
+    put(o, "stereo = %s\nstereo_depth = %d\nstereo_screen = %.2f\nstereo_swap = %d\n",
+        g_settings.stereo == STEREO_HALF ? "half" : g_settings.stereo == STEREO_FULL ? "full" : "off", g_settings.stereo_depth,
+        g_settings.stereo_screen, g_settings.stereo_swap);
     if (g_settings.scan_speed == SCAN_INSTANT) put(o, "scan_speed = instant\n");
     else put(o, "scan_speed = %d\n", g_settings.scan_speed);
     put(o, "save_here_exact = %d\n", g_settings.save_here_exact);

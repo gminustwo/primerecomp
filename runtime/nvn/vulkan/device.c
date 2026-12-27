@@ -1149,10 +1149,21 @@ uint64_t vk_frame_counter(void) { return g_frame_counter; }
 static float g_shot_crop[4] = {0, 0, 1, 1};
 static double last_fps_time;
 static NvnTexture *g_last_presented;
+static _Atomic int g_stereo_shown;  // (the window's STEREO_* now)
 static _Atomic uint32_t g_game_shape_bits;  // (its width over its height, in pixels)
 static _Atomic uint32_t g_game_rect_bits[4];  // where the game's image is in the window, 0..1: x, y, width, height
 
 const float *vk_shot_crop(void) { return g_shot_crop; }
+
+// Stereoscopic 3D: a place in the window (0..1 across it) in the picture shown to each eye, from either of the two;
+// *shape: that picture's width over the window's
+float vk_stereo_x(float x, float *shape) {
+    int m = g_stereo_shown;
+    if (shape) *shape = m == STEREO_FULL ? 0.5f : 1;
+    if (!m) return x;
+    x *= 2;
+    return x >= 1 ? x - 1 : x;
+}
 
 // The game's image in the window, as fractions of its size (runtime/hle/menumouse.c: the pointer over the game's menus)
 void vk_game_rect(float r[4]) {
@@ -1191,6 +1202,11 @@ void backend_present(NvnTexture *t) {
     b->presented = true;
     vk_end_pass();
     texmods_dump_frame();  // (no pass open here)
+    extern TexBackend *vk_stereo_frame(const NvnTexture *t, TexBackend *b);
+    extern int vk_stereo_mode(void);
+    const int stereo = vk_stereo_mode();
+    TexBackend *left = vk_stereo_frame(t, b);  // (stereoscopic 3D: the right eye drawn into b, the left one's picture)
+    g_stereo_shown = stereo;
     static const float black[4] = {0, 0, 0, 1};
     uint64_t t0 = SDL_GetTicksNS();
     {   // (test) LARECOMP_HDR_TOGGLE_AT=<frame>,...: the Video tab's HDR row flipped at those frames
@@ -1218,6 +1234,10 @@ void backend_present(NvnTexture *t) {
     }
     if (have) {
         double dw = g_vk.sc_extent.width, dh = g_vk.sc_extent.height;
+        // (stereoscopic 3D: each eye laid out in a window of its own - at half width this window's size, squeezed into its
+        // half after; at full width half this window)
+        const double part = stereo ? dw / 2 : 0;
+        if (stereo == STEREO_FULL) dw = floor(dw / 2);
         extern bool widescreen_allowed(void);  // runtime/hle/game.c
         // render scale + placement in the window: runtime/nvn/output_scale.c (Video tab "Internal resolution");
         // no GPU timer here (-1): dynamic resolution goes by the frame time. The scale is of the presented image's
@@ -1252,13 +1272,27 @@ void backend_present(NvnTexture *t) {
         VkCommandBuffer cb = vk_cmd();
         float pv[8] = {renderer_origin_lower_left() ? 1.0f : 0.0f, 0, 0, 0, crop[0], crop[1], crop[2], crop[3]};
         memcpy(g_shot_crop, crop, sizeof crop);
+        if (stereo) {
+            extern void vk_present_part(float x0, float kx);
+            for (int i = 0; i < 2; i++) {  // (the left eye's picture at the left, unless Swap eyes)
+                vk_present_part(i == (g_settings.stereo_swap ? 1 : 0) ? 0 : (float)part, (float)(part / dw));
+                vk_present_draw(cb, i == 0 && left ? left : b, (float)vx, (float)vy, (float)vw, (float)vh, pv);
+            }
+            vk_present_part(0, 1);
+        } else
         vk_present_draw(cb, b, (float)vx, (float)vy, (float)vw, (float)vh, pv);
         static long menu_at = -1;
         if (menu_at < 0) menu_at = getenv("LARECOMP_MENU_AT") ? atol(getenv("LARECOMP_MENU_AT")) : 0;
         if (menu_at && (long)total_frames + 1 == menu_at) { extern void menu_test_open(void); menu_test_open(); }
-        if (cur_frame.hdr) vk_hdr_menu_begin(cb);  // (an HDR frame: the menu as SDR in an image of its own, laid over)
-        menu_render((void *)cb, g_vk.sc_extent.width, g_vk.sc_extent.height);
-        if (cur_frame.hdr) vk_hdr_menu_end(cb);
+        if (stereo) {  // (the menu once, laid over both eyes)
+            vk_stereo_menu_begin(cb, (uint32_t)dw, (uint32_t)dh);
+            menu_render((void *)cb, (uint32_t)dw, (uint32_t)dh);
+            vk_stereo_menu_end(cb);
+        } else {
+            if (cur_frame.hdr) vk_hdr_menu_begin(cb);  // (an HDR frame: the menu as SDR in an image of its own, laid over)
+            menu_render((void *)cb, g_vk.sc_extent.width, g_vk.sc_extent.height);
+            if (cur_frame.hdr) vk_hdr_menu_end(cb);
+        }
         static long win_shot = -1;
         if (win_shot < 0) win_shot = getenv("LARECOMP_WINDOW_SHOT") ? atol(getenv("LARECOMP_WINDOW_SHOT")) : 0;
         bool shot = win_shot && (long)total_frames + 1 == win_shot;
@@ -1350,6 +1384,10 @@ void backend_present(NvnTexture *t) {
                 char path[512];
                 snprintf(path, sizeof path, "%s/frame_%05llu.png", dir, (unsigned long long)total_frames);
                 renderer_save_texture_tex(b, path);
+                if (left) {  // (stereoscopic 3D: that was the right eye)
+                    snprintf(path, sizeof path, "%s/frame_%05llu_left.png", dir, (unsigned long long)total_frames);
+                    renderer_save_texture_tex(left, path);
+                }
             }
             if (*next == ',') next++;
         }

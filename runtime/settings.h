@@ -46,6 +46,11 @@ enum { FOV_GAME = 55, FOV_MIN = 45, FOV_MAX = 90 };
 // (Auto), folded to stereo, as it is, or spread over 7.1
 enum { SPEAKERS_AUTO = 0, SPEAKERS_STEREO = 1, SPEAKERS_51 = 2, SPEAKERS_71 = 3, SPEAKERS_COUNT };
 // Cheats tab "Hint timer": the waits it offers, seconds (0 = the game's own timing; then 1 s, 30 s, 1..30 minutes)
+enum { STEREO_OFF, STEREO_HALF, STEREO_FULL };  // (g_settings.stereo)
+#define STEREO_DEPTH_MIN 10
+#define STEREO_DEPTH_MAX 200
+#define STEREO_SCREEN_MIN 1.0f
+#define STEREO_SCREEN_MAX 10.0f
 enum { SCAN_INSTANT = 100 };  // (g_settings.scan_speed: 1 the game's own, 2, 4 or this)
 enum { N_HINT_WAITS = 33 };
 extern const int g_hint_waits[N_HINT_WAITS];
@@ -135,6 +140,11 @@ typedef struct {
     int weapon_fov;      // the arm cannon's, drawn as at this field of view whatever the view's (FOV_MIN..FOV_MAX;
                          // 55: as the game draws it; = fov: as before 2026-11, wider with the view): game.c, exec.c
     bool skippable_cutscenes;  // every cutscene can be skipped, seen before or not (runtime/hle/game.c)
+    int stereo;          // Video: stereoscopic 3D, side by side (STEREO_*; discussion #171, runtime/nvn/vulkan/exec.c sv):
+                         // half - each eye's picture squeezed into half the window (3D TVs), full - at its own shape
+    int stereo_depth;    // the eyes' distance, percent of a person's
+    float stereo_screen; // how far away the screen is in the game's world, meters: what's there is seen at the screen
+    bool stereo_swap;    // the right eye's picture at the left
     int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (SCAN_INSTANT: at once;
                          // discussion #170; runtime/hle/cheats.c scan_frame)
     int suit_style;      // SUIT_*: Samus' suit's colors (runtime/nvn/vulkan/suitmods.c)
