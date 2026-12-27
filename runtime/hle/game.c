@@ -1415,7 +1415,7 @@ static float *player_transform(uint64_t player) {
     return m ? (float *)(uintptr_t)m : NULL;
 }
 
-static void mouse_look(Cpu *c);
+static void mouse_look(Cpu *c, float dt);
 static void flick_frame(Cpu *c, uint64_t player, uint64_t sm, float dt);
 static bool can_aim_directly(Cpu *c, uint64_t player, uint64_t sm);
 static void legacy_frame(Cpu *c, uint64_t player, uint64_t sm);
@@ -1470,7 +1470,7 @@ void rt_player_frame(Cpu *c) {
         uint32_t dbits = (uint32_t)c->v[0];  // (UpdateCameraBob's frame time)
         float dt;
         memcpy(&dt, &dbits, 4);
-        mouse_look(c);
+        mouse_look(c, dt);
         flick_frame(c, c->x[0], c->x[1], dt);
     }
     g_aimed_before_camera = false;
@@ -1502,7 +1502,7 @@ static void rt_fp_think(Cpu *c) {
         if (GUEST_PTR_OK(player) && can_aim_directly(c, player, sm)) {
             c->x[0] = player;
             c->x[1] = sm;
-            mouse_look(c);
+            mouse_look(c, dt);
             flick_frame(c, player, sm, dt);
             g_aimed_before_camera = true;
         }
@@ -1679,8 +1679,8 @@ static void mouse_flick(uint64_t player, float dy) {
     }
 }
 
-static void mouse_look(Cpu *c) {
-    extern bool input_mouse_take(float *dx, float *dy);
+static void mouse_look(Cpu *c, float dt) {  // (dt: the tick's time)
+    extern bool input_mouse_take(float *dx, float *dy, float dt);
     extern void input_mouse_stick(int32_t rx, int32_t ry);
     uint64_t player = c->x[0], sm = c->x[1];
     float *pitch = (float *)(uintptr_t)(player + 0x5cc), *pitch_to = (float *)(uintptr_t)(player + 0x5d0);
@@ -1696,7 +1696,7 @@ static void mouse_look(Cpu *c) {
             m ? m[2] : 0, m ? m[8] : 0, m ? m[9] : 0, m ? m[10] : 0);
     }
     float dx, dy;
-    bool moved = input_mouse_take(&dx, &dy);
+    bool moved = input_mouse_take(&dx, &dy, dt);
     mouse_flick(player, moved ? dy : 0);  // (the Morph Ball's Spring Ball jump, issue #89)
     if (!moved || !g_settings.mouse_aim) { input_mouse_stick(0, 0); return; }
     float deg = MOUSE_DEG_PER_COUNT * g_settings.mouse_sens;

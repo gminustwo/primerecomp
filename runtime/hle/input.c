@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <ctype.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -190,20 +191,131 @@ static int32_t key_ease(int32_t v, int axis) {
     return f >= 1 ? v : (int32_t)(v * f);
 }
 
+#define TEST_DEVICE 0x7E57u
 // ---- Mouse (runtime/hle/game.c mouse aim)
 // Captured - relative mode: no cursor, raw motion - while the game is in play, its window has focus, no overlay menu is
 // up and Mouse aim is on; released otherwise (in the game's menus the cursor comes back). Its motion is summed here
-// and taken once per gameplay frame (input_mouse_take). Its buttons and wheel are bindings (BIND_MOUSE_*), taken
-// while in play; a wheel notch holds its binding for a few frames.
-static _Atomic int64_t mouse_dx, mouse_dy;  // counts, x256
+// with the time of each report and taken once per tick (input_mouse_take). Its buttons and wheel are bindings
+// (BIND_MOUSE_*), taken while in play; a wheel notch holds its binding for a few frames.
+//
+// What a tick takes is the motion of a tick's worth of time, not whatever came since the last one: ticks don't start
+// evenly (waiting for the display, for the render thread, two in a frame), so a hand moving steadily turned the view by
+// uneven steps - a steady 60 fps that looked like 30 with the mouse and smooth with the keys, which turn by the tick's
+// time (issue #212). The motion is read off at a clock of its own that advances by the ticks' time and stays just
+// behind the present: as far as the earliest ticks of late need, plus one report of the mouse (1 ms for most; a 125 Hz
+// one 8 ms: two reports in one frame and three in the next looked uneven too) and the time one takes to get here through
+// the event loop. LARECOMP_MOUSE_EVEN=0: as before.
+typedef struct { uint64_t t; double x, y; } MouseAt;  // (the counts summed up to t)
+#define MOUSE_KEEP 2048
+#define MOUSE_REPORT_MAX_NS 9000000ull  // (reports further apart: the mouse was still in between)
+static pthread_mutex_t mouse_lock = PTHREAD_MUTEX_INITIALIZER;
+static MouseAt mouse_at[MOUSE_KEEP];  // the last reports (mouse_n % MOUSE_KEEP: the next one's place)
+static uint64_t mouse_n;
+static double mouse_got_x, mouse_got_y;  // taken so far
+static double mouse_clock;               // the ticks' clock (SDL_GetTicksNS; 0: starts over)
+static double mouse_gap = 1e6;           // the time between two reports (ns)
+static double mouse_late;                // the longest one took to get here lately (ns)
 static _Atomic int32_t mouse_rx, mouse_ry;  // the right stick, when the motion can't aim directly (game.c)
 static bool mouse_captured;
 static int wheel_frames[2];
 
-bool input_mouse_take(float *dx, float *dy) {
-    int64_t x = atomic_exchange(&mouse_dx, 0), y = atomic_exchange(&mouse_dy, 0);
-    *dx = x / 256.0f, *dy = y / 256.0f;
-    return x || y;
+static void mouse_add(uint64_t t, float dx, float dy) {
+    uint64_t now = SDL_GetTicksNS();
+    if (!t || t > now) t = now;
+    double late = fmin((double)(now - t), (double)MOUSE_REPORT_MAX_NS);
+    pthread_mutex_lock(&mouse_lock);
+    mouse_late = late > mouse_late ? late : mouse_late + (late - mouse_late) * 0.002;
+    const MouseAt *l = &mouse_at[(mouse_n - 1) % MOUSE_KEEP];
+    MouseAt a = {t, dx, dy};
+    if (mouse_n) {
+        if (a.t < l->t) a.t = l->t;
+        a.x += l->x, a.y += l->y;
+        uint64_t gap = a.t - l->t;
+        if (gap > 50000 && gap < MOUSE_REPORT_MAX_NS) mouse_gap += (gap - mouse_gap) * 0.02;
+    }
+    mouse_at[mouse_n++ % MOUSE_KEEP] = a;
+    pthread_mutex_unlock(&mouse_lock);
+}
+
+static void mouse_forget(void) {
+    pthread_mutex_lock(&mouse_lock);
+    const MouseAt *l = &mouse_at[(mouse_n - 1) % MOUSE_KEEP];
+    if (mouse_n) mouse_got_x = l->x, mouse_got_y = l->y;
+    mouse_clock = 0;
+    pthread_mutex_unlock(&mouse_lock);
+}
+
+// Where the mouse was at time t: between two reports, on the way from one to the other
+static void mouse_where(double t, double *x, double *y) {
+    uint64_t i = mouse_n, oldest = mouse_n > MOUSE_KEEP ? mouse_n - MOUSE_KEEP : 0;
+    while (i > oldest && mouse_at[(i - 1) % MOUSE_KEEP].t > t) i--;  // (i: the first report after t)
+    if (i == oldest) { *x = mouse_got_x, *y = mouse_got_y; return; }  // (none kept from before it)
+    const MouseAt *a = &mouse_at[(i - 1) % MOUSE_KEEP], *b = &mouse_at[i % MOUSE_KEEP];
+    *x = a->x, *y = a->y;
+    if (i == mouse_n) return;
+    double from = b->t - a->t > MOUSE_REPORT_MAX_NS ? b->t - mouse_gap : a->t, k = (t - from) / (b->t - from);
+    if (k > 0) *x += (b->x - a->x) * k, *y += (b->y - a->y) * k;
+}
+
+// The motion for a tick of dt seconds (counts)
+bool input_mouse_take(float *dx, float *dy, float dt) {
+    enum { SEEN = 32 };
+    static double behind[SEEN];  // how far the clock was behind the present at the last ticks
+    static unsigned seen;
+    static uint64_t last;
+    static int even = -1;
+    if (even < 0) even = !getenv("LARECOMP_MOUSE_EVEN") || atoi(getenv("LARECOMP_MOUSE_EVEN"));
+    uint64_t now = SDL_GetTicksNS();
+    double step = dt * 1e9;
+    pthread_mutex_lock(&mouse_lock);
+    if (!even || !mouse_clock || now - last > 250000000ull || !(dt > 0 && dt < 0.1f)) mouse_clock = (double)now, seen = 0;
+    else {
+        mouse_clock += step;
+        double low = now - mouse_clock;
+        behind[seen++ % SEEN] = low;
+        for (unsigned i = 0; i < seen && i < SEEN; i++) if (behind[i] < low) low = behind[i];
+        // the least it was behind lately should be a report's time: right away when it's less, bit by bit when it's more
+        double over = low - mouse_gap - mouse_late, by = over < 0 ? over : over > step * 4 ? over : over * 0.05;
+        mouse_clock += by;
+        for (unsigned i = 0; i < SEEN; i++) behind[i] -= by;
+    }
+    last = now;
+    double x = mouse_got_x, y = mouse_got_y;
+    if (mouse_n) mouse_where(mouse_clock, &x, &y);
+    *dx = (float)(x - mouse_got_x), *dy = (float)(y - mouse_got_y);
+    mouse_got_x = x, mouse_got_y = y;
+    double was = mouse_clock;
+    pthread_mutex_unlock(&mouse_lock);
+    static long from = -2, left;  // (debug) LARECOMP_MOUSE_LOG=<frame>:<ticks>: what each tick from that frame on takes
+    if (from == -2) {
+        const char *e = getenv("LARECOMP_MOUSE_LOG");
+        if (!e || sscanf(e, "%ld:%ld", &from, &left) != 2) from = -1;
+    }
+    extern uint64_t renderer_present_count(void);
+    if (from >= 0 && left > 0 && (long)renderer_present_count() >= from) {
+        left--;
+        LOG("[mouse] at %.3f ms, a tick of %.3f ms takes %.2f %.2f counts, %.2f ms behind\n", now / 1e6, dt * 1000, *dx, *dy,
+            (now - was) / 1e6);
+    }
+    return *dx || *dy;
+}
+
+// (test) LARECOMP_MOUSE_TEST=<counts a second>:<reports a second>: a mouse moved to the right at that steady speed,
+// through the event loop as a real one's reports
+static bool mouse_test;
+static void *mouse_test_thread(void *arg) {
+    (void)arg;
+    double speed = 0, rate = 1000;
+    sscanf(getenv("LARECOMP_MOUSE_TEST"), "%lf:%lf", &speed, &rate);
+    for (uint64_t next = SDL_GetTicksNS();;) {
+        next += (uint64_t)(1e9 / rate);
+        uint64_t now = SDL_GetTicksNS();
+        if (next > now) SDL_DelayPrecise(next - now);
+        SDL_Event e = {.motion = {.type = SDL_EVENT_MOUSE_MOTION, .timestamp = SDL_GetTicksNS(), .which = TEST_DEVICE,
+                                  .xrel = (float)(speed / rate)}};
+        SDL_PushEvent(&e);
+    }
+    return NULL;
 }
 void input_mouse_stick(int32_t rx, int32_t ry) { mouse_rx = rx, mouse_ry = ry; }
 
@@ -222,6 +334,13 @@ static uint64_t capture_changed_ns, pointer_used_ns;
 
 static bool scripted_run(void);
 void input_mouse_frame(SDL_Window *w) {  // (the event loop, each pass)
+    static bool tested;
+    if (!tested) {
+        tested = true;
+        pthread_t t;
+        mouse_test = getenv("LARECOMP_MOUSE_TEST") && pthread_create(&t, NULL, mouse_test_thread, NULL) == 0;
+        if (mouse_test) pthread_detach(t);
+    }
     extern bool menu_input_captured(void);
     // (Keyboard only: never captured - the mouse is left to point and click in menus)
     bool want = g_settings.mouse_aim && !g_settings.keyboard_only && game_in_play() && !menu_input_captured() &&
@@ -243,7 +362,7 @@ void input_mouse_frame(SDL_Window *w) {  // (the event loop, each pass)
     if (want == mouse_captured) return;
     SDL_SetWindowRelativeMouseMode(w, want);
     mouse_captured = want;
-    mouse_dx = mouse_dy = 0;
+    mouse_forget();
     capture_changed_ns = now;
     if (!want) pointer_away = true;  // (until the mouse moves: not over a cutscene)
     LOG("[input] mouse %s\n", want ? "captured (mouse aim)" : "released");
@@ -534,7 +653,7 @@ static void recompute_pad(void) {
 // Forget held keys (the menu took focus); the gamepad is re-read on its next event.
 void input_reset(void) {
     memset(keys_down, 0, sizeof keys_down);
-    mouse_dx = mouse_dy = 0;
+    mouse_forget();
     recompute_keyboard();
 }
 
@@ -559,7 +678,6 @@ volatile int g_debug_frame_request;  // F9: dump the next frame's passes (build/
 volatile int g_pos_save_request;     // F8: note the player's position (runtime/hle/game.c, positions.txt)
 
 // Events a test pushes (LARECOMP_HOST_INPUT type: / sdlkey: / sdlpad:) carry this device id: they go the whole way, menu first.
-#define TEST_DEVICE 0x7E57u
 static bool test_event(const SDL_Event *e) {
     switch (e->type) {
     case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: return e->key.which == TEST_DEVICE;
@@ -747,9 +865,8 @@ void input_handle_event(const SDL_Event *e) {
         recompute_keyboard();
         break;
     case SDL_EVENT_MOUSE_MOTION:
-        if (mouse_captured) {
-            mouse_dx += (int64_t)lroundf(e->motion.xrel * 256);
-            mouse_dy += (int64_t)lroundf(e->motion.yrel * 256);
+        if (mouse_captured || (mouse_test && e->motion.which == TEST_DEVICE)) {
+            mouse_add(e->motion.timestamp, e->motion.xrel, e->motion.yrel);
         } else if (e->motion.xrel != 0 || e->motion.yrel != 0) {
             menu_pointer_at(e->motion.windowID, e->motion.x, e->motion.y);
             menu_moves++;
@@ -931,7 +1048,7 @@ static void host_test_frame(uint64_t frame) {
             else if (!strcmp(dev, "mouse")) {
                 float mx = 0, my = 0;
                 sscanf(name, "%f/%f", &mx, &my);
-                mouse_dx += (int64_t)lroundf(mx * 256), mouse_dy += (int64_t)lroundf(my * 256);
+                mouse_add(0, mx, my);
             }
             else { int h = bind_pad_from_name(name); if (h >= 0) padm |= 1u << h; }
         }
