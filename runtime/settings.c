@@ -39,6 +39,7 @@ Settings g_settings = {
     .frame_rate = 60,
     .vsync = true,
     .hint_on_l3 = true,
+    .scan_speed = 1,
     .crosshair = true,
     .show_hud = true,
     .texture_mods = true,
@@ -93,6 +94,13 @@ int settings_hint_wait_index(int seconds) {
     for (int i = 1; i < N_HINT_WAITS; i++)
         if (abs(g_hint_waits[i] - seconds) < abs(g_hint_waits[best] - seconds)) best = i;
     return best;
+}
+
+// scan_speed as saved: 1, 2, 4 or instant (anything else: the game's own)
+static int settings_scan_speed(const char *val) {
+    if (!strcmp(val, "instant")) return SCAN_INSTANT;
+    int n = atoi(val);
+    return n == 2 || n == 4 ? n : n == SCAN_INSTANT ? n : 1;
 }
 
 const int g_res_lines[N_RES_LINES] = {900, 1080, 1440, 2160, 4320};
@@ -262,6 +270,7 @@ void settings_load(void) {
         else if (!strcmp(key, "weapon_fov"))
             g_settings.weapon_fov = atoi(val) < FOV_MIN ? FOV_MIN : atoi(val) > FOV_MAX ? FOV_MAX : atoi(val);
         else if (!strcmp(key, "skippable_cutscenes")) g_settings.skippable_cutscenes = atoi(val) != 0;
+        else if (!strcmp(key, "scan_speed")) g_settings.scan_speed = settings_scan_speed(val);
         else if (!strcmp(key, "crosshair")) g_settings.crosshair = atoi(val) != 0;
         else if (!strcmp(key, "show_hud")) g_settings.show_hud = atoi(val) != 0;
         else if (!strcmp(key, "hint_on_l3")) g_settings.hint_on_l3 = atoi(val) != 0;
@@ -272,6 +281,7 @@ void settings_load(void) {
         else if (!strcmp(key, "infinite_missiles")) g_settings.inf_missiles = atoi(val) != 0;
         else if (!strcmp(key, "infinite_power_bombs")) g_settings.inf_power_bombs = atoi(val) != 0;
         else if (!strcmp(key, "moon_jump")) g_settings.moon_jump = atoi(val) != 0;
+        else if (!strcmp(key, "phazon_beam")) g_settings.phazon_beam = atoi(val) != 0;
         else if (!strcmp(key, "save_here_exact")) g_settings.save_here_exact = atoi(val) != 0;
         else if (!strcmp(key, "unlock_hard")) g_settings.unlock_hard = atoi(val) != 0;
         else if (!strcmp(key, "wiimote")) g_settings.wiimote = atoi(val) != 0;
@@ -454,7 +464,9 @@ static void write_settings(void *o) {
     put(o, "hint_seconds = %d\nhint_on_l3 = %d\ninfinite_energy = %d\ninfinite_missiles = %d\ninfinite_power_bombs = %d\n",
             g_settings.hint_seconds, g_settings.hint_on_l3, g_settings.inf_energy, g_settings.inf_missiles,
             g_settings.inf_power_bombs);
-    put(o, "moon_jump = %d\n", g_settings.moon_jump);
+    put(o, "moon_jump = %d\nphazon_beam = %d\n", g_settings.moon_jump, g_settings.phazon_beam);
+    if (g_settings.scan_speed == SCAN_INSTANT) put(o, "scan_speed = instant\n");
+    else put(o, "scan_speed = %d\n", g_settings.scan_speed);
     put(o, "save_here_exact = %d\n", g_settings.save_here_exact);
     put(o, "unlock_hard = %d\n", g_settings.unlock_hard);
     put(o, "wiimote = %d\nwiimote_mid = %.4f %.4f\nwiimote_area = %.2f\nwiimote_smooth = %.2f\n", g_settings.wiimote,

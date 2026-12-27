@@ -1004,6 +1004,18 @@ static void tab_gameplay(void) {
                "around them - just the world, the arm cannon and the visor's glass (water, steam, reflections), for "
                "screenshots and a clean view. The crosshair goes with it. The pause screens, the map "
                "and this menu are shown as ever.");
+    opt_section("Scan Visor");
+    {   // (runtime/hle/cheats.c scan_frame; discussion #170)
+        static const char *const names[] = {"Game's own", "2x", "4x", "Instant"};
+        static const int speeds[] = {1, 2, 4, SCAN_INSTANT};
+        int i = 0;
+        for (int k = 0; k < 4; k++) if (g_settings.scan_speed == speeds[k]) i = k;
+        if (opt_choice("Scan speed", &i, names, 4, 0,
+                       "How fast the Scan Visor scans what you've locked on to. 2x and 4x fill the bar in a half or a "
+                       "quarter of the time; Instant finishes a scan as it starts. What a scan shows and unlocks stays "
+                       "the game's own.", false))
+            g_settings.scan_speed = speeds[i];
+    }
     opt_section("Cutscenes");
     opt_toggle("Skip any cutscene", &g_settings.skippable_cutscenes, false,
                "Every cutscene can be skipped with the game's own skip prompt, the first time too. The game normally "
@@ -1320,6 +1332,10 @@ static void tab_cheats(void) {
     opt_toggle("Moon jump", &g_settings.moon_jump, false,  // (runtime/hle/cheats.c moon_jump_frame)
                "Hold jump (B; your binding for it on a keyboard) and Samus keeps rising, however high - over walls, "
                "up to ledges, out of pits. Let go and she falls as usual. In the Morph Ball it lifts the ball too.");
+    opt_toggle("Phazon Beam", &g_settings.phazon_beam, false,  // (runtime/hle/cheats.c phazon_frame; discussion #168)
+               "Click the right stick (P on a keyboard; Controls tab: Right stick press) to turn the arm cannon's beam "
+               "into the Phazon Beam, anywhere, and again to change back. The game itself only has it in the Phazon "
+               "pools near the end. While it's on, the other beams can't be picked, as in the pools.");
     opt_section("Unlocks");
     opt_toggle("Hard difficulty", &g_settings.unlock_hard, false,  // (runtime/hle/cheats.c rt_frontend_think; #64)
                "Hard on the new-game Difficulty screen without finishing the game first. It's the game's own Hard: "

@@ -26,7 +26,7 @@ _Static_assert(BIND_MOUSE_LEFT == SDL_SCANCODE_COUNT, "mouse buttons follow SDL'
     SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, PADB_LTRIGGER, PADB_RTRIGGER, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK, \
     SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_DOWN}
 #define DEF_KEY { \
-    SDL_SCANCODE_RETURN, SDL_SCANCODE_SPACE, SDL_SCANCODE_X, SDL_SCANCODE_LCTRL, SDL_SCANCODE_H, 0, \
+    SDL_SCANCODE_RETURN, SDL_SCANCODE_SPACE, SDL_SCANCODE_X, SDL_SCANCODE_LCTRL, SDL_SCANCODE_H, SDL_SCANCODE_P, \
     SDL_SCANCODE_LSHIFT, SDL_SCANCODE_F, BIND_MOUSE_RIGHT, BIND_MOUSE_LEFT, SDL_SCANCODE_TAB, SDL_SCANCODE_ESCAPE, \
     SDL_SCANCODE_T, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_R, \
     SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, \
@@ -76,7 +76,7 @@ static int16_t *gc_table(void) { return g_gc_on ? g_bind_pad : g_bind_other; }
 #define KBO_SHOOT SDL_SCANCODE_RCTRL
 #endif
 #define KBO_KEY { \
-    SDL_SCANCODE_RETURN, SDL_SCANCODE_SPACE, SDL_SCANCODE_X, SDL_SCANCODE_LCTRL, SDL_SCANCODE_H, 0, \
+    SDL_SCANCODE_RETURN, SDL_SCANCODE_SPACE, SDL_SCANCODE_X, SDL_SCANCODE_LCTRL, SDL_SCANCODE_H, SDL_SCANCODE_P, \
     0, SDL_SCANCODE_F, SDL_SCANCODE_LSHIFT, KBO_SHOOT, SDL_SCANCODE_TAB, SDL_SCANCODE_ESCAPE, \
     SDL_SCANCODE_T, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_R, \
     SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, \
@@ -230,7 +230,7 @@ static const char *const k_names[BIND_KEY_COUNT] = {
 // What the game's Dual Stick scheme does with each (its Options -> Controls -> View Controls page; the game's "Swap
 // Beam and Visor" option trades the d-pad's visors for the beams)
 static const char *const k_actions[BIND_KEY_COUNT] = {
-    "Shoot beam", "Jump", "Beam select (hold)", "Morph Ball", "Show a hint (Cheats tab)", "", "Jump", "Missile", "Lock on / scan (hold)",
+    "Shoot beam", "Jump", "Beam select (hold)", "Morph Ball", "Show a hint (Cheats tab)", "Phazon Beam (Cheats tab)", "Jump", "Missile", "Lock on / scan (hold)",
     "Shoot beam (hold: charge)", "Map", "Pause menu", "X-Ray Visor", "Combat Visor", "Scan Visor", "Thermal Visor",
     "Move forward", "Move back", "Strafe left", "Strafe right", "Look up", "Look down", "Turn left", "Turn right",
     "Power Beam", "Wave Beam", "Ice Beam", "Plasma Beam", "The next of your beams", "The previous of your beams",
@@ -262,7 +262,7 @@ const char *bind_input_name(int slot) {
 // d-pad's visors as on the GameCube, the right stick the beams; the keyboard's beam keys are its right stick then
 // (runtime/hle/input.c)
 static const char *const k_actions_classic[BIND_KEY_COUNT] = {
-    "Shoot beam (hold: charge)", "Jump", "Missile", "Morph Ball", "Show a hint (Cheats tab)", "", "Lock on / scan (hold)",
+    "Shoot beam (hold: charge)", "Jump", "Missile", "Morph Ball", "Show a hint (Cheats tab)", "Phazon Beam (Cheats tab)", "Lock on / scan (hold)",
     "Free look (hold)", "Lock on / scan (hold)", "Free look (hold)", "Map", "Pause menu", "Scan Visor", "Combat Visor",
     "X-Ray Visor", "Thermal Visor",
     "Move forward", "Move back", "Turn left", "Turn right", "Power Beam", "Ice Beam", "Plasma Beam", "Wave Beam",
@@ -670,9 +670,9 @@ bool bind_settings_load(const char *key, const char *val) {
 }
 
 // After the settings file: an input added in a later version (Next / previous beam and visor: the mouse wheel and side
-// buttons) keeps its default only where the player hasn't bound that key to something else already
+// buttons; Right stick press: P) keeps its default only where the player hasn't bound that key to something else already
 void bind_settings_loaded(void) {
-    static const int added[] = {BIND_BEAM_NEXT, BIND_BEAM_PREV, BIND_VISOR_NEXT, BIND_VISOR_PREV};
+    static const int added[] = {BIND_BEAM_NEXT, BIND_BEAM_PREV, BIND_VISOR_NEXT, BIND_VISOR_PREV, BIND_RSTICK};
     for (int t = 0; t < 2; t++) {
         int16_t *keys = t ? kbo_keys() : km_keys(), (*mods)[BIND_MODS] = t ? kbo_mods() : km_mods();
         const int16_t *def = t ? k_def_kbo : k_def_key;

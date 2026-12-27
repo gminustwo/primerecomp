@@ -498,6 +498,76 @@ static void moon_jump_frame(Cpu *c) {
     free(saved);
 }
 
+// ---- Faster scanning (Gameplay tab, g_settings.scan_speed; discussion #170)
+// CPlayerMP1::UpdateScanningState, each tick of a scan (+0x584 1): +0x588, the time scanned, goes up by the tick and is
+// held to the object's own scan time; that over the scan time is the bar, kept with the save (a scan let go early
+// starts over), and at 1 the scan is done. +0x590 is the time since this scan began, a tick at a time too, held to
+// nothing. So a scan at N times the speed is the time scanned given N - 1 times what +0x590 went up by, before the
+// player's next tick - the same at any frame rate -, and an instant one more time than any scan takes.
+static void scan_frame(void) {
+    extern uint64_t game_player(void);
+    static float seen;  // (+0x590 as last seen in this scan)
+    static uint32_t target;
+    uint64_t pl = game_player();
+    if (getenv("LARECOMP_SCAN_LOG") && GUEST_PTR_OK(pl)) {  // (debug: each scan's start and end, with the game's times)
+        static uint32_t was;
+        static uint64_t t0;
+        uint32_t st = LD32(pl + 0x584);
+        const float *t = (const float *)(uintptr_t)(pl + 0x588);
+        if (st != was) LOG("[scan] state %u -> %u, target %08x, %.0f ms after the last change\n", was, st,
+                           LD32(pl + 0x594), (double)(plat_now_ns() - t0) / 1e6), t0 = plat_now_ns();
+        if (was != 1 && st == 1 && atoi(getenv("LARECOMP_SCAN_LOG")) > 1)  // (2: as if never scanned)
+            *(float *)(uintptr_t)(pl + 0x588) = 0;
+        else if (st == 1) LOG("[scan] scanned %.3f s, %.3f of it, %.3f s since it began\n", t[0], t[1], t[2]);
+        was = st;
+    }
+    if (g_settings.scan_speed == 1 || !GUEST_PTR_OK(pl) || LD32(pl + 0x584) != 1) { seen = 0, target = 0; return; }
+    float *scanned = (float *)(uintptr_t)(pl + 0x588), since = *(const float *)(uintptr_t)(pl + 0x590);
+    if (LD32(pl + 0x594) != target || since < seen) seen = 0, target = LD32(pl + 0x594);  // (another scan)
+    if (g_settings.scan_speed == SCAN_INSTANT) *scanned = 1000;
+    else if (since > seen) *scanned += (since - seen) * (float)(g_settings.scan_speed - 1);
+    seen = since;
+}
+
+// ---- Phazon Beam anywhere (Cheats tab, g_settings.phazon_beam; discussion #168)
+// The game turns the beam into the Phazon Beam while Samus stands in one of the Impact Crater's Phazon pools with the
+// Phazon Suit. The gun (CPlayerGunMP1, the player's +0x690) keeps it in its flags, +0x784: 0x2000000 "in a pool",
+// 0x4000000 "change the beam" (set on the way in; while it's set the d-pad's beams don't answer). CPlayerGunMP1::
+// ProcessInput takes it from there (HandlePhazonChange, ProcessPhazonMorph): the beam loads, the cannon changes shape,
+// +0x60 goes 0 -> 1 -> 3; the first flag gone, it changes back (3 -> 2 -> 0) and clears the second. With the cheat on,
+// the right stick pressed in (which the game does nothing with; Controls tab: Right stick press, P on the keyboard)
+// sets and clears those flags the way a pool does, so everything else is the game's own: the shape, the sound, the
+// message, the beam. Set again each frame, as leaving a real pool, a new area or a load clears them. The change back
+// is the game's too; in a real pool it sets its flags again by itself.
+enum { GUN_IN_PHAZON = 0x2000000, GUN_PHAZON_CHANGE = 0x4000000 };
+static bool g_phazon_on;
+
+static void phazon_frame(void) {
+    extern _Atomic uint64_t g_input_buttons;  // (runtime/hle/input.c: bit 4 the left stick pressed, bit 5 the right)
+    extern uint64_t game_player(void);
+    static bool r3_was, r3_alone;
+    static uint32_t state_was;
+    uint64_t btn = g_input_buttons, pl = game_player(), gun = GUEST_PTR_OK(pl) ? LD64(pl + 0x690) : 0;
+    bool r3 = btn >> 5 & 1, l3 = btn >> 4 & 1;
+    if (!GUEST_PTR_OK(gun)) { r3_was = r3; return; }
+    if (r3 && !r3_was) r3_alone = true;
+    if (l3) r3_alone = false;  // (both sticks pressed in: PrimeRecomp's menu)
+    bool pressed = !r3 && r3_was && r3_alone && LD32(pl + 0x4d4) == 0;  // (+0x4d4: in the Morph Ball)
+    r3_was = r3;
+    bool was = g_phazon_on;
+    if (!g_settings.phazon_beam) g_phazon_on = false;
+    else if (pressed) g_phazon_on = !g_phazon_on;
+    uint32_t flags = LD32(gun + 0x784);
+    if (g_phazon_on) ST32(gun + 0x784, flags | GUN_IN_PHAZON | GUN_PHAZON_CHANGE);
+    else if (was) ST32(gun + 0x784, flags & ~(uint32_t)GUN_IN_PHAZON);
+    if (was != g_phazon_on) LOG("[cheat] Phazon Beam: %s\n", g_phazon_on ? "on" : "off");
+    uint32_t state = LD32(gun + 0x60);
+    if (state != state_was && g_settings.phazon_beam)
+        LOG("[cheat] Phazon Beam: the gun %s\n", state == 0 ? "has its own beam" : state == 1 ? "is loading the Phazon Beam" :
+            state == 2 ? "is loading its own beam" : state == 3 ? "has the Phazon Beam" : "is changing");
+    state_was = state;
+}
+
 // ---- Next / previous beam or visor (Controls tab: keyboard and mouse bindings; issue #133, as PrimeHack has them):
 // the beam or visor `step` places on from Samus' current one (0: that one), skipping those she hasn't got, in the
 // game's own order - the d-pad's directions clockwise from up: the beams Power, Wave, Ice, Plasma; the visors Combat,
@@ -562,5 +632,7 @@ void cheats_frame(Cpu *c) {
     if (g_settings.inf_missiles) refill(ps, ITEM_MISSILES);
     if (g_settings.inf_power_bombs) refill(ps, ITEM_POWER_BOMBS);
     if (g_settings.moon_jump) moon_jump_frame(c);
+    scan_frame();
+    phazon_frame();
     hint_frame(gs);
 }

@@ -46,6 +46,7 @@ enum { FOV_GAME = 55, FOV_MIN = 45, FOV_MAX = 90 };
 // (Auto), folded to stereo, as it is, or spread over 7.1
 enum { SPEAKERS_AUTO = 0, SPEAKERS_STEREO = 1, SPEAKERS_51 = 2, SPEAKERS_71 = 3, SPEAKERS_COUNT };
 // Cheats tab "Hint timer": the waits it offers, seconds (0 = the game's own timing; then 1 s, 30 s, 1..30 minutes)
+enum { SCAN_INSTANT = 100 };  // (g_settings.scan_speed: 1 the game's own, 2, 4 or this)
 enum { N_HINT_WAITS = 33 };
 extern const int g_hint_waits[N_HINT_WAITS];
 int settings_hint_wait_index(int seconds);  // the offered wait nearest to it
@@ -134,6 +135,8 @@ typedef struct {
     int weapon_fov;      // the arm cannon's, drawn as at this field of view whatever the view's (FOV_MIN..FOV_MAX;
                          // 55: as the game draws it; = fov: as before 2026-11, wider with the view): game.c, exec.c
     bool skippable_cutscenes;  // every cutscene can be skipped, seen before or not (runtime/hle/game.c)
+    int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (SCAN_INSTANT: at once;
+                         // discussion #170; runtime/hle/cheats.c scan_frame)
     int suit_style;      // SUIT_*: Samus' suit's colors (runtime/nvn/vulkan/suitmods.c)
     int suit_helmet, suit_armor, suit_body;  // SUIT_CUSTOM: g_suit_colors indices for the helmet, the armor (chest,
                                               // shoulders) and the rest of the suit
@@ -144,6 +147,8 @@ typedef struct {
     bool inf_missiles;   // Cheats: missiles stay full
     bool inf_power_bombs;  // Cheats: power bombs stay full
     bool moon_jump;      // Cheats: holding jump (B) lifts Samus at a steady speed, however high (runtime/hle/cheats.c)
+    bool phazon_beam;    // Cheats: the right stick pressed in turns the beam into the Phazon Beam and back, anywhere
+                         // (discussion #168; runtime/hle/cheats.c phazon_frame)
     bool save_here_exact;  // Quit tab: a save made with Save here loads where Samus stood, not at the room's start
                            // point (runtime/hle/saveanywhere.c)
     bool unlock_hard;    // Cheats: the new-game Difficulty screen lists Hard without the game finished (issue #64;

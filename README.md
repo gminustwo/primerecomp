@@ -95,7 +95,9 @@ screen).
 - Save here (F1 menu, Quit tab, or F5 on a keyboard): saves the game in the room you're in, not only at a save
   station; loading it puts you back where you stood (Back to the same spot, on by default) or at the room's
   start point. Not during a cutscene or the frigate's self-destruct countdown
+- Scan speed (F1 menu, Gameplay tab): the Scan Visor at 2x or 4x the game's own speed, or instant
 - Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, moon jump (hold jump to keep rising),
+  the Phazon Beam anywhere (click the right stick, or P on a keyboard, to switch to it and back),
   a hint timer that cuts the game's
   15-40 minute wait for a hint down to as little as a second, and L3 held (keyboard: H) to show the next hint at once;
   Samus' upgrades set as you like - missiles, power bombs, energy tanks, suit, beams, visors, morph ball upgrades,
