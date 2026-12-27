@@ -342,6 +342,8 @@ static void rt_frame_begin(Cpu *c) {
         if (s[0] != was[0] || s[1] != was[1])
             LOG("[gui] frame %llu: screen %u (from %u)\n", (unsigned long long)g_gui_seen, s[1], s[0]);
         was[0] = s[0], was[1] = s[1];
+        extern void save_here_paused_frame(void);  // (runtime/hle/saveanywhere.c: a save asked for here waits)
+        if (s[0] > 1 || s[1] > 1) save_here_paused_frame();
     }
     g_frame_begin(c);
 }

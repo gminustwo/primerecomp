@@ -5,7 +5,12 @@
 // +0x40, which LARECOMP_SAVE_AREA sets, nor SetInitialState alone: neither reaches the save - checked on the Deck.)
 // Runs from CStateManager::BeginFrame (rt_debug_autosave, the state
 // manager in x0), between frames, on the game thread; the menu and the key only ask for it.
-// Not while the game isn't in play (its pause screens, the map, a load, the title), in a cutscene, or with Samus dead.
+// Not while the game isn't in play (a load, the title), in a cutscene, or with Samus dead. Asked for on the game's own
+// pause screen, map or a message (a + a moment before the - of the menu's Minus+Plus opens the pause screen under the
+// menu), it waits for play to go on and saves then (save_here_paused_frame); how it went shows over the game. Not on
+// the first frames after it: the area manager still names the pause screen's own area then, and a save that starts there
+// crashes as it loads (seen on the Deck, 2026-12-18). So: a moment after the pause, and only once the area manager and
+// the world state name the same room.
 //
 // Back to the same spot (g_settings.save_here_exact): the save itself only knows the room, so where Samus stood (her
 // transform, the world, the room and the save slot) goes to save_here.txt in the save folder, beside the game's own
@@ -32,6 +37,8 @@
 #define SETTLE_FRAMES 120     // (after a load: frames of play in the saved room before the teleport - its collision up)
 #define GIVE_UP_FRAMES 900    // (after a load: frames of play without reaching the saved room, then no teleport)
 #define COMMIT_FRAMES 600     // (a save of ours not committed within this many frames: the game didn't save)
+#define UNPAUSE_FRAMES 30     // (after the pause screen, map or a message: frames of play before a save)
+#define NOTICE_NS 4000000000ull  // (how it went, shown over the game this long: save_here_notice)
 #define SPOT_NAME "save_here.txt"
 #define GAME_SLOT 0xffa9c     // (CGameState: the save slot - CGameState::SetSaveSlot)
 
@@ -44,6 +51,9 @@ static _Atomic int g_loaded;           // save.bin was read: a save is being loa
 static Spot g_pending;                 // where Samus stood at the request (written at its commit)
 static bool g_pending_ok;
 static char g_status[96];              // what the menu row shows (save_here_status)
+static _Atomic uint64_t g_paused;      // the frame the pause screen, map or a message was last up
+static _Atomic int g_room_off;         // the request waits: the two room records differ (save_here_frame)
+static _Atomic uint64_t g_notice_ns;   // when the last save went through or didn't (0: none): save_here_notice
 static uint8_t *g_id;                  // (guest memory: the room PreSave takes by reference)
 static float *g_xf;                    // (guest memory: the transform Teleport takes)
 static char g_spot[1100];              // the spot file: beside the save's save_0/ (set from the save's own path)
@@ -57,6 +67,10 @@ RT_ON_RESET(save_here_reset) {
     g_armed = g_in_play = g_in_room = 0;
     atomic_store(&g_request, 0);
     atomic_store(&g_waiting, 0);
+    atomic_store(&g_notice_ns, 0);
+    atomic_store(&g_paused, 0);
+    atomic_store(&g_room_off, 0);
+    g_status[0] = 0;
 }
 
 extern uint64_t vk_frame_counter(void);
@@ -85,6 +99,12 @@ static void spot_place(const char *save_path) {
 }
 
 static void set_status(const char *s) { snprintf(g_status, sizeof g_status, "%s", s); }
+
+// (how a save went: on the menu row, and over the game for a moment)
+static void set_result(const char *s) {
+    set_status(s);
+    atomic_store(&g_notice_ns, plat_now_ns());
+}
 
 static void hex(char *out, const uint8_t *b) {
     for (int i = 0; i < 16; i++) snprintf(out + 2 * i, 3, "%02x", b[i]);
@@ -136,8 +156,9 @@ static bool spot_read(Spot *s) {
 
 // ---- asking
 void save_here_request(void) {
-    atomic_store(&g_request, vk_frame_counter() + 1);
     set_status("Saving...");
+    atomic_store(&g_room_off, 0);
+    atomic_store(&g_request, vk_frame_counter() + 1);
     LOG("[save here] asked for\n");
 }
 
@@ -146,10 +167,32 @@ static bool expired(void) {
     uint64_t r = atomic_load(&g_request);
     if (!r || vk_frame_counter() + 1 <= r + frames(REQUEST_FRAMES)) return false;
     if (atomic_compare_exchange_strong(&g_request, &r, 0)) {
-        set_status("Not now: only while playing");
-        LOG("[save here] not run: no gameplay frame came\n");
+        bool off = atomic_exchange(&g_room_off, 0);
+        set_result(off ? "Not saved: between rooms, try again" : "Not now: only while playing");
+        LOG("[save here] not run: %s\n", off ? "the area manager and the world state never named one room"
+                                             : "no gameplay frame came");
     }
     return true;
+}
+
+// (runtime/hle/game.c rt_frame_begin: each frame the game's pause screen, map or a message is up, or on its way in or
+// out) A request made there is kept fresh until play goes on, then runs. One already too old (made where no game ran)
+// isn't brought back.
+void save_here_paused_frame(void) {
+    static const char wait[] = "Will save when you unpause";
+    uint64_t r = atomic_load(&g_request), now = vk_frame_counter() + 1;
+    atomic_store(&g_paused, now);
+    if (!r || now > r + frames(REQUEST_FRAMES)) return;
+    if (!atomic_compare_exchange_strong(&g_request, &r, now)) return;  // (asked again just now: the next frame)
+    if (!strcmp(g_status, wait)) return;
+    set_status(wait);
+    LOG("[save here] the game is paused: saving once it goes on\n");
+}
+
+// (runtime/ui/menu.mm: how the last save went, for a moment after it; NULL: nothing to show)
+const char *save_here_notice(void) {
+    uint64_t t = atomic_load(&g_notice_ns);
+    return t && plat_now_ns() < t + NOTICE_NS ? g_status : NULL;
 }
 
 // (the menu row's value: "" before the first one)
@@ -192,7 +235,7 @@ void save_here_committed(const char *path) {
 #endif
     char s[80];
     snprintf(s, sizeof s, "Saved at %02d:%02d%s", tm.tm_hour, tm.tm_min, g_pending_ok ? "" : " (room start)");
-    set_status(s);
+    set_result(s);
     LOG("[save here] committed %s%s\n", path, g_pending_ok ? ", spot noted" : ", no spot (in the Morph Ball)");
 }
 
@@ -214,6 +257,23 @@ static const char *why_not(uint64_t mgr) {
     static const uint8_t zero[16];
     if (!memcmp((const uint8_t *)(uintptr_t)g_world_state + 0x10, zero, 16)) return "Not now: no room yet";
     return NULL;
+}
+
+// Do the area manager (the save's start room, save_now) and the world state name the same room? (They differ as the
+// pause screen closes: the manager still has the pause screen's own area.)
+static bool rooms_agree(Cpu *c) {
+    uint64_t areas = LD64(c->x[0] + 0x4e0140), room = 0;
+    if (GUEST_PTR_OK(areas)) {
+        Cpu *saved = malloc(sizeof *saved);
+        *saved = *c;
+        c->x[0] = areas;
+        guest_call(c, guest_sym("_ZNK16CGameAreaManager21GetCurrentAreaAssetIdEv"));
+        room = c->x[0];
+        *c = *saved;
+        free(saved);
+    }
+    return room >= GUEST_LO && room < GUEST_HI &&
+           !memcmp((const void *)(uintptr_t)room, (const uint8_t *)(uintptr_t)g_world_state + 0x10, 16);
 }
 
 static void save_now(Cpu *c) {
@@ -239,7 +299,7 @@ static void save_now(Cpu *c) {
     if (!room || room < GUEST_LO || room >= GUEST_HI || !GUEST_PTR_OK(game)) {
         *c = *saved;
         free(saved);
-        set_status("Not saved: no room found");
+        set_result("Not saved: no room found");
         LOG("[save here] no room (area manager %llx, room %llx, game state %llx): not saved\n",
             (unsigned long long)areas, (unsigned long long)room, (unsigned long long)game);
         return;
@@ -334,18 +394,26 @@ void save_here_frame(Cpu *c) {
     if (test_at >= 0 && (long)vk_frame_counter() >= test_at) test_at = -1, save_here_request();
     uint64_t w = atomic_load(&g_waiting);
     if (w && vk_frame_counter() > w + frames(COMMIT_FRAMES) && atomic_compare_exchange_strong(&g_waiting, &w, 0)) {
-        set_status("Not saved: the game didn't save");
+        set_result("Not saved: the game didn't save");
         LOG("[save here] the autosave never committed\n");
     }
     if (!atomic_load(&g_request) || expired()) return;
-    // (the pause screen or a load: the request waits a moment for play; a cutscene or death cancels it)
+    // (a load: the request waits a moment for play, on the pause screen until it's left; a cutscene or death cancels it)
     if (!game_in_play()) return;
-    atomic_store(&g_request, 0);
+    uint64_t paused = atomic_load(&g_paused);
+    if (paused && vk_frame_counter() < paused + frames(UNPAUSE_FRAMES)) return;
     const char *no = why_not(c->x[0]);
     if (no) {
-        set_status(no);
+        atomic_store(&g_request, 0);
+        set_result(no);
         LOG("[save here] %s\n", no);
         return;
     }
+    if (!rooms_agree(c)) {  // (tried again each frame until the request is too old: expired)
+        if (!atomic_exchange(&g_room_off, 1)) LOG("[save here] the area manager names another room: waiting\n");
+        return;
+    }
+    atomic_store(&g_room_off, 0);
+    atomic_store(&g_request, 0);
     save_now(c);
 }
