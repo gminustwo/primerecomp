@@ -62,6 +62,7 @@ typedef struct {
     int16_t bq_q[2][5];  // the game's coefficients (Q14) and as they run (biquad_coefs) - the last enabled ones: a
     double bq[2][5];     // filter switched off fades out with them
     WaveBuf wb[WB_COUNT];
+    uint32_t parts;  // buffers so far that weren't its last: from the 2nd on it's streamed (stream_watch)
 } Voice;
 
 typedef struct {
@@ -1293,6 +1294,60 @@ static void renderer_speakers(Renderer *r) {
     r->out_ch = g_out_ch = ch;
 }
 
+// The log's account of the music (issue #210, "music went fully off": the log couldn't say whether the game had stopped
+// it, turned it down or left it without data). Streamed sounds - voices fed 64 KB at a time: the music and long ambient
+// tracks - are named as they start, pause, run out of data and end, and every 30 s come with their volumes, the other
+// sounds playing and the output's level.
+enum { SW_OFF, SW_ON, SW_PAUSED, SW_DRY };
+static const char *stream_volume(const Renderer *r, const Voice *v, char b[32]) {  // (into its loudest channel)
+    if (v->mix_id < 0 || v->mix_id >= (int32_t)r->nmix) return "volume set by a splitter";
+    float most = 0;
+    for (int k = 0; k < MIXBUF_MAX; k++) most = fmaxf(most, fabsf(r->chres[v->chan_ids[0] % r->voices].mix[k]));
+    snprintf(b, 32, "volume %.3f", most * v->volume);
+    return b;
+}
+
+static void stream_watch(Renderer *r, const float *sink) {  // (after each frame, r->lock held)
+    static uint8_t was[1024];
+    static uint16_t dry[1024];
+    static double sum;
+    static float peak;
+    static uint64_t last;
+    static int lines;
+    static const char *const says[4] = {"ended", "playing", "paused", "out of data"};
+    for (uint32_t i = 0; i < r->sample_count * 6; i++) sum += (double)sink[i] * sink[i], peak = fmaxf(peak, fabsf(sink[i]));
+    char b[4][160] = {"", "", "", ""}, vol[32];
+    int others = 0;
+    for (uint32_t i = 0; i < r->voices && i < 1024; i++) {
+        const Voice *v = &r->voice[i];
+        int st = SW_OFF;
+        if (v->in_use && v->parts >= 2) {
+            dry[i] = v->played || v->play_state != 0 ? 0 : dry[i] < 1000 ? dry[i] + 1 : dry[i];
+            st = v->play_state == 0 ? dry[i] >= 20 ? SW_DRY : SW_ON : v->play_state == 3 ? SW_PAUSED : SW_OFF;  // (0.1 s)
+        } else if (v->in_use && v->played) {
+            others++;
+        }
+        if (st == was[i]) continue;
+        was[i] = (uint8_t)st;
+        size_t n = strlen(b[st]);
+        snprintf(b[st] + n, sizeof b[st] - n, st == SW_OFF ? " v%u" : " v%u (%s)", i, stream_volume(r, v, vol));
+    }
+    for (int k = 0; k < 4; k++)
+        if (b[k][0] && lines++ < 40) LOG("[audio] %.1f s, streamed sound %s:%s\n", r->elapsed_frames / 200.0, says[k], b[k]);
+    if (r->elapsed_frames - last < 6000) return;
+    char s[400] = "";
+    int streams = 0;
+    for (uint32_t i = 0; i < r->voices && i < 1024; i++)
+        if (was[i]) {
+            size_t n = strlen(s);
+            snprintf(s + n, sizeof s - n, "%s v%u %s, %s", streams++ ? ";" : ":", i, says[was[i]], stream_volume(r, &r->voice[i], vol));
+        }
+    double rms = sqrt(sum / (double)((r->elapsed_frames - last) * r->sample_count * 2));  // (a stereo pair's worth)
+    LOG("[audio] %.1f s: level %.0f dB, peak %.0f dB, %d sounds and %d streamed ones%s\n", r->elapsed_frames / 200.0,
+        20 * log10(rms + 1e-6), 20 * log10(peak + 1e-6), others, streams, s);
+    last = r->elapsed_frames, sum = 0, peak = 0, lines = 0;
+}
+
 // (the kernel's short-stall report, runtime/kernel.c: whether this thread kept going while the game stood still)
 _Atomic uint64_t g_audio_ticks;
 static void *renderer_tick(void *arg) {
@@ -1334,6 +1389,7 @@ static void *renderer_tick(void *arg) {
         if (playing) {
             render_frame(r, sink);
             r->elapsed_frames++;
+            stream_watch(r, sink);
         } else {
             memset(sink, 0, (size_t)N * 6 * sizeof(float));
         }
@@ -1429,6 +1485,7 @@ static void update_voice(Renderer *r, Voice *v, const uint8_t *p, uint8_t *out) 
             memcpy(&wb->end, w + 20, 4);
             wb->loop = w[24];
             wb->eos = w[25];
+            if (!wb->eos && !wb->loop) v->parts++;
             memcpy(&wb->loop_count, w + 28, 4);
             memcpy(&wb->ctx, w + 32, 8);
             memcpy(&wb->loop_start, w + 48, 4);
