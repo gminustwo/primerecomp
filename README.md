@@ -99,7 +99,7 @@ screen).
   a hint timer that cuts the game's
   15-40 minute wait for a hint down to as little as a second, and L3 held (keyboard: H) to show the next hint at once;
   Samus' upgrades set as you like - missiles, power bombs, energy tanks, suit, beams, visors, morph ball upgrades,
-  artifacts - or all unlocked at once; Hard difficulty on the new-game Difficulty screen without finishing the game
+  artifacts (the Artifact Temple counts them the next time you enter) - or all unlocked at once; Hard difficulty on the new-game Difficulty screen without finishing the game
   first
 - Achievements (F1 menu, or Settings on the start screen: Achievements tab; off by default, turned on there): 62 of
   Metroid Prime's milestones - bosses, upgrades, map stations and every room of each world, the Log Book's scans, Hard

@@ -330,6 +330,45 @@ static void item_set(uint64_t ps, int item, int cap) {
                              : LD32(ps + 0x24) == 2 ? ", wearing the varia suit" : ", wearing the power suit") : "");
 }
 
+// The Artifact Temple counts an artifact by its own part of the room, not by the item: a load unit for each that starts
+// switched off, and that the room the artifact is found in switches on as it's picked up (a CScriptSpecialFunctionMP1
+// there: CUniverseStateManager::SetEnvironmentVar with the temple's id, the unit's and 1), kept in the save. So an
+// artifact from the menu switches its unit too (issue #110), and the temple shows it when the room next loads. Truth has
+// none: it's found in the temple itself.
+static const uint64_t temple_room[2] = {0x4ae3e9855722350aull, 0x3fb9222632366bb9ull};  // (07_Over_Stonehenge)
+static const uint64_t temple_units[11][2] = {
+    {0x47e658b125d25007ull, 0x9cfc64070eba83adull},  // Strength
+    {0x4041333ecad01fe5ull, 0x63deff840b92aeafull},  // Elder
+    {0x46241e0ef9867efdull, 0x8b08f6332e4cc9abull},  // Wild
+    {0x4ffb2f0d2ee3a464ull, 0x327473680f539792ull},  // Lifegiver
+    {0x4526f993efb0e9afull, 0x05a299d7d15824b0ull},  // Warrior
+    {0x475f86b3c89cc2c3ull, 0x0a955c15d4c729a4ull},  // Chozo
+    {0x49a8069fc736c8a2ull, 0x67df0ac5335952bdull},  // Nature
+    {0x42d4df35cede3598ull, 0x1cf3c9cdc535cd85ull},  // Sun
+    {0x47d05d2eb2f63244ull, 0x916f2243efb22ea4ull},  // World
+    {0x4a39a6595638bf96ull, 0x6477f2d734ae4395ull},  // Spirit
+    {0x4f8afe473a671c55ull, 0xc9b1cdcdb96d3aa3ull},  // Newborn
+};
+#define ITEM_TRUTH 29
+#define EMPTY_STRING_PTR (MAIN_BASE + 0x2112a70)  // (where that special function takes the unit's name from: none)
+
+static void temple_artifact(Cpu *c, int artifact, bool on) {  // (artifact 1 to 11; the state manager in x0)
+    Cpu *saved = malloc(sizeof *saved);
+    *saved = *c;
+    guest_call(c, guest_sym("_ZN13CStateManager9GameStateEv"));
+    uint64_t states = c->x[0] + 0xffae8;  // (its CUniverseStateManager)
+    c->sp -= 48;  // (the ninth argument, the two ids)
+    ST32(c->sp, 2);
+    memcpy((void *)(uintptr_t)(c->sp + 16), temple_room, 16);
+    memcpy((void *)(uintptr_t)(c->sp + 32), temple_units[artifact - 1], 16);
+    c->x[0] = states, c->x[1] = c->sp + 16, c->x[2] = c->sp + 32, c->x[3] = on;
+    c->x[4] = LD64(EMPTY_STRING_PTR), c->x[5] = 0, c->x[6] = 1, c->x[7] = 0;
+    guest_call(c, guest_sym("_ZN21CUniverseStateManager17SetEnvironmentVarERK9CObjectIdRK5CGuidiRKN4rstl12basic_stringIcNS6_11char_traitsIcEENS6_17rmemory_allocatorEEEiiii"));
+    *c = *saved;
+    free(saved);
+    LOG("[cheat] artifact %d %s at the Artifact Temple\n", artifact + 1, on ? "counts" : "no longer counts");
+}
+
 // (the state manager in c->x[0]: cheats_frame's)
 static void items_frame(Cpu *c, uint64_t ps, bool in_play) {
     static const char *test = (const char *)1;  // (the next "<frame>:<items>" of LARECOMP_SET_ITEMS, ';' between)
@@ -348,7 +387,9 @@ static void items_frame(Cpu *c, uint64_t ps, bool in_play) {
     }
     for (int i = 0; i < ITEMS; i++) {
         int w = atomic_exchange(&g_item_want[i], 0);
-        if (w) item_set(ps, i, w - 1);
+        if (!w) continue;
+        item_set(ps, i, w - 1);
+        if (i > ITEM_TRUTH) temple_artifact(c, i - ITEM_TRUTH, w > 1);
     }
     // The suit's look: CPlayerMP1::AsyncLoadSuit (the gun's arm and the grapple arm for the suit worn), as the game's
     // pickup does for the Phazon Suit (CScriptPickupMP1::Touch; Varia and Gravity come with a scene that loads it)
