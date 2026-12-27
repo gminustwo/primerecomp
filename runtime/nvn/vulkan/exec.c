@@ -5338,6 +5338,7 @@ static bool pause_fill(void) {
     if (env == -2) env = !getenv("LARECOMP_PAUSE") ? -1 : !strcmp(getenv("LARECOMP_PAUSE"), "middle") ? PAUSE_MIDDLE : PAUSE_FILL;
     return (env >= 0 ? env : g_settings.pause) == PAUSE_FILL && pause_screen_up();
 }
+bool renderer_pause_fill(void) { return pause_fill(); }  // (device.c vk_menu_rect)
 
 // Draws into a presented image when the window's shape (wider or taller) differs from the game's: composites fill the
 // window, UI goes in a centered 16:9 box (true: boxed). Composites: draws reading the scene (a scaled texture the

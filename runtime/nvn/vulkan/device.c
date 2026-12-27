@@ -1149,6 +1149,7 @@ uint64_t vk_frame_counter(void) { return g_frame_counter; }
 static float g_shot_crop[4] = {0, 0, 1, 1};
 static double last_fps_time;
 static NvnTexture *g_last_presented;
+static _Atomic uint32_t g_game_shape_bits;  // (its width over its height, in pixels)
 static _Atomic uint32_t g_game_rect_bits[4];  // where the game's image is in the window, 0..1: x, y, width, height
 
 const float *vk_shot_crop(void) { return g_shot_crop; }
@@ -1160,6 +1161,20 @@ void vk_game_rect(float r[4]) {
         memcpy(&r[i], &b, 4);
     }
     if (r[2] <= 0 || r[3] <= 0) r[0] = r[1] = 0, r[2] = r[3] = 1;  // (nothing presented yet)
+}
+
+// The 16:9 middle of it, where the game's menus are; the pause screens stretched across a wider window (pause_fill): all
+// of it sideways
+void vk_menu_rect(float r[4]) {
+    extern bool renderer_pause_fill(void);
+    vk_game_rect(r);
+    uint32_t b = g_game_shape_bits;
+    float shape;
+    memcpy(&shape, &b, 4);
+    if (!(shape > 0.1f)) return;
+    const float want = 16.0f / 9.0f;
+    if (shape > want && !renderer_pause_fill()) r[0] += r[2] * (1 - want / shape) / 2, r[2] *= want / shape;
+    else if (shape < want) r[1] += r[3] * (1 - shape / want) / 2, r[3] *= shape / want;
 }
 
 static void stop_at_close(void);
@@ -1229,6 +1244,10 @@ void backend_present(NvnTexture *t) {
                 memcpy(&b, &r[i], 4);
                 g_game_rect_bits[i] = b;
             }
+            const float shape_now = (float)(vw / vh);
+            uint32_t sb;
+            memcpy(&sb, &shape_now, 4);
+            g_game_shape_bits = sb;
         }
         VkCommandBuffer cb = vk_cmd();
         float pv[8] = {renderer_origin_lower_left() ? 1.0f : 0.0f, 0, 0, 0, crop[0], crop[1], crop[2], crop[3]};

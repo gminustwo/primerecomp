@@ -12,8 +12,9 @@
 //   now, CUIMenuGOC::FindSelectedWidget) - the highlight and its sound, as with the d-pad;
 // - a left click on an item: selected first if it isn't, then an A press (runtime/hle/input.c) once it is - the game's
 //   own confirm, so what A does there happens (a click elsewhere does nothing).
-// Only while the game isn't in play, the mouse isn't captured and the pointer is shown (input_menu_pointer). The
-// older screens (the pause screen's pages, the map) go by the keys and the controller as before.
+// Only while the game isn't in play, the mouse isn't captured and the pointer is shown (input_menu_pointer). The pause
+// screen's pages (inventory, Log Book, Options) are the older kind, with mouse support of their own at the end of this
+// file; the map goes by the keys and the controller.
 // (debug) LARECOMP_LOG_MENU_MOUSE=1: what was selected and chosen ("[menumouse]"); 2: also each pointer move and the
 // item under it; 3: also where each item sits.
 #include <math.h>
@@ -24,7 +25,11 @@
 
 extern bool input_menu_pointer(float *x, float *y, uint32_t *moves, uint32_t *clicks);  // runtime/hle/input.c
 extern void input_menu_press_a(void);
-extern void vk_game_rect(float r[4]);  // runtime/nvn/vulkan/device.c
+extern void input_menu_press(int btn);
+extern int input_menu_presses(void), input_menu_wheel(void);
+extern uint32_t input_menu_right_clicks(void);
+extern bool input_menu_left_held(void);
+extern void vk_menu_rect(float r[4]);  // runtime/nvn/vulkan/device.c
 
 #define GUEST_PTR_OK(p) ((p) >= GUEST_LO && (p) < GUEST_HI && !((p) & 7))
 
@@ -45,7 +50,7 @@ static uint64_t call(Cpu *c, uint64_t fn, uint64_t a0, uint64_t a1, uint64_t a2)
 // the pointer is off the game's image.
 static bool pointer_ui(float px, float py, float *ux, float *uy) {
     float r[4];
-    vk_game_rect(r);
+    vk_menu_rect(r);
     float u = (px - r[0]) / r[2], v = (py - r[1]) / r[3];
     if (u < 0 || u > 1 || v < 0 || v > 1) return false;
     *ux = (u * 2 - 1) * 8.0f, *uy = -(v * 2 - 1) * 4.5f;
@@ -150,7 +155,171 @@ static void rt_before_think(Cpu *c) {
     g_before_think(c);
 }
 
+// ---- The pause screen's pages: the inventory, the Log Book, Options (discussion #172)
+// Each page (CPauseScreenMP1: CInventoryScreenMP1, CLogBookScreenMP1, COptionsScreenMP1) has a menu on the left and one
+// on the right (CGuiTableGroup, +0x98 and +0xc0; the row selected at +0x118 - on the right from 1 to 5, 0 and 6 being
+// the scroll arrows), +0x18 the one with the cursor (0 left, 1 right, 2 the text in the middle) and +0x1c 0 while it
+// takes input. All three are drawn in the same frame, so where things are is fixed (measured off the picture, in 640ths
+// of the 16:9 picture's width). They read the buttons in ProcessControllerInput, a virtual call: the runtime steps in
+// there, before the game does, and
+// - the pointer moved onto a row of the menu with the cursor selects it, through the game's own
+//   CGuiTableGroup::MAF_SelectRowAtIndex (the highlight and the sound with it);
+// - a click on a row, of either menu: the cursor brought to that menu first (B back, A on), the row selected, then A;
+// - Options' own controls: a click on a choice selects it, the slider follows the button held down;
+// - the Yes / No prompts (Quit Game, Restore Defaults: CYesNoMenu, +0x310 / +0x318, its menu +0x28);
+// - the labels below: the other two pages (L, R), Back, Exit, Select; Zoom and View Controls (X);
+// - the right button is back (B), the wheel up and down.
+enum { SW_A = 0, SW_B = 1, SW_X = 2, SW_L = 6, SW_R = 7, SW_MINUS = 11, SW_UP = 13, SW_DOWN = 15 };  // (input.c BTN_*)
+enum { PAGE_INVENTORY, PAGE_LOG, PAGE_OPTIONS, PAGES };
+static GuestFn g_page_input[PAGES];
+static uint64_t fn_select_row, fn_row_enabled, fn_is_active;
+
+static bool in(float x, float y, float x0, float x1, float y0, float y1) { return x >= x0 && x < x1 && y >= y0 && y < y1; }
+
+static void select_row(Cpu *c, uint64_t table, int row) {
+    if (g_log) LOG("[menumouse] row %d -> %d\n", (int)LD32(table + 0x118), row);
+    call(c, fn_select_row, table, (uint64_t)row, 0);
+}
+static bool row_enabled(Cpu *c, uint64_t table, int row) {
+    return row >= 0 && row < (int)LD32(table + 0x110) && (call(c, fn_row_enabled, table, (uint64_t)row, 0) & 1);
+}
+
+static void page_mouse(Cpu *c, uint64_t s, int page) {
+    static uint32_t seen_moves, seen_clicks, seen_right;
+    static uint64_t last_page;
+    static struct { int col, row, frames, tries; bool on; } goal;  // a row clicked, on its way to be chosen
+    static bool dragging;
+    float px, py, r[4];
+    uint32_t moves, clicks, right = input_menu_right_clicks();
+    int wheel = input_menu_wheel();
+    bool on = input_menu_pointer(&px, &py, &moves, &clicks);
+    bool fresh = last_page != s;  // (a click on the way here isn't this page's)
+    bool moved = !fresh && moves != seen_moves, clicked = !fresh && clicks != seen_clicks;
+    bool back = !fresh && right != seen_right;
+    last_page = s, seen_moves = moves, seen_clicks = clicks, seen_right = right;
+    if (fresh) goal.on = dragging = false;
+    uint64_t left_menu = LD64(s + 0x98), right_menu = LD64(s + 0xc0);
+    if (!on || !GUEST_PTR_OK(left_menu) || !GUEST_PTR_OK(right_menu)) { goal.on = dragging = false; return; }
+    vk_menu_rect(r);
+    float x = (px - r[0]) / r[2] * 640, y = (py - r[1]) / r[3] * 360;
+    int focus = (int)LD32(s + 0x18);
+    if (back && !input_menu_presses()) { input_menu_press(SW_B), goal.on = false; return; }
+
+    uint64_t prompt = page != PAGE_OPTIONS ? 0 : LD64(s + 0x310) ? LD64(s + 0x310) : LD64(s + 0x318);
+    if (prompt) {
+        goal.on = dragging = false;
+        uint64_t menu = GUEST_PTR_OK(prompt) && LD64(prompt + 0x20) ? LD64(prompt + 0x28) : 0;  // (+0x20: loaded)
+        if (!GUEST_PTR_OK(menu)) return;
+        int row = in(x, y, 232, 318, 206, 234) ? 0 : in(x, y, 322, 415, 206, 234) ? 1 : -1;  // (Yes, No)
+        if (row >= 0 && (moved || clicked) && (int)LD32(menu + 0x118) != row) select_row(c, menu, row);
+        if (clicked && (row >= 0 || in(x, y, 355, 400, 290, 326))) input_menu_press(SW_A);
+        else if (clicked && in(x, y, 240, 285, 290, 326)) input_menu_press(SW_B);
+        return;
+    }
+    if (LD32(s + 0x1c) != 0) { dragging = false; return; }  // (coming in or going out)
+    // Options' controls diagram (+0x330: on foot, in the ball) and the inventory's Samus zoomed in on (CSamusDollMP1,
+    // +0x310; how far in, +0x160): over the rows, only their own prompts
+    if (page == PAGE_OPTIONS && LD32(s + 0x330) != 0) {
+        goal.on = dragging = false;
+        if (clicked && !input_menu_presses() && in(x, y, 140, 454, 336, 360)) input_menu_press(x < 330 ? SW_X : SW_B);
+        return;
+    }
+    if (page == PAGE_INVENTORY && GUEST_PTR_OK(LD64(s + 0x310)) && LD32(LD64(s + 0x310) + 0x160) != 0) {
+        goal.on = false;
+        if (clicked && !input_menu_presses() && in(x, y, 412, 474, 322, 350)) input_menu_press(SW_B);  // (Exit)
+        return;
+    }
+
+    if (goal.on) {  // (a click under way: a step once the last one has been taken)
+        if (++goal.frames > 120 || goal.tries > 3) { goal.on = false; return; }
+        if (input_menu_presses() || goal.frames < 0) return;
+        if (focus != goal.col) {
+            input_menu_press(focus > goal.col ? SW_B : SW_A);
+            goal.tries++, goal.frames = -4;
+            return;
+        }
+        uint64_t menu = goal.col ? right_menu : left_menu;
+        goal.on = false;
+        if (!row_enabled(c, menu, goal.row)) return;
+        if ((int)LD32(menu + 0x118) != goal.row) select_row(c, menu, goal.row);
+        input_menu_press(SW_A);
+        return;
+    }
+    for (; wheel && input_menu_presses() < 3; wheel += wheel > 0 ? -1 : 1) input_menu_press(wheel > 0 ? SW_DOWN : SW_UP);
+
+    // the rows: five a side, 44 1/4 apart
+    int row = (int)floorf((y - 65) / 44.25f), col = in(x, y, 56, 170, 65, 286) ? 0 : in(x, y, 470, 584, 65, 286) ? 1 : -1;
+    if (col >= 0) {
+        uint64_t menu = col ? right_menu : left_menu;
+        row += col;  // (the right menu's rows from 1)
+        if (!row_enabled(c, menu, row)) return;
+        if (moved && !clicked && focus == col && (int)LD32(menu + 0x118) != row) select_row(c, menu, row);
+        if (clicked && !(col == 0 && focus == 1 && (int)LD32(menu + 0x118) == row)) {  // (its items are up already)
+            if (g_log) LOG("[menumouse] page %d: %s row %d clicked\n", page, col ? "right" : "left", row);
+            goal.col = col, goal.row = row, goal.frames = goal.tries = 0, goal.on = true;
+        }
+        return;
+    }
+    if (page == PAGE_OPTIONS && focus == 1) {
+        static const int tables[3] = {0x2d8, 0x2e0, 0x2e8};  // (two, three and four choices)
+        for (int i = 0; clicked && i < 3; i++) {
+            uint64_t t = LD64(s + tables[i]);
+            if (!GUEST_PTR_OK(t) || !(call(c, fn_is_active, t, 0, 0) & 1)) continue;
+            static const float from[3] = {202, 200, 187}, width[3] = {118, 80, 66.7f};
+            int k = (int)floorf((x - from[i]) / width[i]);
+            if (y >= 94 && y < 130 && k >= 0 && k < i + 2 && (int)LD32(t + 0x118) != k) select_row(c, t, k);
+        }
+        // (the slider, CGuiSliderGroup: +0x108 its lowest value, +0x10c its highest, +0x118 where the knob is, from
+        // which its Update takes the value, in steps, and tells the option)
+        uint64_t t = LD64(s + 0x2d0);
+        if (GUEST_PTR_OK(t) && (call(c, fn_is_active, t, 0, 0) & 1)) {
+            if (clicked && in(x, y, 228, 410, 82, 108)) dragging = true;
+            if (!input_menu_left_held() && !clicked) dragging = false;
+            if (dragging) {
+                float *v = (float *)(uintptr_t)(t + 0x108), at = (x - 240) / 158;
+                v[4] = v[0] + (v[1] - v[0]) * (at < 0 ? 0 : at > 1 ? 1 : at);
+            }
+        } else dragging = false;
+    }
+    if (!clicked || input_menu_presses()) return;
+    int btn = in(x, y, 46, 184, 304, 346) ? SW_L : in(x, y, 456, 596, 304, 346) ? SW_R :
+              in(x, y, 240, 285, 290, 326) ? SW_B : in(x, y, 298, 342, 290, 326) ? SW_MINUS :
+              in(x, y, 355, 400, 290, 326) ? SW_A : focus < 2 && in(x, y, 364, 460, 240, 276) ? SW_X : -1;
+    if (g_log) LOG("[menumouse] page %d: click at %.0f %.0f, button %d\n", page, x, y, btn);
+    if (btn >= 0) input_menu_press(btn);
+}
+
+static void rt_page_input(Cpu *c, int page) {
+    Cpu *saved = malloc(sizeof *saved);
+    *saved = *c;
+    if (GUEST_PTR_OK(c->x[0])) page_mouse(c, c->x[0], page);
+    *c = *saved;
+    free(saved);
+    g_page_input[page](c);
+}
+static void rt_inventory_input(Cpu *c) { rt_page_input(c, PAGE_INVENTORY); }
+static void rt_log_input(Cpu *c) { rt_page_input(c, PAGE_LOG); }
+static void rt_options_input(Cpu *c) { rt_page_input(c, PAGE_OPTIONS); }
+
+static void pause_hooks_init(void) {
+    static const struct { const char *name, *what; GuestFn fn; } pages[PAGES] = {
+        {"_ZN19CInventoryScreenMP122ProcessControllerInputERK11CFinalInput", "CInventoryScreenMP1::ProcessControllerInput", rt_inventory_input},
+        {"_ZN17CLogBookScreenMP122ProcessControllerInputERK11CFinalInput", "CLogBookScreenMP1::ProcessControllerInput", rt_log_input},
+        {"_ZN17COptionsScreenMP122ProcessControllerInputERK11CFinalInput", "COptionsScreenMP1::ProcessControllerInput", rt_options_input},
+    };
+    static bool hooked[PAGES];
+    fn_select_row = guest_sym("_ZN14CGuiTableGroup20MAF_SelectRowAtIndexEi");
+    fn_row_enabled = guest_sym("_ZNK14CGuiTableGroup20IsEnabledWorkerInRowEi");
+    fn_is_active = guest_sym("_ZNK10CGuiWidget11GetIsActiveEv");
+    for (int i = 0; i < PAGES; i++) {
+        uint64_t f = guest_sym(pages[i].name);
+        g_page_input[i] = dispatch_lookup(f);
+        if (g_page_input[i] && !hooked[i]) hle_override(f, pages[i].fn, pages[i].what), hooked[i] = true;
+    }
+}
+
 void menumouse_hooks_init(void) {  // (game.c game_hooks_init, each boot)
+    pause_hooks_init();
     if (g_log < 0) g_log = getenv("LARECOMP_LOG_MENU_MOUSE") ? atoi(getenv("LARECOMP_LOG_MENU_MOUSE")) : 0;
     fn_component = guest_sym("_ZN19CStateManagerObject13ComponentByIdE15CValueVersionIdIjjtLj16ELj16EE");
     fn_widget_cast = guest_sym("_ZN12CUIWidgetGOC9CastToPtrEP20CGameObjectComponent");

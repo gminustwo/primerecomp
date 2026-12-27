@@ -373,6 +373,9 @@ void input_mouse_frame(SDL_Window *w) {  // (the event loop, each pass)
 // A click over a menu item makes an A press: held for a few of the game's reads, a couple of reads on (the item
 // selected first takes a frame).
 static _Atomic uint32_t menu_px_bits, menu_py_bits, menu_moves, menu_clicks;
+static _Atomic uint32_t menu_right_clicks;  // (the pause screens: back)
+static _Atomic int menu_wheel;              // (notches, + down, not taken yet: up and down there)
+static _Atomic bool menu_left_held;         // (a slider follows it)
 static _Atomic int64_t menu_a_from, menu_a_to;
 // (and B, the same way: a modifier bound to Menus: back let go by itself - back_on_release)
 static _Atomic int64_t menu_b_from, menu_b_to;
@@ -380,6 +383,25 @@ static _Atomic int64_t menu_b_from, menu_b_to;
 static _Atomic int64_t flick_from, flick_to;
 static _Atomic int flick_button;  // (a Switch button: BTN_*)
 void input_press_button(int btn) { flick_button = btn, flick_from = sampling + 1, flick_to = sampling + 6; }
+// Button presses for the pause screens' mouse (menumouse.c), one after another; the game's thread only
+static int press_q[8], press_n;
+static int64_t press_from;
+void input_menu_press(int btn) {
+    if (press_n == 8) return;
+    if (!press_n && press_from < sampling + 1) press_from = sampling + 1;
+    press_q[press_n++] = btn;
+}
+int input_menu_presses(void) { return press_n; }
+static uint64_t menu_press_bits(void) {  // (4 reads held, 4 let go: each a press of its own)
+    if (!press_n || sampling < press_from) return 0;
+    if (sampling < press_from + 4) return 1ull << press_q[0];
+    memmove(press_q, press_q + 1, sizeof press_q - sizeof *press_q);
+    press_n--, press_from = sampling + 4;
+    return 0;
+}
+int input_menu_wheel(void) { return atomic_exchange(&menu_wheel, 0); }
+uint32_t input_menu_right_clicks(void) { return menu_right_clicks; }
+bool input_menu_left_held(void) { return menu_left_held; }
 static bool back_pending;  // (it's held, and nothing else was pressed since)
 
 // (and a beam or visor picked by Next / Previous beam or visor (issue #133), one step at a time on the game's reads:
@@ -684,6 +706,7 @@ static bool test_event(const SDL_Event *e) {
     case SDL_EVENT_TEXT_INPUT: return e->text.windowID == TEST_DEVICE;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP: return e->gbutton.which == TEST_DEVICE;
     case SDL_EVENT_MOUSE_MOTION: return e->motion.which == TEST_DEVICE;
+    case SDL_EVENT_MOUSE_WHEEL: return e->wheel.which == TEST_DEVICE;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: return e->button.which == TEST_DEVICE;
     default: return false;
     }
@@ -878,7 +901,11 @@ void input_handle_event(const SDL_Event *e) {
             !game_in_play()) {
             menu_pointer_at(e->button.windowID, e->button.x, e->button.y);
             menu_clicks++;
+            menu_left_held = true;
         }
+        if (e->type == SDL_EVENT_MOUSE_BUTTON_UP && e->button.button == SDL_BUTTON_LEFT) menu_left_held = false;
+        if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_RIGHT && !mouse_captured && !game_in_play())
+            menu_right_clicks++;
         if (e->button.button >= 1 && e->button.button <= 5 && (e->type == SDL_EVENT_MOUSE_BUTTON_UP || game_in_play())) {
             keys_down[BIND_MOUSE_LEFT + e->button.button - 1] = e->type == SDL_EVENT_MOUSE_BUTTON_DOWN;
             recompute_keyboard();
@@ -896,7 +923,7 @@ void input_handle_event(const SDL_Event *e) {
                 recompute_keyboard();
             }
             wheel_frames[key == BIND_WHEEL_DOWN] = 4;
-        }
+        } else if (e->wheel.integer_y != 0 && !mouse_captured) menu_wheel -= e->wheel.integer_y;
         break;
     case SDL_EVENT_GAMEPAD_ADDED:
         if (!pad) { pad = SDL_OpenGamepad(e->gdevice.which); log_pad(); note_family(); motion_pad(pad); }
@@ -937,7 +964,9 @@ static _Atomic int32_t script_lx, script_ly, script_rx, script_ry;
 // "frame:shot:<name>" saves the window (game + menus) to build/<name>.png.
 // "frame:mouse:<dx>/<dy>:frames" moves the mouse that many counts each frame (mouse aim; "key:Mouse Left" clicks).
 // "frame:point:<x>/<y>" / "frame:click:<x>/<y>" put the pointer there (fractions of the window) / click there, as
-//   real events (the game's menus with the mouse: runtime/hle/menumouse.c).
+//   real events (the game's menus with the mouse: runtime/hle/menumouse.c); "rclick" the right button; "...:frames" after them
+//   holds it that long (a drag, with points in between); "frame:wheel:<n>"
+//   turns the wheel n notches (- down).
 // LARECOMP_BIND_TEST="frame:pad|key:<input>:<host>,..." starts a rebind capture of <input> (bind_* name: a, zl,
 //   ls_up...) at that frame (the Controls tab shows it waiting) and presses <host> 90 frames later ("esc" cancels,
 //   "wait" lets it time out; keys: names joined by '+', "E+1", held until 420 frames after the start - past the
@@ -963,12 +992,23 @@ static void test_push(uint64_t frame, unsigned long start, unsigned long len, co
         if (frame == start || frame == start + len) push_key(SDL_GetScancodeFromName(arg), SDL_KMOD_NONE, frame == start);
         return;
     }
-    if (!strcmp(dev, "point") || !strcmp(dev, "click")) {  // the pointer to x/y (fractions of the window), a left click
+    if (!strcmp(dev, "wheel")) {
+        if (frame != start) return;
+        e.type = SDL_EVENT_MOUSE_WHEEL, e.wheel.which = TEST_DEVICE, e.wheel.integer_y = atoi(arg), e.wheel.y = (float)atoi(arg);
+        SDL_PushEvent(&e);
+        return;
+    }
+    if (!strcmp(dev, "point") || !strcmp(dev, "click") || !strcmp(dev, "rclick")) {  // the pointer to x/y (fractions of the window), a click
         float fx = 0, fy = 0;
         int n = 0, ww = 0, wh = 0;
         SDL_Window **ws = SDL_GetWindows(&n);
         SDL_Window *w = ws && n > 0 ? ws[0] : NULL;
         SDL_free(ws);
+        if (frame == start + len && len > 1 && strcmp(dev, "point")) {  // (held for len frames, then let go)
+            e.type = SDL_EVENT_MOUSE_BUTTON_UP, e.button.which = TEST_DEVICE;
+            e.button.button = dev[0] == 'r' ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+            SDL_PushEvent(&e);
+        }
         if (frame != start || !w || sscanf(arg, "%f/%f", &fx, &fy) != 2 || !SDL_GetWindowSize(w, &ww, &wh)) {
             if (frame == start) LOG("[input] test: no pointer event (window %p, \"%s\")\n", (void *)w, arg);
             return;
@@ -977,13 +1017,13 @@ static void test_push(uint64_t frame, unsigned long start, unsigned long len, co
         e.type = SDL_EVENT_MOUSE_MOTION, e.motion.windowID = SDL_GetWindowID(w), e.motion.which = TEST_DEVICE;
         e.motion.x = fx * ww, e.motion.y = fy * wh, e.motion.xrel = 20, e.motion.yrel = 0;
         SDL_PushEvent(&e);
-        if (!strcmp(dev, "click")) {
+        if (strcmp(dev, "point")) {
             memset(&e, 0, sizeof e);
             e.type = SDL_EVENT_MOUSE_BUTTON_DOWN, e.button.windowID = SDL_GetWindowID(w), e.button.which = TEST_DEVICE;
-            e.button.button = SDL_BUTTON_LEFT, e.button.down = true, e.button.clicks = 1, e.button.x = fx * ww, e.button.y = fy * wh;
+            e.button.button = dev[0] == 'r' ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT, e.button.down = true, e.button.clicks = 1, e.button.x = fx * ww, e.button.y = fy * wh;
             SDL_PushEvent(&e);
             e.type = SDL_EVENT_MOUSE_BUTTON_UP, e.button.down = false;
-            SDL_PushEvent(&e);
+            if (len <= 1) SDL_PushEvent(&e);
         }
         return;
     }
@@ -1037,7 +1077,7 @@ static void host_test_frame(uint64_t frame) {
             char dev[8] = "", name[400] = "";
             if (sscanf(tok, "%lu:%7[a-z]:%399[^:]:%lu", &start, dev, name, &len) < 3) continue;
             if (!strcmp(dev, "type") || !strcmp(dev, "sdlpad") || !strcmp(dev, "sdlkey") || !strcmp(dev, "shot") ||
-                !strcmp(dev, "point") || !strcmp(dev, "click")) {
+                !strcmp(dev, "point") || !strcmp(dev, "click") || !strcmp(dev, "rclick") || !strcmp(dev, "wheel")) {
                 test_push(frame, start, len, dev, name);
                 continue;
             }
@@ -1264,6 +1304,7 @@ static void fill_state(Cpu *c) {
     bool ball = !menu && (ball_held || pad_buttons_ball != pad_buttons) && in_ball();
     uint64_t b = menu ? script_buttons : key_buttons | (ball ? pad_buttons_ball : pad_buttons) | wm_b | script_buttons;
     if (!menu && sampling >= menu_a_from && sampling < menu_a_to) b |= 1ull << BTN_A;  // (a click on a menu item)
+    if (!menu) b |= menu_press_bits();
     if (!menu && sampling >= menu_b_from && sampling < menu_b_to) b |= 1ull << BTN_B;  // (Left Alt let go: back)
     if (!menu && sampling >= flick_from && sampling < flick_to) b |= 1ull << flick_button;  // (a mouse flick: Spring Ball)
     if (!menu) cycle_frame();  // (Next / previous beam or visor: a step's pick, held for a few reads)

@@ -33,6 +33,8 @@ screen).
 ## Features
 
 - Mouse aim that turns and aims directly, as in a PC shooter; full keyboard, mouse and controller rebinding
+- The mouse in the game's menus, the pause screens too: point at a row, click to open it, click a choice or drag a
+  slider in Options, right-click to go back, the wheel to scroll
 - Next and previous beam and visor keys, as in PrimeHack: the mouse wheel steps through the beams Samus has, the
   mouse's side buttons through her visors (F1 menu, Controls tab), in every control scheme
 - Morph Ball buttons and keys of their own (F1 menu, Controls tab): Bomb, Power Bomb, Boost Ball, Spring Ball and
