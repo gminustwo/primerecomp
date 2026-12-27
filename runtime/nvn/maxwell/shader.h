@@ -11,6 +11,9 @@
 //    maxwell_gmem_base - or, with maxwell_gmem_window, to the start of the renderer's window onto the heap:
 //    `uniform GBase { uvec4 gbase; };` at binding GBASE_BUFFER_INDEX (22) holds its offset from maxwell_gmem_base (.x)
 //    and its size (.y); accesses outside it read 0 and store nothing.
+//    With maxwell_gmem_windows = N > 1 there are N of them: window 0 at binding 17 (`gmem_`), window i at
+//    GMEM_LOW_INDEX + i - 1 (`gmem<i>_`), and `uniform GBase { uvec4 gbase[N]; }` holds each one's offset (.x) and size
+//    (.y) in 32-bit words (size 0: not there). gm_ld / gm_st / gm_and / gm_or find the one an address is in.
 //    `readonly` unless the shader stores (needs vertexPipeline/fragmentStoresAndAtomics then);
 //    byte / short stores are atomicAnd + atomicOr on the containing word.
 //  - rscale table -> binding 18: `uniform RScale { vec4 rscale[65]; };` (std140, the MSL buffer 18 contents).
@@ -126,6 +129,9 @@ typedef struct {
 // maxwell_gmem_base, .y = its size (exec.c gmem_info: on macOS only the part holding the game's memory pools; where
 // the heap is larger than the device's largest allocation, its top - exec.c gmem_windowed)
 #define GBASE_BUFFER_INDEX 22
+// (GLSL, maxwell_gmem_windows > 1) the windows after the first: bindings 25 to 31
+#define GMEM_LOW_INDEX 25
+#define GMEM_WINDOWS_MAX 8
 // (GLSL geometry, ShaderKey.xfb) transform feedback: XfbCount { uint prims, written, bytes; } (storage: primitives
 // made, written, bytes written) and XfbMap { uvec4 xfb_hdr; uvec4 xfb_map[XFB_WORDS / 4]; } (uniform: hdr.x = the
 // buffer's start as a word of gmem_, .y = words per vertex, .z = primitives that fit; map[k] = output attribute (0x1c
@@ -137,6 +143,8 @@ typedef struct {
                      // [GMAP_MAX].x = count)
 extern uint64_t maxwell_gmem_base, maxwell_gmem_size;
 extern bool maxwell_gmem_window;  // (GLSL) global memory is a window onto the heap: GBase says where (set by the renderer)
+extern int maxwell_gmem_windows;  // (GLSL, with it) how many windows: more than 1 where one buffer can't hold all the
+                                  // game's memory pools (exec.c gmem_nwin); 0 or 1: one
 // (GLSL vertex, not before a geometry shader) the clip distances a shader writes (attributes 0x2c0 - 0x2dc) as
 // gl_ClipDistance: the renderer sets it where the device has them (shaderClipDistance); else they're left out as before
 extern bool maxwell_clip_distances;
