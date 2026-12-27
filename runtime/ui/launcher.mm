@@ -772,7 +772,8 @@ static void bg_update(void) {
             av_seek_frame(g_mv.fmt, g_mv.si, 0, AVSEEK_FLAG_BACKWARD);
             avcodec_flush_buffers(g_mv.cc);
             g_mv.t0 = SDL_GetTicksNS() / 1e9, now = 0, g_mv.shown = -1;
-            continue;
+            got = false;  // (reaching the end emptied g_mv.fr: on the last try the scaler got a picture of no size and no
+            continue;     // format, and its assertion ended the program - issue #203)
         }
         got = true;
         if (t >= now - g_mv.frame / 2) break;

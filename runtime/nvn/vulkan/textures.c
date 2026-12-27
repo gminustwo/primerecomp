@@ -661,6 +661,7 @@ static TexBackend *tex_backend_for(NvnTexture *t, bool gpu_write) {
 }
 static TexBackend *tex_backend(NvnTexture *t) { return tex_backend_for(t, false); }
 
+static void late_forget(TexBackend *b);
 void backend_texture_destroyed(NvnTexture *t) {
     TexBackend *b = t->backend;
     if (b) {
@@ -672,6 +673,7 @@ void backend_texture_destroyed(NvnTexture *t) {
             share_unlink(b);
             texmods_release(b->mod_img);
             texmods_forget(b);
+            late_forget(b);
             destroy_image(b);
             free(b->pending_rgba);
             free(b->sparse);
@@ -1088,12 +1090,12 @@ void vk_tex_fills_wait(void) {
 // With the ring in system memory (no resizable BAR) the span the decoder works in is GPU scratch in video memory
 // instead (exec.c vk_gpu_scratch: the decoder's reads and writes across PCIe took seconds), the blocks copied there
 // from the ring in one go. LARECOMP_ASTC_SCRATCH=0: never, =1: always (test).
-static bool upload_astc_gpu(NvnTexture *t, TexBackend *b, const uint8_t *base, uint32_t layers, uint32_t levels,
-                            uint64_t layer_size, bool linear) {
+static bool upload_astc_gpu(const NvnTexture *t, TexBackend *b, const uint8_t *base, uint32_t layers, uint32_t first,
+                            uint32_t levels, uint64_t layer_size, bool linear) {  // (levels first to levels - 1)
     if (!vk_astc_gpu_ready()) return false;
     uint32_t bw = b->astc_bw, bh = b->astc_bh;
     uint64_t in_sz = 0, out_sz = 0;
-    for (uint32_t lv = 0; lv < levels; lv++) {
+    for (uint32_t lv = first; lv < levels; lv++) {
         LevelLayout l = tegra_level(&t->layout, lv);
         if (l.wb != (l.w + bw - 1) / bw || l.hb < (l.h + bh - 1) / bh) return false;  // (the decoders' block rows)
         in_sz += (uint64_t)l.wb * l.hb * 16;
@@ -1115,7 +1117,7 @@ static bool upload_astc_gpu(NvnTexture *t, TexBackend *b, const uint8_t *base, u
     vk_astc_gpu_bind(cb, w.buf, w.off, in_sz + out_sz);
     uint64_t in = 0, out = in_sz;
     for (uint32_t layer = 0; layer < layers; layer++) {
-        for (uint32_t lv = 0; lv < levels; lv++) {
+        for (uint32_t lv = first; lv < levels; lv++) {
             LevelLayout l = tegra_level(&t->layout, lv);
             const uint8_t *src = base + layer * layer_size + l.offset;
             uint8_t *blocks = (uint8_t *)s.ptr + in;
@@ -1136,7 +1138,7 @@ static bool upload_astc_gpu(NvnTexture *t, TexBackend *b, const uint8_t *base, u
     vk_astc_gpu_barrier(cb);
     out = in_sz;
     for (uint32_t layer = 0; layer < layers; layer++) {
-        for (uint32_t lv = 0; lv < levels; lv++) {
+        for (uint32_t lv = first; lv < levels; lv++) {
             LevelLayout l = tegra_level(&t->layout, lv);
             VkBufferImageCopy rg = {.bufferOffset = w.off + out, .bufferRowLength = l.w, .bufferImageHeight = l.h,
                                     .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, lv, layer, 1},
@@ -1147,6 +1149,97 @@ static bool upload_astc_gpu(NvnTexture *t, TexBackend *b, const uint8_t *base, u
         }
     }
     return true;
+}
+
+// ---- A texture's largest levels a few frames later (issue #160, the stutter at a new room's door)
+// The frame that first shows a room draws 10 to 25 MB of new textures. Unpacking them is the GPU's work, over 40 ms of a
+// Steam Deck's: two or three frames came late at a door. Three quarters of that is each texture's largest level, which a
+// small screen seldom reads. So on a GPU that shares the system's memory, once a frame's first draws have unpacked
+// LATE_WHOLE bytes, the textures after them start without their largest level, and past LATE_ONE without their two
+// largest; the views start at the levels that are there (vk_view). vk_textures_late adds the others over the next
+// frames, LATE_RATE bytes unpacked a second, the smaller ones first. LARECOMP_TEX_LATE=0: all at once; =1: on any GPU.
+#define LATE_WHOLE (6 << 20)
+#define LATE_ONE (12 << 20)
+#define LATE_RATE (480.0 * (1 << 20))
+typedef struct { TexBackend *b; NvnTexture t; } Late;  // (t: a copy, for its layout and address: of the textures that
+static Late *late;                                     // share b, this one may be destroyed first)
+static int nlate, late_cap;
+static pthread_mutex_t late_lock = PTHREAD_MUTEX_INITIALIZER;  // (the game's threads destroy textures)
+
+static uint32_t late_levels(TexBackend *b, uint32_t layers, uint32_t levels) {  // (how many of them can wait)
+    static int on = -1;
+    if (on < 0) on = getenv("LARECOMP_TEX_LATE") ? atoi(getenv("LARECOMP_TEX_LATE"))
+                                                 : g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    static uint64_t frame, spent;
+    if (frame != vk_frame_counter()) frame = vk_frame_counter(), spent = 0;
+    uint64_t size = (uint64_t)b->width * b->height * layers * 4;
+    uint32_t n = 0;
+    if (on && b->base_type == VK_IMAGE_VIEW_TYPE_2D && !b->dynamic && levels > 4 && size >= 512 * 512 * 4)
+        n = spent < LATE_WHOLE ? 0 : spent < LATE_ONE ? 1 : 2;
+    spent += (size >> (2 * n)) * 4 / 3;
+    return n;
+}
+
+static void late_add(const NvnTexture *t, TexBackend *b, uint32_t n) {
+    pthread_mutex_lock(&late_lock);
+    if (nlate == late_cap) late = realloc(late, (late_cap = late_cap ? late_cap * 2 : 256) * sizeof *late);
+    late[nlate].b = b, late[nlate++].t = *t;
+    b->late = (uint8_t)n;
+    pthread_mutex_unlock(&late_lock);
+}
+
+static void late_drop(int i) { memmove(&late[i], &late[i + 1], (size_t)(--nlate - i) * sizeof *late); }
+
+static void late_forget(TexBackend *b) {  // (destroyed, or about to be uploaded again)
+    if (!b->late) return;
+    pthread_mutex_lock(&late_lock);
+    for (int i = 0; i < nlate; i++) if (late[i].b == b) { late_drop(i); break; }
+    b->late = 0;
+    pthread_mutex_unlock(&late_lock);
+}
+
+static uint64_t late_level(Late *l) {  // (late_lock held) the next larger level; its bytes
+    TexBackend *b = l->b;
+    uint32_t lv = b->late - 1u;
+    if (!upload_astc_gpu(&l->t, b, (const uint8_t *)(uintptr_t)l->t.addr, 1, lv, lv + 1, tegra_layer_size(&l->t.layout), false))
+        b->uploaded = false;  // (not again after the first time: uploaded anew, whole)
+    b->late = (uint8_t)lv;
+    return (uint64_t)(b->width >> lv) * (b->height >> lv) * 4;
+}
+
+void vk_tex_whole(TexBackend *b) {  // (a copy reads it, or a view of its largest levels alone: they can't wait)
+    if (!b->late) return;
+    pthread_mutex_lock(&late_lock);
+    for (int i = 0; i < nlate; i++)
+        if (late[i].b == b) {
+            while (b->late) late_level(&late[i]);
+            late_drop(i);
+            break;
+        }
+    pthread_mutex_unlock(&late_lock);
+}
+
+void vk_textures_late(void) {  // (the render thread, after each frame)
+    static uint64_t last;
+    static double credit;
+    static int log = -1;  // (debug) LARECOMP_LOG_TEX_LATE=1
+    if (log < 0) log = getenv("LARECOMP_LOG_TEX_LATE") != NULL;
+    uint64_t now = SDL_GetTicksNS();
+    double took = fmin((now - last) / 1e9, 0.05);
+    last = now;
+    if (!nlate) { credit = 0; return; }
+    credit = fmin(credit + LATE_RATE * took, LATE_RATE / 30);
+    pthread_mutex_lock(&late_lock);
+    int n = 0;
+    for (int lv = 2; lv > 0; lv--)
+        for (int i = 0; i < nlate && credit > 0;) {
+            if (late[i].b->late != lv) { i++; continue; }
+            credit -= (double)late_level(&late[i]), n++;
+            if (late[i].b->late) i++;
+            else late_drop(i);
+        }
+    if (log) LOG("[late] frame %llu: %d levels, %d textures without theirs yet\n", (unsigned long long)vk_frame_counter(), n, nlate);
+    pthread_mutex_unlock(&late_lock);
 }
 
 // (debug) LARECOMP_DUMP_SMALL_TEX=<n>: level 0 of every texture up to n x n the first time its contents are seen,
@@ -1439,6 +1532,7 @@ static void upload_texture_(NvnTexture *t, TexBackend *b) {
     b->data_hash = h;
     b->uploaded = true;
 upload:
+    late_forget(b);
     if ((b->mod || b->mod_img || b->suit || texmods_active() || suitmods_candidate(t->width, t->height, t->format)) &&
         mod_upload(t, b, base, sparse))
         return;
@@ -1451,7 +1545,13 @@ upload:
     uint32_t levels = t->layout.levels < b->levels ? t->layout.levels : b->levels;
     if (dump_small < 0) dump_small = getenv("LARECOMP_DUMP_SMALL_TEX") ? atoi(getenv("LARECOMP_DUMP_SMALL_TEX")) : 0;
     bool dumping = dump_small && (int)t->width <= dump_small && (int)t->height <= dump_small;
-    if (b->astc_bw && !dumping && upload_astc_gpu(t, b, base, layers, levels, layer_size, linear)) return;
+    if (b->astc_bw && !dumping) {
+        uint32_t first = sparse || linear ? 0 : late_levels(b, layers, levels);
+        if (upload_astc_gpu(t, b, base, layers, first, levels, layer_size, linear)) {
+            if (first) late_add(t, b, first);
+            return;
+        }
+    }
     for (uint32_t layer = 0; layer < layers; layer++) {
         for (uint32_t lv = 0; lv < levels; lv++) {
             LevelLayout l = tegra_level(&t->layout, lv);
@@ -1693,6 +1793,11 @@ VkImageView vk_view(NvnTexture *t, const NvnTextureView *v, bool has_view, bool 
     if (lv0 + nlv > b->levels) nlv = b->levels - lv0;
     if (ly0 >= b->layers) ly0 = b->layers - 1;
     if (ly0 + nly > b->layers) nly = b->layers - ly0;
+    if (b->late > lv0 && !render) {  // (its largest levels are still to come)
+        uint32_t skip = b->late - lv0;
+        if (nlv > skip) lv0 += skip, nlv -= skip;
+        else vk_tex_whole(b);  // (a view of just those)
+    }
     if (render) {
         VkImageViewType type = b->base_type == VK_IMAGE_VIEW_TYPE_3D ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
         // 3D: storage images only (exec.c image_view asks with the shader's type) - the volumetric fog volume. It got

@@ -293,6 +293,74 @@ void vk_device_fault_report(void) {
             (unsigned long long)vend[i].vendorFaultData);
 }
 
+// ---- Memory blocks made ahead (issue #160: the stutter at a new room's door on a Steam Deck)
+// On a GPU that shares the system's memory the driver clears what it hands out: a 32 MB block took 12 to 25 ms of the
+// render thread, and a door needs two to four. So a thread keeps a few of each kind the game has been using, and the
+// allocator (its vkAllocateMemory is spare_allocate) takes one of those. They're made again once no block was needed for
+// a while, so the thread doesn't work against the very frames it's for; with little memory left none are, and one that
+// can't be had otherwise frees them. LARECOMP_SPARE_BLOCKS=<n>: that many, on any GPU; 0: none.
+static struct {
+    VkDeviceMemory mem[VK_MAX_MEMORY_TYPES][8];
+    int n[VK_MAX_MEMORY_TYPES], asked[VK_MAX_MEMORY_TYPES];
+    int keep;
+    VkDeviceSize size;
+    uint64_t last;  // when a block was last asked for
+} spare;
+static pthread_mutex_t spare_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t spare_asked = PTHREAD_COND_INITIALIZER;
+
+static VKAPI_ATTR VkResult VKAPI_CALL spare_allocate(VkDevice dev, const VkMemoryAllocateInfo *ai,
+                                                     const VkAllocationCallbacks *cb, VkDeviceMemory *mem) {
+    if (ai->allocationSize == spare.size && !ai->pNext) {
+        uint32_t t = ai->memoryTypeIndex;
+        pthread_mutex_lock(&spare_lock);
+        spare.last = SDL_GetTicksNS();
+        spare.asked[t]++;
+        bool got = spare.n[t] > 0;
+        if (got) *mem = spare.mem[t][--spare.n[t]];
+        pthread_cond_signal(&spare_asked);
+        pthread_mutex_unlock(&spare_lock);
+        if (got) return VK_SUCCESS;
+    }
+    VkResult r = vkAllocateMemory(dev, ai, cb, mem);
+    if (r != VK_ERROR_OUT_OF_DEVICE_MEMORY && r != VK_ERROR_OUT_OF_HOST_MEMORY) return r;
+    pthread_mutex_lock(&spare_lock);
+    spare.keep = 0;
+    for (int t = 0; t < VK_MAX_MEMORY_TYPES; t++)
+        while (spare.n[t]) vkFreeMemory(dev, spare.mem[t][--spare.n[t]], NULL);
+    pthread_mutex_unlock(&spare_lock);
+    return vkAllocateMemory(dev, ai, cb, mem);
+}
+
+static void *spare_thread(void *arg) {
+    (void)arg;
+    const VkPhysicalDeviceMemoryProperties *mp;
+    vmaGetMemoryProperties(g_vk.vma, &mp);
+    pthread_mutex_lock(&spare_lock);
+    for (;;) {
+        int t = 0;  // (a kind asked for more than once that's short of its spares)
+        while (t < (int)mp->memoryTypeCount && !(spare.asked[t] > 1 && spare.n[t] < spare.keep)) t++;
+        if (t == (int)mp->memoryTypeCount) { pthread_cond_wait(&spare_asked, &spare_lock); continue; }
+        uint64_t quiet = SDL_GetTicksNS() - spare.last;
+        pthread_mutex_unlock(&spare_lock);
+        bool wait = quiet < 300000000ull;
+        VkDeviceMemory m = VK_NULL_HANDLE;
+        if (!wait) {
+            VmaBudget bud[VK_MAX_MEMORY_HEAPS];
+            vmaGetHeapBudgets(g_vk.vma, bud);
+            const VmaBudget *h = &bud[mp->memoryTypes[t].heapIndex];
+            VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = spare.size, .memoryTypeIndex = (uint32_t)t};
+            if (h->usage + 16 * spare.size > h->budget || vkAllocateMemory(g_vk.dev, &ai, NULL, &m) != VK_SUCCESS) wait = true;
+        }
+        if (wait) SDL_Delay(100);
+        pthread_mutex_lock(&spare_lock);
+        if (!m) continue;
+        if (spare.n[t] < spare.keep) spare.mem[t][spare.n[t]++] = m;
+        else vkFreeMemory(g_vk.dev, m, NULL);  // (no more of them: memory ran out meanwhile)
+    }
+    return NULL;
+}
+
 static void create_device(void) {
     uint32_t ne = 0;
     vkEnumerateDeviceExtensionProperties(g_vk.phys, NULL, &ne, NULL);
@@ -596,8 +664,9 @@ static void create_device(void) {
 
     VmaAllocatorCreateInfo ai = {.physicalDevice = g_vk.phys, .device = g_vk.dev, .instance = g_vk.inst,
                                  .vulkanApiVersion = g_vk.api, .flags = budget_ext ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT : 0};
+    VmaVulkanFunctions vf = {0};
 #ifdef VKGL
-    VmaVulkanFunctions vf = {.vkGetInstanceProcAddr = vkGetInstanceProcAddr, .vkGetDeviceProcAddr = vkGetDeviceProcAddr};
+    vf.vkGetInstanceProcAddr = vkGetInstanceProcAddr, vf.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
     ai.pVulkanFunctions = &vf;
 #endif
     // LARECOMP_VK_VRAM_MB=<n>: the device-local heaps hold n MB at most (VMA's heap size limit), as on a card with less
@@ -612,7 +681,22 @@ static void create_device(void) {
         ai.pHeapSizeLimit = heap_limit;
         LOG("[vk] LARECOMP_VK_VRAM_MB: device-local heaps limited to %s MB\n", getenv("LARECOMP_VK_VRAM_MB"));
     }
+    // On a GPU that shares the system's memory the driver clears what it hands out: a block of the allocator's usual
+    // 256 MB took 30 to 50 ms of a Steam Deck's render thread, at a door or in the middle of a room (issue #160).
+    // 32 MB blocks come eight times as often, some of them ahead (spare_thread). LARECOMP_VMA_BLOCK_MB=<n>: that size.
+    bool shared = g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    if (shared) ai.preferredLargeHeapBlockSize = 32ull << 20;
+    if (getenv("LARECOMP_VMA_BLOCK_MB")) ai.preferredLargeHeapBlockSize = (VkDeviceSize)atoi(getenv("LARECOMP_VMA_BLOCK_MB")) << 20;
+    spare.keep = getenv("LARECOMP_SPARE_BLOCKS") ? SDL_clamp(atoi(getenv("LARECOMP_SPARE_BLOCKS")), 0, 8) : shared ? 3 : 0;
+    spare.size = ai.preferredLargeHeapBlockSize;
+    bool spares = spare.keep && spare.size && !g_vk.gl;
+    if (spares) vf.vkAllocateMemory = spare_allocate, ai.pVulkanFunctions = &vf;
     VK_CHECK(vmaCreateAllocator(&ai, &g_vk.vma));
+    if (spares) {
+        pthread_t t;
+        pthread_create(&t, NULL, spare_thread, NULL);
+        pthread_detach(t);
+    }
     {   // (the memory the GPU has, as the driver gives it, and the PC's: running out of either ended the game in #201
         // and #202)
         const VkPhysicalDeviceMemoryProperties *mp;
@@ -1078,6 +1162,7 @@ void vk_game_rect(float r[4]) {
     if (r[2] <= 0 || r[3] <= 0) r[0] = r[1] = 0, r[2] = r[3] = 1;  // (nothing presented yet)
 }
 
+static void stop_at_close(void);
 void backend_present(NvnTexture *t);
 void backend_represent(void) {
     if (g_last_presented) backend_present(g_last_presented);
@@ -1085,6 +1170,7 @@ void backend_represent(void) {
 }
 
 void backend_present(NvnTexture *t) {
+    stop_at_close();
     g_last_presented = t;
     TexBackend *b = vk_tex(t, true);
     b->presented = true;
@@ -1179,6 +1265,8 @@ void backend_present(NvnTexture *t) {
     g_frame_counter++;
     extern void vk_pace_frame(void);
     vk_pace_frame();  // (exec.c: the game's 30 fps mode when frames don't fit 60)
+    extern void vk_textures_late(void);
+    vk_textures_late();  // (textures.c: the largest levels of textures just come into view)
     extern void vk_readbacks_poll(void);
     vk_readbacks_poll();  // (exec.c: texture -> buffer copies whose submissions are done, into guest memory)
     extern void input_frame(uint64_t frame);
@@ -1187,7 +1275,9 @@ void backend_present(NvnTexture *t) {
     if (slow_ms < 0) slow_ms = getenv("LARECOMP_SLOW_FRAME_MS") ? atol(getenv("LARECOMP_SLOW_FRAME_MS")) : 0;
     static long slow_until = -1;  // LARECOMP_SLOW_FRAME_UNTIL=<frame>: the stall ends there (frame pacing recovery tests)
     if (slow_until < 0) slow_until = getenv("LARECOMP_SLOW_FRAME_UNTIL") ? atol(getenv("LARECOMP_SLOW_FRAME_UNTIL")) : 0;
-    if (slow_ms > 0 && total_frames > 2600 && (!slow_until || (long)total_frames < slow_until)) SDL_Delay((Uint32)slow_ms);
+    static long slow_from = -1;  // LARECOMP_SLOW_FRAME_FROM=<frame> (2600)
+    if (slow_from < 0) slow_from = getenv("LARECOMP_SLOW_FRAME_FROM") ? atol(getenv("LARECOMP_SLOW_FRAME_FROM")) : 2600;
+    if (slow_ms > 0 && (long)total_frames > slow_from && (!slow_until || (long)total_frames < slow_until)) SDL_Delay((Uint32)slow_ms);
     extern void fnprof_frame(uint64_t frame);
     fnprof_frame(total_frames);
     extern void reboot_test_frame(uint64_t frame);  // runtime/main.c (LARECOMP_REBOOT_AT)
@@ -1278,6 +1368,21 @@ void backend_present(NvnTexture *t) {
 // ================================================================== UI thread
 void vk_exec_init(void);
 void vk_shaders_init(void);
+
+// The window closed: the game's render thread stops at its next frame before exit() begins (issue #160: exit() had taken
+// Steam's overlay layer down while the game still presented through it - a crash report at every close on a Deck).
+static _Atomic int g_closing;  // 1: asked, 2: stopped
+static void stop_at_close(void) {  // (the render thread, holding nothing)
+    if (!g_closing) return;
+    g_closing = 2;
+    for (;;) SDL_Delay(1000);
+}
+
+static void close_game(void) {
+    g_closing = 1;
+    for (int i = 0; i < 100 && g_closing != 2; i++) SDL_Delay(5);  // (half a second at most: it may be stuck itself)
+    exit(0);
+}
 
 // exit() from any thread: let the GPU finish, keep the pipeline cache, then end the process without the DLL
 // teardown (driver / validation-layer threads can stall it for minutes while the game's threads still run).
@@ -1539,7 +1644,7 @@ int ui_run(void) {
         if (got) do {
             if (e.type == SDL_EVENT_QUIT) {
                 LOG("window closed\n");
-                exit(0);
+                close_game();
             }
             if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST || e.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
                 LOG("[window] focus %s (frame %llu)\n", e.type == SDL_EVENT_WINDOW_FOCUS_LOST ? "lost" : "gained",

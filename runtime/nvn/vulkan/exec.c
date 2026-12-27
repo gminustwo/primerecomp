@@ -3010,6 +3010,15 @@ static bool pre_old_tables(const ProgIn *in) {
     return false;
 }
 
+// A program get_program would make on this device: the record keeps its programs when the graphics card or the Graphics
+// API changes, and the shipped list has them for every device. A geometry shader runs one way or the other, and only a
+// device whose vertex shaders can pick the layer takes that kind (a GTX 700 in OpenGL can't: its driver refused them at
+// each pre-load, issue #139).
+static bool prog_for_device(const RecProg *r) {
+    if (r->vkey.layer_attr && !g_vk.output_layer) return false;
+    return r->nstages == 2 || (r->gs && g_vk.geometry) || (r->emul && !g_vk.geometry);
+}
+
 static atomic_bool pre_running;
 static atomic_int pre_done, pre_total;  // its steps: programs translated and compiled, pipelines built
 
@@ -3166,7 +3175,7 @@ static void shader_list_seed(void) {
         if (at + ns * sizeof(ListLoc) > n) break;
         memcpy(lp[i].loc, b + at, ns * sizeof(ListLoc));
         at += ns * sizeof(ListLoc);
-        bool fits = lp[i].r.nstages == 2 || (lp[i].r.gs && g_vk.geometry) || (lp[i].r.emul && !g_vk.geometry);
+        bool fits = prog_for_device(&lp[i].r);
         pthread_mutex_lock(&rec_lock);
         bool had = set_has(&rec_progs, lp[i].r.ckey);
         pthread_mutex_unlock(&rec_lock);
@@ -3278,12 +3287,12 @@ static void *preload_thread(void *arg) {
     for (pre_cap = 16; pre_cap < (size_t)pp.np * 2; pre_cap *= 2) {}
     pre_tab = calloc(pre_cap, sizeof *pre_tab);
     pre_all = malloc((pp.np ? pp.np : 1) * sizeof *pre_all);
-    int nold = 0;
+    int nold = 0, nother = 0;
     for (int i = 0; i < pp.np; i++) {
         PreProg *o = pp.progs[i];
-        bool old = pre_old_tables(&o->in);
-        nold += old;
-        if (old || pre_lookup(o->in.r.ckey)) {  // (or recorded twice: two processes at once)
+        bool other = !prog_for_device(&o->in.r), old = !other && pre_old_tables(&o->in);
+        nold += old, nother += other;
+        if (old || other || pre_lookup(o->in.r.ckey)) {  // (or recorded twice: two processes at once)
             for (int k = 0; k < 3; k++) free((void *)o->in.code[k]);
             free(o);
             continue;
@@ -3301,6 +3310,7 @@ static void *preload_thread(void *arg) {
         o->prog = t;
     }
     free(pp.progs);
+    if (nother) LOG("[shader] pre-load: %d recorded programs for another kind of device left out\n", nother);
     if (nold) LOG("[shader] pre-load: %d recorded programs from before jump tables were read left out\n", nold);
     int npipes = 0;
     U64Set seen = {0};
@@ -3383,18 +3393,21 @@ void vk_preload_exit(void) {  // (exit: the game closed during the pre-load - no
 // ================================================================== feedback snapshots
 static NvnTexture *feedback_tex[4];
 static VkImageView feedback_view[4];
+static bool feedback_small[4];  // (at the game's size, not the render resolution's: shrink_inputs)
 static int nfeedback;
 static uint64_t g_cur_fs_hash, g_cur_fs_addr;  // (the fragment shader of the current draw: hash of its code, code address)
 static NvnTexture *snap_tex[8];
 static bool snap_ok[8];
 static const char *snap_why[8];
 static const char *snap_reason = "?";
+static NvnTexture *small_tex[4];  // (shrink_inputs: these have a copy as they are now)
 static void snapshots_invalidate(NvnTexture *t) {
+    for (int i = 0; i < 4; i++) if (!t || small_tex[i] == t) small_tex[i] = NULL;
     for (int i = 0; i < 8; i++) if ((!t || snap_tex[i] == t) && snap_ok[i]) { snap_ok[i] = false; snap_why[i] = snap_reason; }
 }
 
 typedef struct { NvnTexture *key; TexBackend copy; } Snap;
-static Snap snaps[16];
+static Snap snaps[32];
 static int nsnaps;
 
 // A bindless handle (TEX.B, SUST): the constant buffer word the shader read it from. Hardware cbuf c >= 3 is the game's
@@ -3436,7 +3449,7 @@ static TexBackend *snapshot_image(NvnTexture *t, TexBackend *src) {
     Snap *s = NULL;
     for (int i = 0; i < nsnaps; i++) if (snaps[i].key == t) s = &snaps[i];
     if (!s) {
-        if (nsnaps == 16) { static int rr; s = &snaps[rr++ & 15]; } else s = &snaps[nsnaps++];
+        if (nsnaps == 32) { static int rr; s = &snaps[rr++ & 31]; } else s = &snaps[nsnaps++];
         s->key = t;
     }
     TexBackend *d = &s->copy;
@@ -3450,7 +3463,7 @@ static TexBackend *snapshot_image(NvnTexture *t, TexBackend *src) {
         VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = src->format,
                                 .extent = {src->width, src->height, 1}, .mipLevels = 1, .arrayLayers = 1,
                                 .samples = (VkSampleCountFlagBits)src->samples, .tiling = VK_IMAGE_TILING_OPTIMAL,
-                                .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT};
+                                .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
         VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
         VK_CHECK(vmaCreateImage(g_vk.vma, &ci, &ai, &d->image, &d->mem, NULL));
         d->format = src->format; d->width = src->width; d->height = src->height; d->depth = 1; d->layers = 1; d->levels = 1;
@@ -3692,6 +3705,7 @@ static void resolve_feedback(Prog *pr) {
             static const VkComponentMapping id = {0};
             if (!nosnap && si >= 0 && (snap_ok[si] || self_write) && existing) {
                 feedback_tex[nfeedback] = t;
+                feedback_small[nfeedback] = false;
                 feedback_view[nfeedback++] = vk_image_view(&existing->copy, VK_IMAGE_VIEW_TYPE_2D, src->format, 0, 1, 0, 1, id, sa);
                 continue;
             }
@@ -3715,11 +3729,71 @@ static void resolve_feedback(Prog *pr) {
                 cb = vk_cmd();
             }
             feedback_tex[nfeedback] = t;
+            feedback_small[nfeedback] = false;
             feedback_view[nfeedback++] = vk_image_view(dst, VK_IMAGE_VIEW_TYPE_2D, src->format, 0, 1, 0, 1, id, sa);
             if (si < 0) { static int rr; si = rr++ & 7; snap_tex[si] = t; }
             snap_ok[si] = true;
             st.rt_dirty = true;
         }
+}
+
+// The glow and the exposure start from the lit picture drawn small: 400x225, and 1024x512 (each then halved further).
+// Those stay at the game's size (textures.c tex_scalable) while the picture is as large as the display, so with samples
+// placed for a 1600x900 one that first step skipped texels: it shrank the picture 6.4 times at 1440p and 12.8 at 200% of
+// it, not 4. Small lights fell between the samples in one frame and not in the next, and their glow flickered (issue
+// #155, the light strings at the frigate's start). So a pass at the game's size reads the lit picture at the game's size
+// too: averaged down, halved at most at a time. LARECOMP_NO_SMALL_INPUTS=1: as it is.
+#define FMT_LIT 0x3f  // (R11G11B10F)
+#define SMALL_KEY 1   // (the finished copy; the halved ones on the way follow)
+static void shrink_inputs(Prog *pr) {
+    static int off = -1;
+    if (off < 0) off = getenv("LARECOMP_NO_SMALL_INPUTS") != NULL;
+    NvnTexture *rt = st.rt.ncolor > 0 ? st.rt.color[0] : NULL;
+    if (off || !rt || rt->target != 1 || rt->format != FMT_LIT) return;
+    if (vk_tex(rt, true)->scalable) return;
+    for (int i = 0; i < pr->fi->ntex; i++) {
+        NvnTexture *t = shader_texture_object(1, &pr->fi->tex[i]);
+        if (!t || nfeedback == 4 || t->target != 1 || t->format != FMT_LIT || t->width <= rt->width || is_attachment(t)) continue;
+        TexBackend *src = vk_tex(naliases ? alias_read(t) : t, false);
+        if (!src->scalable || src->samples > 1 || src->aspect != VK_IMAGE_ASPECT_COLOR_BIT || src->sx < 1.05f) continue;
+        bool have = false;
+        for (int k = 0; k < nfeedback; k++) have |= feedback_tex[k] == t;
+        if (have) continue;
+        static const VkComponentMapping id = {0};
+        NvnTexture *key = t;  // (each step's image is kept under a key of its own, past the texture's)
+        TexBackend *d = NULL;
+        for (int k = 0; k < 4; k++)
+            if (small_tex[k] == t)
+                for (int n = 0; n < nsnaps; n++)
+                    if (snaps[n].key == (NvnTexture *)((char *)t + SMALL_KEY) && snaps[n].copy.image) d = &snaps[n].copy;
+        if (!d) {
+            vk_end_pass();  // (first: a new image's layout barrier can't go inside a pass)
+            if (ct_on()) LOG("[ct] %p %ux%u averaged down to %ux%u\n", (void *)t, src->width, src->height, t->width, t->height);
+            TexBackend *from = src;
+            for (int step = 1; from->width > t->width; step++, from = d) {
+                TexBackend like = *src;
+                bool last = from->width <= 2 * t->width;
+                like.width = last ? t->width : from->width / 2;
+                like.height = last ? t->height : from->height / 2;
+                key = (NvnTexture *)((char *)t + (last ? SMALL_KEY : SMALL_KEY + step));
+                d = snapshot_image(key, &like);
+                VkCommandBuffer cb = vk_cmd();
+                vk_full_barrier(cb);
+                gp_mark(cb, "averaged %ux%u to %ux%u", from->width, from->height, d->width, d->height);
+                VkImageBlit bl = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                                  .srcOffsets = {{0}, {(int32_t)from->width, (int32_t)from->height, 1}},
+                                  .dstOffsets = {{0}, {(int32_t)d->width, (int32_t)d->height, 1}}};
+                vkCmdBlitImage(cb, from->image, VK_IMAGE_LAYOUT_GENERAL, d->image, VK_IMAGE_LAYOUT_GENERAL, 1, &bl, VK_FILTER_LINEAR);
+            }
+            if (!d) continue;
+            st.rt_dirty = true;
+            static int rr;
+            small_tex[rr++ & 3] = t;
+        }
+        feedback_tex[nfeedback] = t;
+        feedback_small[nfeedback] = true;
+        feedback_view[nfeedback++] = vk_image_view(d, VK_IMAGE_VIEW_TYPE_2D, d->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_COLOR_BIT);
+    }
 }
 
 // ================================================================== resource binding
@@ -4959,6 +5033,7 @@ static void texture_info_elem(int stage, const ShaderTexture *st_, uint32_t elem
             for (int k = 0; k < nfeedback; k++)
                 if (e->tex == feedback_tex[k] && (st_->type == TEXTYPE_2D || st_->type == TEXTYPE_2D_ARRAY)) {
                     view = feedback_view[k];
+                    if (feedback_small[k]) sc[0] = sc[1] = 1;
                     if (st_->type == TEXTYPE_2D_ARRAY) view = vk_dummy_view(TEXTYPE_2D_ARRAY);  // (2D snapshot as array: rare)
                 }
         }
@@ -6101,6 +6176,7 @@ static void draw_(CmdRec *r, bool indexed) {
     if (ct_on()) ct_draw(pr, "draw");
     alias_draw_check();
     resolve_feedback(pr);
+    shrink_inputs(pr);
     snap_reason = "draw-depthwrite";
     if (st.rt.depth && st.ds[0] && st.ds[1]) snapshots_invalidate(st.rt.depth);
     snap_reason = "draw-colorwrite";
@@ -6886,6 +6962,7 @@ static void copy_texture_to_buffer(const TexRefRec *src, uint64_t dst) {
     copy_region_dims(t, src, &fi, rg, &level, &row, &img);
     if (!fi || !fi->bpb || fi->bpb == 3 || row % fi->bpb) return;
     TexBackend *b = vk_tex(t, false);
+    vk_tex_whole(b);
     float tsx, tsy;
     renderer_texture_scale(t, &tsx, &tsy);
     VkCommandBuffer cb = vk_cmd();
@@ -6971,6 +7048,7 @@ static void copy_texture(const TexRefRec *src, const TexRefRec *dst, uint64_t fl
     dl_note("copy texture %ux%u f%#x -> %ux%u f%#x (%p -> %p)", st_->width, st_->height, st_->format, dt->width, dt->height,
             dt->format, (void *)st_, (void *)dt);
     TexBackend *s = vk_tex(st_, false), *d = vk_tex(dt, true);
+    vk_tex_whole(s);
     renderer_mark_gpu_owned(dt);
     if (renderer_texture_presented(dt) && st_->width == dt->width && st_->height == dt->height) renderer_texture_mark_presented(st_);
     renderer_texture_first_write(dt);
@@ -7456,10 +7534,17 @@ static bool dlss_inverted(void) {
     return v == 2;
 }
 
+// A temporal upscaler can take the image b to ow x oh: it scales up, or keeps the size, never down
+static bool dlss_fits(const TexBackend *b, uint32_t ow, uint32_t oh) {
+    return tu_kind() && b->samples == 1 && b->width >= 64 && b->height >= 64 && ow >= b->width && oh >= b->height;
+}
+
 // Once per presented frame, after the post passes: the frame's state starts over
 static void dlss_frame_end(const TexBackend *b, uint32_t ow, uint32_t oh) {
     dl.w = b->width; dl.h = b->height; dl.ow = ow; dl.oh = oh;
-    dl.ready = dlss_wanted() && dlss_depth_for(b) != NULL && !dl.broken;
+    // (jitter only for a frame the upscaler takes: with an image larger than its place in the window - 1440p in a
+    // window 1377 pixels tall - the scaling filter showed the jittered frames as they were, and the picture shook, issue #211)
+    dl.ready = dlss_fits(b, ow, oh) && dlss_depth_for(b) != NULL && !dl.broken;
     dl.jx = dl.jy = 0;
     dl.depth = NULL; dl.drawn = false; dl.inv = dl.norm = 0; dl.snap_valid = false; dl.jit_done = false;
     memcpy(dl.vp_prev, dl.vp, sizeof dl.vp);
@@ -7480,8 +7565,7 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
     // AA) when it is ready and the frame has its depth; else (menus, movies) SMAA if chosen, and FSR 1 for an upscale
     // unless Bilinear is chosen
     int tk = tu_kind();
-    TexBackend *dsrc = tk && b->samples == 1 && b->width >= 64 && b->height >= 64 && ow >= b->width && oh >= b->height
-                           ? dlss_depth_for(b) : NULL;
+    TexBackend *dsrc = dlss_fits(b, ow, oh) ? dlss_depth_for(b) : NULL;
     bool dlss = dsrc != NULL;  // (any temporal upscaler: tk says which)
     bool smaa = g_settings.antialias == AA_SMAA && !dlss;
     // the scaling filter (FILTER_*; -1 none: the same size, Bilinear - the present samples it so - or a temporal

@@ -234,12 +234,14 @@ typedef struct TexBackend {
     struct ModImage *mod_img;
     // video memory (textures.c vram_count): the image's allocation, its kind (VRAM_*), whether it's in system memory
     // and, for ASTC unpacked to RGBA8, the game's packed size
+    uint8_t late;  // its largest levels still to be unpacked (textures.c vk_textures_late): views start below them
     uint64_t vram_size, vram_packed;
     uint8_t vram_kind;
     bool vram_host;
 } TexBackend;
 
 TexBackend *vk_tex(NvnTexture *t, bool for_render);  // backend image (uploads CPU contents unless for_render)
+void vk_tex_whole(TexBackend *b);  // the levels vk_textures_late still owes it, now
 VkFormat vk_format(uint32_t nvn_format);
 // View of t (optionally through an NVN texture view) for rendering or sampling.
 VkImageView vk_view(NvnTexture *t, const NvnTextureView *v, bool has_view, bool render, int want_textype);
