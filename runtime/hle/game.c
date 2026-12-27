@@ -847,6 +847,73 @@ static bool muzzle_gen(uint64_t g) {  // one of the flash module's systems (acti
     return r;
 }
 
+// ---- Effects that follow something, above 60 fps (issue #198: the charge ball trailing the arm cannon)
+// A particle system places itself and its particles in its frames, a whole 1/60 s each (above). What it's attached to
+// moves it every tick through CParticleGen::SetExternalTranslation and SetExternalRotation - the gun its charge ball
+// and glows (CGunWeaponMP1::UpdateGunFx), enemies and objects theirs - but the system reads that only in a frame: at
+// 144 every 2-3 ticks, and in between it was drawn where its last one had left it, trailing the cannon in a turn. Above
+// 60 fps an update without a frame now places a system that was moved: the game's own CElementGen::
+// HACK_ForceUpdateSysAndEmitter (its place, from what it's attached to) and HACK_ForceUpdateRenderState (what's drawn),
+// child systems too. Time, emission and the particles' own motion still go by its frames. LARECOMP_FOLLOW_FX=0: off.
+static GuestFn g_set_ext_pos, g_set_ext_rot;
+static uint64_t g_force_sys, g_force_render, g_elementgen_vt;
+static struct { _Atomic uint64_t gen; float pos[3], rot[4]; bool moved; } g_fx_at[1024];
+
+static bool follow_fx_on(void) {
+    static int on = -1;
+    if (on < 0) on = !getenv("LARECOMP_FOLLOW_FX") || atoi(getenv("LARECOMP_FOLLOW_FX"));
+    return on && g_force_sys && g_force_render && rt_sim_step_bits(0) != 0x3c888889u && game_frame_rate() > 60;
+}
+
+static int fx_slot(uint64_t g, bool take) {
+    uint32_t h = (uint32_t)((g * 0x9E3779B97F4A7C15ull) >> 54);  // (10 bits)
+    for (int i = 0; i < 8; i++) {
+        uint32_t s = (h + i) & 1023;
+        uint64_t was = g_fx_at[s].gen;
+        if (was == g) return (int)s;
+        if (!was && take && atomic_compare_exchange_strong(&g_fx_at[s].gen, &was, g)) return (int)s;
+    }
+    if (!take) return -1;
+    g_fx_at[h].gen = g;  // (a full run: the first slot is taken over)
+    return (int)h;
+}
+
+static void fx_moved(uint64_t g, uint64_t v, bool rot) {
+    if (!follow_fx_on() || !GUEST_PTR_OK(g) || v < GUEST_LO || v >= GUEST_HI || LD64(g) != g_elementgen_vt) return;
+    int s = fx_slot(g, true);
+    float *last = rot ? g_fx_at[s].rot : g_fx_at[s].pos;
+    size_t n = rot ? 16 : 12;
+    if (!memcmp(last, (const void *)(uintptr_t)v, n)) return;
+    memcpy(last, (const void *)(uintptr_t)v, n);
+    g_fx_at[s].moved = true;
+}
+
+static void rt_set_ext_pos(Cpu *c) {
+    uint64_t g = c->x[0], v = c->x[1];
+    g_set_ext_pos(c);
+    fx_moved(g, v, false);
+}
+
+static void rt_set_ext_rot(Cpu *c) {
+    uint64_t g = c->x[0], v = c->x[1];
+    g_set_ext_rot(c);
+    fx_moved(g, v, true);
+}
+
+static void fx_follow(Cpu *c, uint64_t g, uint32_t frame_was) {  // (after its update)
+    if (!follow_fx_on()) return;
+    int s = fx_slot(g, false);
+    if (s < 0 || !g_fx_at[s].moved) return;
+    g_fx_at[s].moved = false;
+    if (LD32(g + 0x2c) != frame_was) return;  // (a frame ran: it's placed)
+    Cpu saved = *c;
+    c->x[0] = g, c->x[1] = 1;  // (CParticleGen::ERecursive)
+    guest_call(c, g_force_sys);
+    c->x[0] = g, c->x[1] = 1;
+    guest_call(c, g_force_render);
+    *c = saved;
+}
+
 static void rt_gen_update(Cpu *c) {
     uint64_t g = c->x[0];
     double dt;
@@ -863,7 +930,9 @@ static void rt_gen_update(Cpu *c) {
         }
     }
     if (g_log_muzzle <= 0 || !muzzle_gen(g)) {
+        uint32_t frame = LD32(g + 0x2c);
         g_gen_update(c);
+        fx_follow(c, g, frame);
         return;
     }
     char b0[96], b1[96];
@@ -1043,6 +1112,18 @@ void game_hooks_init(void) {  // (each boot, after dispatch_init)
         static bool uhooked;
         g_gen_update = dispatch_lookup(u);
         if (g_gen_update && !uhooked) hle_override(u, rt_gen_update, "CElementGen::Update"), uhooked = true;
+    }
+    {   // effects that follow something, above 60 fps (fx_follow)
+        uint64_t p = guest_sym("_ZN12CParticleGen22SetExternalTranslationERK9CVector3f");
+        uint64_t q = guest_sym("_ZN12CParticleGen19SetExternalRotationERK11CQuaternion");
+        static bool xhooked;
+        g_set_ext_pos = dispatch_lookup(p), g_set_ext_rot = dispatch_lookup(q);
+        g_force_sys = guest_sym("_ZN11CElementGen29HACK_ForceUpdateSysAndEmitterEN12CParticleGen10ERecursiveE");
+        g_force_render = guest_sym("_ZN11CElementGen27HACK_ForceUpdateRenderStateEN12CParticleGen10ERecursiveE");
+        g_elementgen_vt = guest_sym("_ZTV11CElementGen") + 0x10;
+        if (g_set_ext_pos && g_set_ext_rot && !xhooked)
+            hle_override(p, rt_set_ext_pos, "CParticleGen::SetExternalTranslation"),
+            hle_override(q, rt_set_ext_rot, "CParticleGen::SetExternalRotation"), xhooked = true;
     }
     if (g_log_muzzle < 0) g_log_muzzle = getenv("LARECOMP_LOG_MUZZLE") && atoi(getenv("LARECOMP_LOG_MUZZLE"));
     if (g_log_muzzle) {
