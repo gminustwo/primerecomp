@@ -1,6 +1,7 @@
 // Cheats (the menu's Cheats tab): the hint timer, infinite energy, missiles and power bombs, Hard difficulty without
 // finishing the game. All from the runtime, on
 // the game's own data: the game code players built stays as it is (no patch, no new game code id).
+#include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
