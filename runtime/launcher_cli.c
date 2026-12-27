@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>  // (strcasecmp)
 #include <sys/stat.h>
 #include <unistd.h>
 #ifdef _WIN32
@@ -69,6 +70,12 @@ int prime_cli_parse(int argc, char **argv, PrimeLaunchOptions *o) {
     struct stat st;  // (a folder with the extracted exefs / romfs, or a .nup package: runtime/nup.c)
     if (o->game[0] && (stat(o->game, &st) || !(S_ISDIR(st.st_mode) || S_ISREG(st.st_mode)))) {
         fprintf(stderr, "The selected game folder or package is unavailable.\n");
+        return 2;
+    }
+    size_t n = strlen(o->game);  // (any other file, like an NSP: refused here, where RecompLauncher shows the reason)
+    if (n && S_ISREG(st.st_mode) && (n < 4 || strcasecmp(o->game + n - 4, ".nup"))) {
+        fprintf(stderr, "That file can't be used. Choose a .nup package of the game, or the folder with its extracted "
+                        "exefs and romfs folders.\n");
         return 2;
     }
     return 0;
