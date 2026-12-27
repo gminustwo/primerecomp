@@ -4410,16 +4410,54 @@ static void vc_sizes(void) {  // (once: the budget for this card)
     vc_budget = big / 4 < VC_BUDGET_MAX ? big / 4 : VC_BUDGET_MAX;
     vc_discrete = g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
     LOG("[vk] vertex cache: up to %llu MB of video memory%s\n", (unsigned long long)(vc_budget >> 20),
-        vc_discrete ? ", while a quarter of its budget is free" : "");
+        vc_discrete ? ", while an eighth of its budget is free" : "");
 }
 
-// Room for size more bytes: the video memory in use (the driver's count where it gives one) leaves a quarter of the
-// budget free after it
+// Entries not drawn from for age submissions go, up to bytes of them.
+static void vc_give_back(uint64_t bytes, uint64_t age, uint64_t pend) {
+    for (int i = 0; i < VC_TAB && bytes; i++) {
+        VcEnt *e = &vc_tab[i];
+        if (!e->buf || e->used_seq + age > pend) continue;
+        uint64_t n = e->hi - e->lo;
+        if (!vc_drop(e)) return;
+        bytes -= n < bytes ? n : bytes;
+    }
+}
+
+// Room for size more bytes: the video memory in use leaves an eighth of the budget free after it. In use: the driver's
+// count where it gives one, less what is free inside the allocator's own blocks (up to 2 GB after a change of world, and
+// where the next buffers go). Looked at once a submission, with what is added until the next one taken off.
+// v0.2.3 asked for every draw, counted that free space as used, wanted a quarter free, and without it dropped the least
+// recently used entry, a search of the whole table: that emptied the cache and took 20 to 40 ms of every frame on the
+// render thread until the memory in use fell again (issues #205, #209). Short of memory now, the entries of rooms left
+// behind go (not drawn from for ~2 s) and the ones in use stay; only with less than a sixteenth free do those go too, a
+// little at a time.
+#define VC_OLD 240  // (submissions: two a frame)
+static uint64_t vc_room_seq, vc_room_left, vc_room_no;  // (_no: bytes refused since the last look)
 static bool vc_room(uint64_t size) {
     if (!vc_discrete) return true;
-    VmaBudget b[VK_MAX_MEMORY_HEAPS];
-    vmaGetHeapBudgets(g_vk.vma, b);
-    return b[vc_heap].usage + size + b[vc_heap].budget / 4 <= b[vc_heap].budget;
+    uint64_t pend = vk_pending_seq();
+    if (vc_room_seq != pend) {
+        vc_room_seq = pend;
+        VmaBudget h[VK_MAX_MEMORY_HEAPS];
+        vmaGetHeapBudgets(g_vk.vma, h);
+        const VmaBudget *b = &h[vc_heap];
+        uint64_t in_blocks = b->statistics.blockBytes - b->statistics.allocationBytes, all = b->budget, most = all - all / 8;
+        uint64_t used = b->usage > in_blocks ? b->usage - in_blocks : 0;
+        vc_room_left = used < most ? most - used : 0;
+        static uint64_t next;  // (a look through the table every 16 submissions at most)
+        bool low = used > all - all / 16;
+        if (pend >= next && (low || vc_room_no > vc_room_left)) {
+            next = pend + 16;
+            if (vc_ndead) vc_free_dead(false);
+            if (vc_room_no > vc_room_left) vc_give_back(vc_room_no - vc_room_left, VC_OLD, pend);
+            if (low) vc_give_back(32ull << 20, 1, pend);
+        }
+        vc_room_no = 0;
+    }
+    if (size > vc_room_left) { vc_room_no += size; return false; }
+    vc_room_left -= size;
+    return true;
 }
 
 // No room for a texture (textures.c): everything the pending submission doesn't read goes, and the GPU is waited
@@ -4745,17 +4783,18 @@ static bool vcache_lookup(uint64_t addr, uint64_t size, VkBuffer *buf, VkDeviceS
             int lru = vc_lru(pend);
             if (lru < 0 || !vc_drop(&vc_tab[lru])) return false;
         }
-        if (!vc_room(hi - lo)) {  // (video memory short: read in place, and the cache gives one entry back)
-            int lru = vc_lru(pend);
-            if (lru >= 0) vc_drop(&vc_tab[lru]);
-            return false;
-        }
+        if (!vc_room(hi - lo)) return false;  // (video memory short: read in place)
         e = &vc_tab[free_slot];
         VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = hi - lo,
                                  .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
         // (video memory only: a copy in system memory of what's in system memory already is no use)
-        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, .requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT};
-        if (vmaCreateBuffer(g_vk.vma, &bi, &ai, &e->buf, &e->mem, NULL) != VK_SUCCESS) { memset(e, 0, sizeof *e); return false; }
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE, .requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                      .flags = vc_discrete ? VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT : 0};
+        if (vmaCreateBuffer(g_vk.vma, &bi, &ai, &e->buf, &e->mem, NULL) != VK_SUCCESS) {
+            memset(e, 0, sizeof *e);
+            vc_room_left = 0;  // (nor for the next ones, this submission)
+            return false;
+        }
         e->lo = lo; e->hi = hi;
         vc_bytes += hi - lo;
     }
