@@ -7456,10 +7456,17 @@ static bool dlss_inverted(void) {
     return v == 2;
 }
 
+// A temporal upscaler can take the image b to ow x oh: it scales up, or keeps the size, never down
+static bool dlss_fits(const TexBackend *b, uint32_t ow, uint32_t oh) {
+    return tu_kind() && b->samples == 1 && b->width >= 64 && b->height >= 64 && ow >= b->width && oh >= b->height;
+}
+
 // Once per presented frame, after the post passes: the frame's state starts over
 static void dlss_frame_end(const TexBackend *b, uint32_t ow, uint32_t oh) {
     dl.w = b->width; dl.h = b->height; dl.ow = ow; dl.oh = oh;
-    dl.ready = dlss_wanted() && dlss_depth_for(b) != NULL && !dl.broken;
+    // (jitter only for a frame the upscaler takes: with an image larger than its place in the window - 1440p in a
+    // window 1377 pixels tall - the scaling filter showed the jittered frames as they were, and the picture shook, issue #211)
+    dl.ready = dlss_fits(b, ow, oh) && dlss_depth_for(b) != NULL && !dl.broken;
     dl.jx = dl.jy = 0;
     dl.depth = NULL; dl.drawn = false; dl.inv = dl.norm = 0; dl.snap_valid = false; dl.jit_done = false;
     memcpy(dl.vp_prev, dl.vp, sizeof dl.vp);
@@ -7480,8 +7487,7 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
     // AA) when it is ready and the frame has its depth; else (menus, movies) SMAA if chosen, and FSR 1 for an upscale
     // unless Bilinear is chosen
     int tk = tu_kind();
-    TexBackend *dsrc = tk && b->samples == 1 && b->width >= 64 && b->height >= 64 && ow >= b->width && oh >= b->height
-                           ? dlss_depth_for(b) : NULL;
+    TexBackend *dsrc = dlss_fits(b, ow, oh) ? dlss_depth_for(b) : NULL;
     bool dlss = dsrc != NULL;  // (any temporal upscaler: tk says which)
     bool smaa = g_settings.antialias == AA_SMAA && !dlss;
     // the scaling filter (FILTER_*; -1 none: the same size, Bilinear - the present samples it so - or a temporal
