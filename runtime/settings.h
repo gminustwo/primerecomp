@@ -113,9 +113,7 @@ typedef struct {
                          // 0 off): walking straight in the Classic scheme, where sideways turns (issue #59)
     bool movie_audio;
     bool show_fps;
-    int frame_rate;      // frames per second: 60 (the Switch's), 90, 120, 144 or 240 (the simulation too) or 30 (two 60 Hz steps a
-                         // frame)
-                         // (runtime/hle/game.c); LARECOMP_FPS overrides it
+    int frame_rate;      // 30 to 240 fps, simulation at least 60 Hz (runtime/hle/game.c); LARECOMP_FPS overrides it
     bool vsync;          // no tearing (runtime/nvn/vulkan/device.c present_mode)
     int renderer;        // RENDERER_*: the graphics API, from the next start (device.c choose_api; Auto: Vulkan where it
                          // works, else OpenGL through runtime/nvn/gl)
@@ -210,6 +208,7 @@ typedef struct {
 
 extern Settings g_settings;
 
+int settings_parse_frame_rate(const char *s);  // 0 if invalid
 void settings_load(void);
 void settings_save(void);
 // Running on a Steam Deck (Linux: Steam's SteamDeck=1, or Valve's Jupiter / Galileo board)

@@ -206,6 +206,13 @@ const char *settings_language_name(void) {
 
 static void log_settings(bool all);
 
+int settings_parse_frame_rate(const char *s) {
+    if (!s) return 0;
+    char *end;
+    long r = strtol(s, &end, 10);
+    return !*end && r >= 30 && r <= 240 ? (int)r : 0;
+}
+
 void settings_load(void) {
     static bool loaded;
     if (loaded) return;
@@ -252,8 +259,8 @@ void settings_load(void) {
         else if (!strcmp(key, "movie_audio")) g_settings.movie_audio = atoi(val) != 0;
         else if (!strcmp(key, "show_fps")) g_settings.show_fps = atoi(val) != 0;
         else if (!strcmp(key, "frame_rate")) {
-            int r = atoi(val);
-            g_settings.frame_rate = r == 240 || r == 144 || r == 120 || r == 90 || r == 30 ? r : r == 0 ? 120 : 60;  // (0: Uncapped, gone since 2026-10-27)
+            int r = settings_parse_frame_rate(val);
+            g_settings.frame_rate = r ? r : !strcmp(val, "0") ? 120 : 60;  // 0: the old Uncapped setting
         }
         else if (!strcmp(key, "vsync")) g_settings.vsync = atoi(val) != 0;
         else if (!strcmp(key, "preload_shaders")) g_settings.preload_shaders = atoi(val) != 0;
