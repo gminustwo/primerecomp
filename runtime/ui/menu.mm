@@ -653,20 +653,35 @@ static void tab_display(void) {
                "the moment it's done - a little less input lag, but tearing (a line across the image where two "
                "frames meet).");
     {
-        static const char *const rates[] = {"30", "60 (original)", "90", "120", "144", "240"};
-        static const int values[] = {30, 60, 90, 120, 144, 240};
-        int i = 1;
-        for (int k = 0; k < 6; k++) if (g_settings.frame_rate == values[k]) i = k;
-        if (opt_choice("Frame rate", &i, rates, 6, 1,
-                       "Frames per second. 60 is the game's own rate. 90, 120, 144 and 240 also run the game's "
-                       "simulation 1.5 to 4 times as often, so motion is smoother; game speed stays the same. 90: for "
-                       "90 Hz and 180 Hz screens - a Steam Deck OLED's - and machines that can't hold 120. 144 and "
-                       "240: for 144 Hz and 240 Hz screens; they need a fast CPU. 30: for slower machines and the "
-                       "Steam Deck - a steady 30 at full game speed.\n\nPick one your screen's "
-                       "refresh rate is a multiple of (with V-Sync on, 90 on a 60 or 144 Hz screen judders).\n\nWhen "
-                       "your machine can't keep up, the game still runs at full speed (down to 20 fps), only less "
-                       "smoothly.", false))
+        const char *rates[] = {"30", "60 (original)", "90", "120", "144", "240", NULL};
+        int values[] = {30, 60, 90, 120, 144, 240, 0};
+        int i = 0, n = 6;
+        while (i < n && values[i] < g_settings.frame_rate) i++;
+        char custom[32];
+        if (values[i] != g_settings.frame_rate) {
+            for (int k = n; k > i; k--) {
+                rates[k] = rates[k - 1];
+                values[k] = values[k - 1];
+            }
+            n++;
+            snprintf(custom, sizeof custom, "%d (custom)", g_settings.frame_rate);
+            rates[i] = custom;
+            values[i] = g_settings.frame_rate;
+        }
+        if (opt_choice("Frame rate", &i, rates, n, values[1] == 60 ? 1 : 2,
+                       "Higher frame rates can make motion look smoother depending on your monitor. " 
+                       "Try a lower rate if your device struggles to keep up.\n\n"
+                       "With V-Sync on, choose a frame rate that matches your screen's refresh rate or a multiple of it. "
+                       "For example, on a 120 Hz screen you might choose 120 or 60 FPS.", false))
             g_settings.frame_rate = values[i];
+
+        static char fps[16];
+        if (!opt_text_editing("Custom FPS")) fps[0] = 0;
+        if (opt_text("Custom FPS", fps, sizeof fps, "30-240",
+                     "Enter a whole number from 30 to 240 and press Enter to set the frame rate.")) {
+            int r = settings_parse_frame_rate(fps);
+            if (r) g_settings.frame_rate = r;
+        }
     }
     opt_toggle("Show FPS", &g_settings.show_fps, false,
                "Shows the frame rate in the top right corner, and below it what each frame takes, in milliseconds: "

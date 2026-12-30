@@ -17,20 +17,12 @@ int g_start_screen;  // runtime/ui/launcher.mm: the start screen is up - before 
 // Current area, for the logs ("-": not known)
 const char *game_level_name(void) { return "-"; }
 
-// Frame rate (Video tab "Frame rate", LARECOMP_FPS): the frames presented per second and the game's simulation rate.
-// The game steps a fixed 1/60 s per simulation tick (CGameArchitectureSupport::Update; rt_frame_step below says how
-// much time a frame adds); at 90, 120, 144 or 240 every place that builds that 1/60 builds 1/90 ... 1/240 instead
-// (tools/patches.py STEP_SITES), so the game runs at the same speed with 1.5 to 4 times the steps (90: for 90 Hz
-// screens - a Steam Deck OLED's - and 180 Hz ones). 30: a frame every 1/30 s, two ticks each
-// (slower machines: a steady 30 at full speed). (No uncapped rate since 2026-10-27, at the user's request: the game
-// runs a tick every frame however short the frame was, so one needed a tick of each frame's own time.)
-static bool frame_rate_ok(int r) { return r == 30 || r == 60 || r == 90 || r == 120 || r == 144 || r == 240; }
+// Display's frame rate (overridden by LARECOMP_FPS) sets the presentation rate. Above 60 fps every place
+// that builds the game's 1/60 s simulation step builds 1/fps instead (tools/patches.py STEP_SITES).
+// Below 60 fps the game still ticks at 60 Hz (two ticks per frame at 30 fps).
 int game_frame_rate(void) {
     static int env = -2;
-    if (env == -2) {
-        int e = getenv("LARECOMP_FPS") ? atoi(getenv("LARECOMP_FPS")) : -1;
-        env = frame_rate_ok(e) ? e : -1;
-    }
+    if (env == -2) env = settings_parse_frame_rate(getenv("LARECOMP_FPS"));
     return env > 0 ? env : g_settings.frame_rate;
 }
 
@@ -67,7 +59,7 @@ void rt_air_drag(Cpu *c) {
     memcpy(&a, &ab, 4);
     memcpy(&b, &bb, 4);
     r = a * b;
-    if (sb != 0x3c888889u) {  // (not 1/60: the 90 to 240 fps step)
+    if (sb != 0x3c888889u) {  // (not 1/60: the step above 60 fps)
         float step;
         memcpy(&step, &sb, 4);
         r *= step * 60.0f;
