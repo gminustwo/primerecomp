@@ -4,13 +4,19 @@ Usage: gen.py <name> <nso> <base> <outdir> [--hle hle_symbols.txt] [--chunk N] [
 
 --simd: FP/SIMD/CRC32 as AArch64 inline asm (default on arm64 hosts) or portable C (default elsewhere).
 """
+import os
+import sys
+
+if __name__ == '__main__' and sys.argv[1:2] == ['costumes']:  # (the helper program's other job: tools/costumes/command.py)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'costumes'))
+    import command
+    sys.exit(command.main(sys.argv[2:]))
+
 import argparse
 import bisect
-import os
 import platform
 import re
 import struct
-import sys
 import time
 from collections import Counter
 

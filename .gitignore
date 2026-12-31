@@ -31,3 +31,5 @@ android/.kotlin/
 *.iml
 tools/android/primerecomp.log
 tools/android/logcat.txt
+# costumes made from the player's own discs (a source checkout's data folder is the repo)
+/costumes/

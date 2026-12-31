@@ -9,6 +9,9 @@ import sys
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
 
 TOOLS = os.path.normpath(SPECPATH)
+COSTUMES = os.path.join(TOOLS, 'costumes')  # "primegen costumes ...": its modules, and its C library (make gen-helper)
+_costume_lib = {'win32': 'costumes.dll', 'darwin': 'libcostumes.dylib'}.get(sys.platform, 'libcostumes.so')
+_costume_modules = [os.path.basename(p)[:-3] for p in glob.glob(os.path.join(COSTUMES, '*.py')) if '__' not in os.path.basename(p)]
 
 # collect_dynamic_libs only picks unversioned names (libcapstone.so, ...): unicorn's library is versioned
 # (libunicorn.so.2 on Linux, libunicorn.2.dylib on macOS, unicorn.dll on Windows), so add it by hand, where the
@@ -20,12 +23,13 @@ _uc_versioned = (glob.glob(os.path.join(_uc_lib_dir, 'libunicorn.so*'))  # (not 
 
 a = Analysis(
     [os.path.join(TOOLS, 'gen.py')],
-    pathex=[TOOLS],
+    pathex=[TOOLS, COSTUMES],
     binaries=collect_dynamic_libs('capstone') + collect_dynamic_libs('unicorn')
-             + [(p, 'unicorn/lib') for p in _uc_versioned],
+             + [(p, 'unicorn/lib') for p in _uc_versioned]
+             + [(os.path.join(TOOLS, '..', 'build', 'helper', _costume_lib), '.')],
     datas=[],
-    hiddenimports=collect_submodules('unicorn'),  # (it imports its arch modules by name at run time)
-    excludes=['tkinter', 'pydoc', 'doctest', 'unittest', 'pdb', 'IPython', 'numpy', 'setuptools', '_distutils_hack',
+    hiddenimports=collect_submodules('unicorn') + _costume_modules,  # (both imported by name at run time)
+    excludes=['tkinter', 'pydoc', 'doctest', 'unittest', 'pdb', 'IPython', 'setuptools', '_distutils_hack',
               'pkg_resources', 'ssl', '_ssl', '_hashlib', '_multibytecodec', '_codecs_cn', '_codecs_hk',
               '_codecs_iso2022', '_codecs_jp', '_codecs_kr', '_codecs_tw', '_decimal'],
     noarchive=False,
