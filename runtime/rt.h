@@ -63,6 +63,11 @@ typedef struct Module {
 extern Module g_modules[4];
 extern int g_nmodules;
 void loader_load(const char *exefs_dir);  // (again after a reboot: modules are reloaded into wiped memory)
+bool loader_decompiled(void);  // the game runs the program built from decomp/, not the console's own main
+// An NSO file's memory image without .bss (malloc'd; NULL: unreadable). seg: file offset, image offset, size of each
+uint8_t *loader_nso_image(const char *path, uint64_t *size, uint32_t seg[3][3]);
+// The decompiled program with the player's own few tables of game data in it, written to out (runtime/gamebuild.c)
+bool loader_fill_decomp(const char *tmpl, const char *game_main, const char *out, char *why, size_t why_size);
 uint64_t loader_find_symbol(const char *name);
 const char *loader_symbol_at(uint64_t addr, uint64_t *offset);
 

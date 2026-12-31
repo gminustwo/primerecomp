@@ -107,6 +107,7 @@ typedef struct {
     char cc[1100];                     // compiler: zig (as `zig cc`), or LARECOMP_CC / clang
     bool zig;
     char inc[1100], entry[1100], hle[1100];  // headers the game code includes, tools/gamelib_entry.c, HLE names
+    char program[1100];                      // the decompiled game, its few tables of game data left empty
 #ifdef _WIN32
     char implib[1100];  // the .exe's import library (the runtime functions the game code calls)
     char zig_rt[1100];  // the release's zig: its runtime built ahead of time (zig/rt, tools/zig_slim.sh), "" = none
@@ -135,7 +136,8 @@ static bool find_tools(Tools *t) {
     else return false;
     if (!rt_resource("gamelib-src" SEP "cpu.h", "runtime/cpu.h", t->inc, sizeof t->inc) ||
         !rt_resource("gamelib-src" SEP "gamelib_entry.c", "tools/gamelib_entry.c", t->entry, sizeof t->entry) ||
-        !rt_resource("gamelib-src" SEP "hle_symbols.txt", "runtime/hle/hle_symbols.txt", t->hle, sizeof t->hle))
+        !rt_resource("gamelib-src" SEP "hle_symbols.txt", "runtime/hle/hle_symbols.txt", t->hle, sizeof t->hle) ||
+        !rt_resource("gamelib-src" SEP "main.decomp", "build/decomp/main.template", t->program, sizeof t->program))
         return false;
     char *s = strrchr(t->inc, '/'), *b = strrchr(t->inc, '\\');
     if (b > s) s = b;
@@ -394,6 +396,15 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
     LOG("[gamebuild] generator %s%s%s, compiler %s%s, %d jobs\n", t.gen, t.gen_script[0] ? " " : "", t.gen_script,
         t.cc, t.zig ? " cc" : "", o->jobs);
 
+    // the game's program: the decompiled one, with the few tables of game data it lacks taken from the player's own main
+    char game_main[1100], program[1200];
+    snprintf(game_main, sizeof game_main, "%s" SEP "exefs" SEP "main", game_dir);
+    snprintf(program, sizeof program, "%s.decomp", game_main);
+    if (!loader_fill_decomp(t.program, game_main, program, why, why_size)) {
+        LOG("[gamebuild] %s (%s)\n", why, t.program);
+        return false;
+    }
+
     // 1. the generator, every module at once; their finished files are compiled while it goes on
     static const struct { const char *name; uint64_t base; } mods[] = GAME_MODULES;
     Gen gens[GAME_NMODULES] = {0};
@@ -412,10 +423,11 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         add(&a, t.gen);
         if (t.gen_script[0]) add(&a, t.gen_script);
         add(&a, g->name);
-        add(&a, nso);
+        add(&a, i == 0 ? program : nso);
         add(&a, base[i]);
         add(&a, g->out);
         if (!strcmp(g->name, "sdk")) { add(&a, "--hle"); add(&a, t.hle); }
+        else add(&a, "--decomp");
         code_patches();
         for (int k = 0; k < g_npatch; k++) { add(&a, "--patch"); add(&a, g_patch[k]); }  // (each module takes its own)
         g->p = spawn(a.v, g->log);

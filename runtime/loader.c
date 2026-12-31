@@ -46,9 +46,69 @@ static uint8_t *read_file(const char *path, size_t *len) {
     *len = ftell(f);
     fseek(f, 0, SEEK_SET);
     uint8_t *p = malloc(*len);
-    fread(p, 1, *len, f);
+    if (p) *len = fread(p, 1, *len, f);
     fclose(f);
     return p;
+}
+
+// An NSO's three segments into its memory image (size bytes at dst). seg: file offset, image offset, size of each
+static bool nso_segments(const uint8_t *raw, size_t len, uint8_t *dst, uint64_t size, uint32_t seg[3][3]) {
+    if (!raw || len < 0x100 || memcmp(raw, "NSO0", 4)) return false;
+    uint32_t flags = *(const uint32_t *)(raw + 0xC);
+    for (int i = 0; i < 3; i++) memcpy(seg[i], raw + 0x10 + i * 0x10, 12);
+    for (int i = 0; i < 3 && dst; i++) {
+        uint32_t stored = flags & (1 << i) ? *(const uint32_t *)(raw + 0x60 + i * 4) : seg[i][2];
+        if ((uint64_t)seg[i][0] + stored > len || (uint64_t)seg[i][1] + seg[i][2] > size) return false;
+        if (!(flags & (1 << i))) memcpy(dst + seg[i][1], raw + seg[i][0], stored);
+        else if (lz4_decompress(raw + seg[i][0], stored, dst + seg[i][1], seg[i][2]) != seg[i][2]) return false;
+    }
+    return true;
+}
+
+uint8_t *loader_nso_image(const char *path, uint64_t *size, uint32_t seg[3][3]) {
+    size_t len = 0;
+    uint8_t *raw = read_file(path, &len), *image = NULL;
+    if (nso_segments(raw, len, NULL, 0, seg)) {
+        *size = (uint64_t)seg[2][1] + seg[2][2];
+        image = calloc(1, *size + 8);
+        if (image && !nso_segments(raw, len, image, *size, seg)) free(image), image = NULL;
+    }
+    free(raw);
+    return image;
+}
+
+// The program built from decomp/ comes with a few tables of game data left empty (tools/decomp_main.py GAME_DATA) and,
+// at its end, where they are: entries of three numbers (offset in this file, address in the game's main, size), their
+// count, "REPRDATA". Setup fills them in from the player's own main; the result is what decomp_main.py makes itself.
+bool loader_fill_decomp(const char *tmpl, const char *game_main, const char *out, char *why, size_t why_size) {
+    size_t len = 0;
+    uint8_t *t = read_file(tmpl, &len), *game = NULL;
+    uint64_t size = 0;
+    uint32_t seg[3][3], n = 0;
+    bool ok = false;
+    if (t && len > 0x10C && !memcmp(t, "NSO0", 4) && !memcmp(t + len - 8, "REPRDATA", 8)) memcpy(&n, t + len - 12, 4);
+    if (!n || n > 1000) {
+        snprintf(why, why_size, "the game's program is damaged in this copy");
+    } else if (!(game = loader_nso_image(game_main, &size, seg))) {
+        snprintf(why, why_size, "exefs/main can't be read");
+    } else {
+        size_t body = len - 12 - 12 * (size_t)n;
+        ok = body < len;
+        for (uint32_t i = 0; i < n && ok; i++) {
+            uint32_t e[3];
+            memcpy(e, t + body + 12 * (size_t)i, 12);
+            ok = (uint64_t)e[0] + e[2] <= body && (uint64_t)e[1] + e[2] <= size;
+            if (ok) memcpy(t + e[0], game + e[1], e[2]);
+        }
+        remove(out);  // (it can be a hard link to an earlier copy's: runtime/romfs_files.h)
+        FILE *f = ok ? fopen(out, "wb") : NULL;
+        ok = f && fwrite(t, 1, body, f) == body;
+        if (f && fclose(f)) ok = false;
+        if (!ok) snprintf(why, why_size, "the game's program couldn't be saved");
+    }
+    free(t);
+    free(game);
+    return ok;
 }
 
 static bool g_patch_used[64];  // (a mod's code patch applied to one of the modules, or unreadable: logged)
@@ -197,6 +257,9 @@ static void relocate(Module *m) {
     LOG("relocated %-5s (%d imports bound to host stubs)\n", m->name, unresolved);
 }
 
+static bool g_decompiled;
+bool loader_decompiled(void) { return g_decompiled; }
+
 void loader_load(const char *exefs) {
     char path[1024];
     static const struct { const char *name; uint64_t base; } mods[] = GAME_MODULES;
@@ -206,7 +269,7 @@ void loader_load(const char *exefs) {
         // the game built from its decompiled source (decomp/, tools/decomp_main.py) stands next to the player's own main
         snprintf(path, sizeof path, "%s/%s.decomp", exefs, m->name);
         FILE *f = i == 0 ? fopen(path, "rb") : NULL;
-        if (f) fclose(f), LOG("[decomp] the game runs its decompiled code\n");
+        if (f) fclose(f), g_decompiled = true, LOG("[decomp] the game runs its decompiled code\n");
         else snprintf(path, sizeof path, "%s/%s", exefs, m->name);
         load_nso(m, path, mods[i].base);
     }
@@ -214,7 +277,8 @@ void loader_load(const char *exefs) {
     int np = gamebuild_code_patches(patch, 64);
     for (int i = 0; i < np && i < 64; i++)
         if (!g_patch_used[i])
-            LOG("[mods] code patch %s: made for none of the game's modules (another game version's?): not used\n",
-                patch[i]);
+            LOG("[mods] code patch %s: made for none of the game's modules (%s): not used\n", patch[i],
+                g_decompiled ? "it changes the original program's code, and this version runs the decompiled one"
+                             : "another game version's?");
     for (int i = 0; i < g_nmodules; i++) relocate(&g_modules[i]);
 }

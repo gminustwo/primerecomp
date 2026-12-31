@@ -5,7 +5,9 @@
 --objs   the compiled units (*.o, AArch64); units in --port (the port's own versions of some) take their place
 --game   the player's own main: a few tables of game data that the source leaves out are copied from it (GAME_DATA)
 --order  the units' names in the game's link order, one a line (startup functions run in that order)
---out    the program (NSO, uncompressed); next to it <out>.sym: "address size name" of every function and variable
+--out    the program (NSO, uncompressed); next to it <out>.sym: "address size name" of every function and variable, and
+         <out>.template: the same program without that game data, for a release (Setup fills it in on the player's
+         machine: runtime/loader.c loader_fill_decomp)
 
 The generator (gen.py) and the runtime's loader read the result as they read the game's own file: three segments, MOD0,
 a dynamic symbol table with every public name, relocations, and a table of function starts where the unwind information's
@@ -39,6 +41,12 @@ EH_ROOM = 0x100000
 def run(cmd):
     r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
     return r.returncode, r.stdout
+
+
+def write(path, data):
+    with open(path + '.tmp', 'wb') as f:
+        f.write(data)
+    os.replace(path + '.tmp', path)
 
 
 def start_object(clang, work):
@@ -214,12 +222,14 @@ def main():
 
     # the data the source leaves out, from the player's own copy
     game = Nso(a.game)
+    tables = []
     for name, at, size in GAME_DATA:
         places = where.get(name)
         if not places or len(places) != 1:
             sys.exit('%s: %d places' % (name, len(places or [])))
         assert places[0][1] == size, (name, places)
-        put(places[0][0], game.image[at:at + size])
+        put(places[0][0], bytes(size))
+        tables.append((places[0][0], at, size))
 
     # the function starts, as .eh_frame_hdr's sorted table (relative to its own start)
     text = seg[0]
@@ -241,9 +251,16 @@ def main():
         body += bytes(b)
     struct.pack_into('<I', head, 0x3C, (seg[2][2] - len(seg[2][1]) + 0xFFF) & ~0xFFF)
     head[0x40:0x48] = b'REPRIMED'
-    with open(a.out + '.tmp', 'wb') as f:
-        f.write(head + body)
-    os.replace(a.out + '.tmp', a.out)
+    program = head + body
+    where_in_file = []
+    for to, at, size in tables:
+        i = next(i for i, (va, b, _) in enumerate(seg) if va <= to and to + size <= va + len(b))
+        where_in_file.append((struct.unpack_from('<I', head, 0x10 + i * 0x10)[0] + to - seg[i][0], at, size))
+    write(a.out + '.template', program + b''.join(struct.pack('<III', *t) for t in where_in_file) +
+          struct.pack('<I', len(tables)) + b'REPRDATA')
+    for to, at, size in where_in_file:
+        program[to:to + size] = game.image[at:at + size]
+    write(a.out, program)
     with open(a.out + '.sym', 'w', newline='\n', encoding='utf-8') as f:
         for name, info, shndx, value, size in sorted(symbols, key=lambda s: (s[3], s[0])):
             if (info & 15) in (1, 2):

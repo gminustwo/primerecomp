@@ -187,6 +187,9 @@ endif
 GAMELIB_SRCS := tools/gen.py tools/lifter.py tools/analyze.py tools/nso.py tools/passes.py tools/patches.py \
                 tools/simd_c.py tools/gamelib_entry.c runtime/hle/hle_symbols.txt \
                 runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h
+# (the decompiled game itself, as releases carry it: tools/decomp_main.py)
+DECOMP_TEMPLATE := build/decomp/main.template
+GAMELIB_SRCS += $(wildcard $(DECOMP_TEMPLATE))
 ifneq ($(WINDOWFLAG),)
 # (another guest window: libraries for different windows get different ids)
 GAMELIB_SRCS += tools/gen_window.py
@@ -352,6 +355,7 @@ deps-windows:
 dist:
 	@[ -f build/deps-win/lib/libavcodec.dll.a ] || { echo "make deps-windows first (LGPL FFmpeg)"; exit 1; }
 	@[ -d build/helper/primegen ] || { echo "make gen-helper first (the game code generator)"; exit 1; }
+	@[ -f $(DECOMP_TEMPLATE) ] || { echo "make decomp first (the game's program)"; exit 1; }
 	@[ -x build/zig/zig.exe ] || { echo "tools/fetch_zig.sh first (the compiler)"; exit 1; }
 	@[ -f build/ffx/amd_fidelityfx_upscaler_vk.dll ] || { echo "tools/fetch_ffx.sh first (AMD FSR 3 / 4)"; exit 1; }
 	$(MAKE) B=$(WIN_B) DEPS=$(CURDIR)/build/deps-win RELEASE=1 $(WIN_B)/primerecomp.exe
@@ -365,6 +369,7 @@ dist:
 	cp -R build/zig-slim "$(DIST)/zig"
 	cp runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h tools/gamelib_entry.c runtime/hle/hle_symbols.txt \
 	    "$(DIST)/gamelib-src/"
+	cp $(DECOMP_TEMPLATE) "$(DIST)/gamelib-src/main.decomp"  # (without any game data: Setup adds the player's own)
 	cp third_party/fonts/Baloo2/Baloo2-SemiBold.ttf "$(DIST)/"  # (start screen font, OFL)
 	cp third_party/fonts/Baloo2/OFL.txt "$(DIST)/Baloo2-OFL.txt"
 	cp recomplauncher.json "$(DIST)/"  # (the launcher's profile: setup, settings, saves)

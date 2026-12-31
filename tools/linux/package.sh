@@ -47,6 +47,8 @@ cp -R "$L/helper/primegen" build/zig "$APPDIR/usr/bin/"
 mkdir "$APPDIR/usr/bin/gamelib-src"
 cp runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h tools/gamelib_entry.c runtime/hle/hle_symbols.txt \
    "$APPDIR/usr/bin/gamelib-src/"
+[ -f build/decomp/main.template ] || { echo "make decomp first (the game's program)"; exit 1; }
+cp build/decomp/main.template "$APPDIR/usr/bin/gamelib-src/main.decomp"  # (without any game data: Setup adds the player's own)
 cp tools/linux/AppRun "$APPDIR/" && chmod +x "$APPDIR/AppRun"
 cp recomplauncher.json "$APPDIR/recomplauncher.json"  # (the launcher reads it from the image)
 cp tools/linux/primerecomp.desktop "$APPDIR/"
