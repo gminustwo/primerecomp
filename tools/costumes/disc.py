@@ -1,9 +1,10 @@
 """The files of a GameCube or Wii disc, out of what the player has of it: an image (.iso, .gcm, .rvz, .wia, .ciso) or the
-folder Dolphin extracts a disc into.
+folder Dolphin extracts a disc into. And those of Metroid Prime 4: a .nup file (nup.py) or the folder of its extracted
+romfs.
 
 A Wii disc's own data is encrypted, and this port has no keys and reads none. Dolphin's .rvz and .wia hold that data
 already decrypted, so those work, and so does an extracted folder; a Wii .iso or .wbfs is refused with a message that says
-what to do. A GameCube disc isn't encrypted.
+what to do. A GameCube disc isn't encrypted. A Switch game's .xci or .nsp is refused in the same way.
 """
 
 import bz2
@@ -12,6 +13,7 @@ import os
 import struct
 
 GAMECUBE, WII = 1, 2
+PRIME4 = 'Worlds/Suits/universeRoom.pak'  # Samus and what is always loaded with her
 WII_MAGIC, GAMECUBE_MAGIC = 0x5D1C9EA3, 0xC2339F3D
 
 
@@ -227,9 +229,14 @@ class Folder:
     """An extracted disc: files/ beside sys/, or the files themselves."""
 
     def __init__(self, path):
+        self.files = {}
+        for part in ('romfs', ''):
+            p = os.path.join(path, part, *PRIME4.split('/'))
+            if os.path.isfile(p):
+                self.files[PRIME4] = p
+                return
         inside = [os.path.join(path, *p) for p in (('files',), ('DATA', 'files'), ())]
         root = next((p for p in inside if os.path.isdir(p)), path)
-        self.files = {}
         # (only where the games have their packages: a folder picked by mistake may hold a whole drive)
         for part in ('', 'MP1/', 'MP2/', 'MP3/'):
             d = os.path.join(root, part)
@@ -245,6 +252,9 @@ class Folder:
         with open(self.files[name], 'rb') as f:
             f.seek(at)
             return f.read(size)
+
+    def real(self, name, progress=None):
+        return self.files[name]
 
     def size(self, name):
         return os.path.getsize(self.files[name])
@@ -262,6 +272,8 @@ class Image:
             d = _Ciso(f)
         elif magic == b'WBFS':
             raise DiscError(NEEDS_RVZ)
+        elif magic in (b'PFS0', b'HFS0') or f.seek(0x100) and f.read(4) == b'HEAD':
+            raise DiscError(NEEDS_NUP)
         else:
             d = _Plain(f)
         head = d.read(0, 0x20)
@@ -314,7 +326,19 @@ NEEDS_RVZ = (
 )
 
 
-def open_disc(path):
+NEEDS_NUP = (
+    "A Switch game's .xci or .nsp file is encrypted, and this port has no keys. Your copy of Metroid Prime 4 works as a "
+    ".nup file or as a folder with the game's extracted romfs."
+)
+
+
+def open_disc(path, work=None):
+    """work: a folder for what has to be unpacked"""
     if os.path.isdir(path):
         return Folder(path)
+    with open(path, 'rb') as f:
+        if f.read(3) == b'NUP':
+            from nup import Nup
+
+            return Nup(path, work or path + '.work')
     return Image(path)

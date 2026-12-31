@@ -12,6 +12,8 @@ _lib.costume_lz.restype = ctypes.c_int64
 _lib.costume_lz.argtypes = [ctypes.c_char_p, ctypes.c_int64, ctypes.c_char_p, ctypes.c_int64, ctypes.c_int]
 _lib.costume_bc7.restype = None
 _lib.costume_bc7.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_char_p]
+_lib.costume_bc.restype = None
+_lib.costume_bc.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p]
 _lib.costume_astc.restype = None
 _lib.costume_astc.argtypes = [ctypes.c_char_p] + [ctypes.c_uint32] * 4 + [ctypes.c_int, ctypes.c_char_p]
 
@@ -28,6 +30,14 @@ def lz(b, n, mode):
 def astc(blocks, w, h, bw, bh, srgb):
     out = ctypes.create_string_buffer(w * h * 4)
     _lib.costume_astc(blocks, w, h, bw, bh, srgb, out)
+    return out.raw
+
+
+def bc(blocks, w, h, kind):
+    """BC3 (color and alpha), BC4 (gray), BC5 (red and green); padded as bc7()'s"""
+    w, h = (w + 3) & ~3, (h + 3) & ~3
+    out = ctypes.create_string_buffer(w * h * 4)
+    _lib.costume_bc(blocks, w, h, kind, out)
     return out.raw
 
 

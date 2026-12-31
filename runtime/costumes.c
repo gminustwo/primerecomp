@@ -400,12 +400,12 @@ static void *job_thread(void *arg) {
                  doors ? " and the original doors" : "");
     else if (doors) snprintf(got, sizeof got, "The original doors were added");
     if (canceled) snprintf(done.text, sizeof done.text, "Canceled%s%s.", got[0] ? ". " : "", got);
-    else if (!done.failed) snprintf(done.text, sizeof done.text, "%s.", got[0] ? got : "Nothing new on this disc");
+    else if (!done.failed) snprintf(done.text, sizeof done.text, "%s.", got[0] ? got : "Nothing new in this game");
     else
         snprintf(done.text, sizeof done.text, "%s%s%s", got, got[0] ? ". " : "",
                  error[0]  ? error
                  : got[0]  ? "The rest didn't work. The log has the details."
-                 : started ? "The disc couldn't be read. The log has the details."
+                 : started ? "Your game couldn't be read. The log has the details."
                            : "The helper program didn't start.");
     LOG("[costumes] %s (%.0f s)\n", g_quiet ? code ? "no picture" : "picture made" : done.text,
         (double)(plat_now_ns() - t0) / 1e9);
@@ -425,7 +425,7 @@ static bool start_job(const char *disc) {
         g_quiet = !disc, g_cancel = false;
         snprintf(g_disc, sizeof g_disc, "%s", disc ? disc : "");
         g_job.running = true, g_job.failed = false, g_job.f = 0;
-        snprintf(g_job.text, sizeof g_job.text, "Reading the disc...");
+        snprintf(g_job.text, sizeof g_job.text, "Reading your game...");
     }
     pthread_mutex_unlock(&g_lock);
     if (!free_now) return false;
@@ -475,7 +475,7 @@ void costumes_own_picture(void) {
 }
 
 // ------------------------------------------------------------------ the file dialog
-static _Atomic int g_ask;  // 1: a disc image, 2: a folder
+static _Atomic int g_ask;  // 1: a disc image or a .nup package, 2: a folder
 
 void costumes_ask_disc(bool folder) { g_ask = folder ? 2 : 1; }
 
@@ -504,7 +504,7 @@ void costumes_window_requests(void *win) {
         return;
     }
     static const SDL_DialogFileFilter images[] = {
-        {"GameCube or Wii disc (iso, gcm, ciso, rvz, wia)", "iso;gcm;ciso;rvz;wia"}};
+        {"Metroid Prime games (iso, gcm, ciso, rvz, wia, nup)", "iso;gcm;ciso;rvz;wia;nup"}};
     if (ask == 1) SDL_ShowOpenFileDialog(picked, NULL, win, images, 1, NULL, false);
     else SDL_ShowOpenFolderDialog(picked, NULL, win, NULL, false);
 }

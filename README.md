@@ -95,9 +95,10 @@ screen).
   when the Discord app is running on the same computer (F1 menu, Gameplay tab: Discord status; on by default)
 - Costumes: Samus in the suits of the other Metroid Prime games, chosen with pictures on the start screen (the arrows
   beside the logo, LB / RB, or Q / E) or in the F1 menu's Costumes tab. They are made on your computer from your own
-  discs - Metroid Prime, Metroid Prime 2: Echoes, Metroid Prime 3: Corruption or the Metroid Prime Trilogy: "Add a disc"
-  reads a disc image (ISO, GCM, CISO, RVZ; a Wii disc as RVZ, or extracted to a folder with Dolphin) once, in the
-  background. None come with PrimeRecomp. The GameCube game's doors come with a Metroid Prime disc (Costumes tab: Original
+  copies of Metroid Prime, Metroid Prime 2: Echoes, Metroid Prime 3: Corruption, the Metroid Prime Trilogy and Metroid
+  Prime 4: Beyond. "Add a game" reads a disc image (ISO, GCM, CISO, RVZ; a Wii disc as RVZ, or extracted to a folder with
+  Dolphin) or, for Metroid Prime 4, a [.nup package](https://github.com/a55uka/nup) or the folder with its extracted
+  `romfs` once, in the background. None come with PrimeRecomp. The GameCube game's doors come with a Metroid Prime disc (Costumes tab: Original
   doors). A choice counts from the game's next start; mods with suits of their own go before a costume
 - Suit colors (F1 menu, Mods tab): Samus' suit - all four of them, not a costume - in your own colors for the helmet, the
   armor and the rest, or a random set at the press of a button; recolored from your own game files as the suit

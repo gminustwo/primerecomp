@@ -1644,7 +1644,7 @@ static void prelaunch_tab(float sc) {
 
 // ------------------------------------------------------------------ Samus' costume
 // Beside the logo: Samus in the costume she'll wear, its name between two arrows, its game under it
-// (runtime/costumes.c). The arrows, L1 / R1 (Q / E) and the mouse wheel go through them; the last one is "Add a disc".
+// (runtime/costumes.c). The arrows, L1 / R1 (Q / E) and the mouse wheel go through them; the last one is "Add a game".
 // Up from the buttons selects it: left / right then step, A opens Settings > Costumes.
 struct PickPlace { float cx, w, top, bottom, k; };  // the column: its middle and width, and what 1080 lines would be
 static struct {
@@ -1666,7 +1666,7 @@ static void pick_step(int by) {
     if (to == g_pick.cur) return;
     g_pick.from = g_pick.cur, g_pick.cur = to, g_pick.dir = by, g_pick.moved = g_pick.step = ImGui::GetTime();
     Costume c;
-    if (costumes_info(to, &c) && strcmp(g_settings.costume, c.id)) {  // ("Add a disc" leaves her as she is)
+    if (costumes_info(to, &c) && strcmp(g_settings.costume, c.id)) {  // ("Add a game" leaves her as she is)
         snprintf(g_settings.costume, sizeof g_settings.costume, "%s", c.id);
         g_pick.dirty = true;
     }
@@ -1818,7 +1818,7 @@ static bool costume_picker(const PickPlace &pl, bool enabled) {
 
     // the plate
     bool add = !costumes_info(g_pick.cur, &c);
-    const char *name = add ? "Add a disc" : c.name, *game = add ? "Costumes from your own discs" : c.game;
+    const char *name = add ? "Add a game" : c.name, *game = add ? "Costumes from your own copies" : c.game;
     if (g_title) {
         if (lit) {
             float m = ph * 0.54f;

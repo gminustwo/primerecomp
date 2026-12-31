@@ -392,9 +392,9 @@ def share(parts, S, names, low, high):
     return out
 
 
-def lid(parts, S, names, mats):
+def lid(parts, S, names, dark):
     """closes the neck that share() cut off: the Remastered's neck in it is thinner, and the sky would show between
-    them"""
+    them; dark(part, vertices): where its picture is dark"""
     k = {i for i, n in enumerate(S['names'][:S['boneCount']]) if n in names}
     edges = {}
     for x in parts:
@@ -408,18 +408,23 @@ def lid(parts, S, names, mats):
     x = max((e[0] for e in rim), key=lambda x: sum(e[0] is x for e in rim))  # (the neck, not the breathing tubes)
     rim = [e[1:] for e in rim if e[0] is x]
     i = np.array(rim)[:, 0]
-    # in its darkest color
-    p = passes(mats[x['mat']])
-    d = lum(picture(p['CLR']))
-    if 'INCA' in p:
-        d = d + lum(resize(picture(p['INCA']), *d.shape[::-1]))
-    v = (x['UV'][i] % 1 * d.shape[::-1]).astype(int)
-    uv = x['UV'][i][np.argmin(d[v[:, 1], v[:, 0]])]
+    uv = dark(x, i)
     P = np.array([p for a, b in rim for p in (x['P'][b], x['P'][a], x['P'][i].mean(0))])
     W = [w for a, b in rim for w in (x['W'][b], x['W'][a], x['W'][i[0]])]
     n = len(P)
     return dict(mat=x['mat'], P=P, N=np.tile((0., 1, 0), (n, 1)), UV=np.tile(uv, (n, 1)), W=W,
                 T=np.arange(n).reshape(-1, 3))
+
+
+def darkest(mats):
+    def dark(x, i):
+        p = passes(mats[x['mat']])
+        d = lum(picture(p['CLR']))
+        if 'INCA' in p:
+            d = d + lum(resize(picture(p['INCA']), *d.shape[::-1]))
+        v = (x['UV'][i] % 1 * d.shape[::-1]).astype(int)
+        return x['UV'][i][np.argmin(d[v[:, 1], v[:, 0]])]
+    return dark
 
 
 def body(S):
@@ -637,7 +642,7 @@ def ending():
     parts, sheet = atlas(mats, parts)
     # (Prime 3's neck has a ring at the share of one half; the helmet goes a bit further down: no gap when it turns)
     trunk, helm = share(parts, S, head, -1, .501), share(parts, S, head, .301, 2)
-    trunk.append(lid(trunk, S, head, mats))
+    trunk.append(lid(trunk, S, head, darkest(mats)))
     for h, bone in zip(ENDS, ('helmet_SDK', 'Head_1', 'Head_1')):
         k = names.index(bone)
         helmet = [dict(x, mat=x['mat'] + HELMET, W=[[(k, 1.)]] * len(x['P'])) for x in helm]
@@ -657,13 +662,10 @@ def ending():
         put(h, trunk + helmet, S, p, True, lambda name, e: not END_SUIT.search(name), lambda mat: mat >= HELMET)
 
 
-def statues():
-    """the suits of the extras' gallery: the body in the statues' pose; the Remastered's head, eyes and arm cannon
-    stay"""
+def stand(parts, S):
+    """the parts in the pose of the gallery's statues"""
     global pose
     pose = pose or fusion.pose('Fusion_Varia')[0]  # (all four stand the same way; the Power Suit's lacks the shoulders)
-    S = skeleton('3b448d15')
-    mats, parts = body(S)
     # bones that the pose doesn't tell: between two others
     between = {'spine_0%d_bind' % i: ('pelvis_bind', 'spine_04_bind', f) for i, f in ((1, .2), (2, .4), (3, .7))}
     between['Neck_1'] = 'spine_04_bind', 'Head_1', .5
@@ -674,11 +676,19 @@ def statues():
         at.append([(1 - f) * pose[a][i] + f * pose[c][i] for i in (0, 1)])
     out = []
     for x in parts:
-        if passes(mats[x['mat'] % LIGHT]).get('CLR') not in suit.face:
-            P = np.array([sum(f * (at[k][0] @ p + at[k][1]) for k, f in w) / sum(f for _, f in w)
-                          for p, w in zip(x['P'], x['W'])])
-            N = np.array([sum(f * (at[k][0] @ n) for k, f in w) for n, w in zip(x['N'], x['W'])])
-            out.append(dict(mat=x['mat'], P=P, N=N, UV=x['UV'], T=x['T']))
+        P = np.array([sum(f * (at[k][0] @ p + at[k][1]) for k, f in w) / sum(f for _, f in w)
+                      for p, w in zip(x['P'], x['W'])])
+        N = np.array([sum(f * (at[k][0] @ n) for k, f in w) for n, w in zip(x['N'], x['W'])])
+        out.append(dict(mat=x['mat'], P=P, N=N, UV=x['UV'], T=x['T']))
+    return out
+
+
+def statues():
+    """the suits of the extras' gallery: the body in the statues' pose; the Remastered's head, eyes and arm cannon
+    stay"""
+    S = skeleton('3b448d15')
+    mats, parts = body(S)
+    out = stand([x for x in parts if passes(mats[x['mat'] % LIGHT]).get('CLR') not in suit.face], S)
     for h in STATUES:
         T = L, _ = pattern(find(h, 'CMDL'))  # (its own materials: the body's need bones)
         use = [next(i for i, x in enumerate(L) if re.search(w, x['name'], re.I))

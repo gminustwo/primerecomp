@@ -1,8 +1,8 @@
-"""Samus' costumes, and the original game's doors, from the player's own discs (the start screen's "Add a disc").
+"""Samus' costumes, and the original game's doors, from the player's own copies (the start screen's "Add a game").
 
-    primegen costumes --disc <image or extracted folder> --romfs <the Remastered's romfs> --out <folder> [--only <id>,...]
+    primegen costumes --disc <image, .nup or extracted folder> --romfs <the Remastered's romfs> --out <folder> [--only <id>,...]
 
-Finds out which Metroid Prime games are on the disc and makes a folder in --out for each of their costumes:
+Finds out which Metroid Prime games are in it and makes a folder in --out for each of their costumes:
     <id>/costume.pak.patch   the models, in the places of the game's own (the game loads it over its packages)
     <id>/picture.png         Samus in it, for the picker
     <id>/costume.txt         name, game, version, order (its place among its game's costumes)
@@ -23,7 +23,7 @@ import disc
 import remaster
 
 VERSION = 1  # (a costume made by an older converter is offered to be made again: count up when the result changes)
-GAMES = ('fusion', 'echoes', 'corruption')  # the modules with COSTUMES, matches(disc), make(id, disc, progress)
+GAMES = ('fusion', 'echoes', 'corruption', 'beyond')  # the modules with COSTUMES, matches(disc), make(id, disc, progress)
 
 
 def say(*words):
@@ -65,7 +65,7 @@ def write(folder, name, package, text, picture):
         if os.path.isdir(old) and not os.path.isdir(folder):
             os.rename(old, folder)
         shutil.rmtree(new, ignore_errors=True)
-        raise disc.DiscError("A costume couldn't be replaced because it's in use. Close the game and add the disc again.")
+        raise disc.DiscError("A costume couldn't be replaced because it's in use. Close the game and add it again.")
     shutil.rmtree(old, ignore_errors=True)
 
 
@@ -85,8 +85,16 @@ def run(a):
         own_picture(a.out)
         say('progress 1 Done')
         return
-    say('progress 0 Reading the disc...')
-    d = disc.open_disc(a.disc)
+    say('progress 0 Reading your game...')
+    work = os.path.join(a.out, 'unpacked.new')  # (the port clears away what ends in .new)
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        convert_disc(a, disc.open_disc(a.disc, work))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def convert_disc(a, d):
     only = set(a.only.split(',')) if a.only else None
     jobs = []
     for g in GAMES:
@@ -97,7 +105,7 @@ def run(a):
             if doors:
                 jobs.append((doors, 'doors', 'Original doors', m.COSTUMES[0][2]))
     if not jobs:
-        raise disc.DiscError("There's no Metroid Prime game on this disc.")
+        raise disc.DiscError("There's no Metroid Prime game on this disc or in this file.")
     jobs = [j for j in jobs if not only or j[1] in only]
     remaster.open_game(a.romfs)
     os.makedirs(a.out, exist_ok=True)

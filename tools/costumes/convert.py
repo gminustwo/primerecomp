@@ -17,6 +17,7 @@ CACHE = {}
 BLACK = 'b9d7837272a7004c81e0355f4a4b8cc7'
 _flat = None
 TB = None
+fine = False  # the models are fine enough: their normals stay as they are
 
 
 def flat():
@@ -29,8 +30,9 @@ def flat():
 
 def start():
     """a new package"""
-    global _flat, TB
+    global _flat, TB, fine
     _flat = TB = None
+    fine = False
     A.clear(), CACHE.clear()
 
 
@@ -283,7 +285,8 @@ def smdl(tid, cm, sk, B, S, mats, f32, log, pre=None, keep=None, switch=None):
     GM, parts = gcmeshes(cm, sk)
     parts = pre(parts) if pre else parts
     parts = [unwrap(x) for x in parts]
-    log['softened ' + tid[-12:]] = soften(parts)
+    if not fine:
+        log['softened ' + tid[-12:]] = soften(parts)
     order = {0: 0, 2: 1, 1: 2, 3: 3}
     parts.sort(key=lambda x: order[mats[x['mat']][0]])
     vb = []

@@ -349,7 +349,7 @@ bool menu_handle_event(const SDL_Event *e) {
 void menu_apply_window_requests(void *win) {
     SDL_Window *w = (SDL_Window *)win;
     g_pixel_density = SDL_GetWindowPixelDensity(w);
-    costumes_window_requests(win);  // (Costumes: "Add a disc")
+    costumes_window_requests(win);  // (Costumes: "Add a disc image or .nup")
     static bool text_input;
     bool want_text = capturing();
     if (want_text != text_input) {

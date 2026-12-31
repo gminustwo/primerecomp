@@ -536,6 +536,10 @@ def image(t, mip=0, layer=0):
     if t['fmt'] in (83, 84):
         W = (w + 3) & ~3
         return np.frombuffer(native.bc7(lin, w, h), np.uint8).reshape(-1, W, 4)[:h, :w].copy()
+    if 24 <= t['fmt'] <= 29:
+        W = (w + 3) & ~3
+        d = native.bc(lin, w, h, t['fmt'] // 2 - 9)  # 24, 25: BC3; 26, 27: BC4; 28, 29: BC5
+        return np.frombuffer(d, np.uint8).reshape(-1, W, 4)[:h, :w].copy()
     if 53 <= t['fmt'] <= 80:
         return astc(lin, w, h, t['fmt'])
     raise Exception('format %d' % t['fmt'])

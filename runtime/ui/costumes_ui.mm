@@ -290,7 +290,7 @@ static void focus_here(void) {  // (the row that was under the cursor is gone; o
     ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
     ImGui::SetNavCursorVisible(true);
 }
-static int g_open_at, g_open_frames;  // 1: the costumes, 2: "Add a disc image"
+static int g_open_at, g_open_frames;  // 1: the costumes, 2: "Add a disc image or .nup"
 void costumes_tab_cursor(bool add) { g_open_at = add ? 2 : 1, g_open_frames = 0; }
 // (for some frames: the page's window appearing makes ImGui pick a widget once it's laid out)
 static void open_here(int at) {
@@ -343,7 +343,7 @@ static void cards(float s) {
     else {
         const char *mod = on ? mod_over() : "";
         snprintf(d, sizeof d,
-                 "From %s, made from your own disc. She wears it wherever the game shows her, in place of all "
+                 "From %s, made from your own copy. She wears it wherever the game shows her, in place of all "
                  "four of its suits.%s%s%s",
                  g_panel.game, on ? "" : "\n\nA or click: wear it.",
                  *mod ? "\n\nNot seen now: this mod has suits of its own and goes first: " : "", mod);
@@ -439,28 +439,29 @@ static void disc_rows(float s, bool in_game) {
     costumes_job(&job);
     static bool cancel_had_cursor;
     static unsigned seen_end;
-    opt_section("Your Metroid Prime discs");
+    opt_section("Your Metroid Prime games");
     const char *what =
-        "Costumes are made from your own copies of Metroid Prime, Metroid Prime 2: Echoes, Metroid Prime 3: Corruption "
-        "or the Metroid Prime Trilogy: their suits are read from your disc and put on Samus here. Metroid Prime also "
-        "has the original doors. The disc is only read, and it's needed just once.\n\n";
+        "Costumes are made from your own copies of Metroid Prime, Metroid Prime 2: Echoes, Metroid Prime 3: Corruption, "
+        "the Metroid Prime Trilogy or Metroid Prime 4: Beyond: their suits are read from your copy and put on Samus "
+        "here. Metroid Prime also has the original doors. Your copy is only read, and it's needed just once.\n\n";
     std::string image = std::string(what) +
                         "A GameCube disc image: ISO, GCM, CISO or RVZ. A Wii disc has to be in Dolphin's "
-                        "RVZ format, or extracted to a folder (the row below).";
+                        "RVZ format. Metroid Prime 4: a .nup package. Or a folder with the game's files: the row below.";
     std::string folder =
-        std::string(what) + "The folder that Dolphin's \"Extract Entire Disc\" made, of a GameCube or a Wii disc.";
+        std::string(what) + "The folder that Dolphin's \"Extract Entire Disc\" made, of a GameCube or a Wii disc. "
+                            "Metroid Prime 4: the folder with its extracted romfs.";
     if (job.running) opt_disable_next();
-    if (opt_action("Add a disc image", job.running ? "Working..." : "Choose...", image.c_str(), true))
+    if (opt_action("Add a disc image or .nup", job.running ? "Working..." : "Choose...", image.c_str(), true))
         costumes_ask_disc(false);
     open_here(2);
     if (cancel_had_cursor && !job.running) cancel_had_cursor = false, focus_here();
     if (job.running) opt_disable_next();
-    if (opt_action("Add an extracted disc", job.running ? "Working..." : "Choose...", folder.c_str(), true))
+    if (opt_action("Add an extracted game", job.running ? "Working..." : "Choose...", folder.c_str(), true))
         costumes_ask_disc(true);
     if (!job.running && !job.text[0]) return;
     float fs = ImGui::GetFontSize();
     if (job.running) {
-        if (opt_action("Cancel", "", "Stops reading the disc. The costumes that are finished stay.", true))
+        if (opt_action("Cancel", "", "Stops reading your game. The costumes that are finished stay.", true))
             costumes_cancel();
         cancel_had_cursor = ImGui::IsItemFocused();
         ImGui::Dummy(ImVec2(0, 4 * s));
