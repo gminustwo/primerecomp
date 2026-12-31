@@ -27,6 +27,8 @@ extern "C" {
 #include "menu.h"
 #include "../game_art.h"
 void input_reset(void);
+int input_pad_family(void);    // (runtime/hle/input.c)
+const char *rt_version(void);  // (launcher.mm)
 void controls_bindings_draw(float scale);  // controls_ui.mm
 #include "../input_bind.h"
 #include "../paths.h"
@@ -133,6 +135,8 @@ static ImGuiKey key_from_scancode(SDL_Scancode sc) {
 // (IsKeyDown(ImGuiKey_None)): Y in the menu and then a key on the keyboard ended the game. R3, which ImGui's navigation
 // doesn't use, stands for it (the Mods tab reads it).
 static ImGuiKey key_from_pad(SDL_JoystickID which, Uint8 b) {
+    extern void menu_note_pad(SDL_JoystickID which);
+    menu_note_pad(which);
     switch (bind_face_label(which, b)) {
     case BIND_A: return ImGuiKey_GamepadFaceDown;   // activate
     case BIND_B: return ImGuiKey_GamepadFaceRight;  // cancel / back
@@ -159,6 +163,8 @@ static ImGuiKey key_from_pad(SDL_JoystickID which, Uint8 b) {
 // they last used a controller.
 static std::atomic<int> g_kbd{0};  // 1 open, 2 confirmed, 3 cancelled
 static std::atomic<bool> g_last_pad{false};
+static std::atomic<SDL_JoystickID> g_last_pad_id{0};  // (the controller used last: menu_face_name)
+void menu_note_pad(SDL_JoystickID which) { g_last_pad_id = which; }
 static char g_kbd_text[96];
 static int g_kbd_max = 8;
 static bool capturing() { return g_open.load() || g_kbd.load() == 1; }
@@ -595,34 +601,6 @@ static void hint(const char *t) {
     ImGui::PushTextWrapPos(0);
     ImGui::TextDisabled("%s", t);
     ImGui::PopTextWrapPos();
-}
-
-// A row with a label on the left and a choice of options on the right (dpad left/right cycles).
-// reserve: room kept free right of the combo (a button on the same line)
-static bool choice(const char *label, int *value, const char *const *names, int n, float reserve = 0) {
-    ImGui::PushID(label);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(label);
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.45f);
-    bool changed = false;
-    ImGui::SetNextItemWidth(reserve > 0 ? -reserve : -1);
-    if (ImGui::BeginCombo("##c", names[*value])) {
-        for (int i = 0; i < n; i++) {
-            if (ImGui::Selectable(names[i], i == *value)) { *value = i; changed = true; }
-            if (i == *value) ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-    }
-    if (ImGui::IsItemFocused() && !ImGui::IsPopupOpen("##c")) {
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight) || ImGui::IsKeyPressed(ImGuiKey_RightArrow)) {
-            *value = (*value + 1) % n; changed = true;
-        }
-        if (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft) || ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) {
-            *value = (*value + n - 1) % n; changed = true;
-        }
-    }
-    ImGui::PopID();
-    return changed;
 }
 
 extern "C" double output_scale_dynamic_factor(void);
@@ -1416,6 +1394,37 @@ static void tab_cheats(void) {
 
 extern "C" const char *rumble_output_name(void);  // runtime/hle/rumble.c
 extern "C" int audio_output_channels(int *device_ch);  // runtime/services/audio.c
+extern "C" int audio_levels(float peak[8], float rms[8]);
+
+// Under Volume while the game runs: each channel as heard, a bar to its loudness (up at once, down at 1.5 of the scale a
+// second) with a mark at its loudest of the last 1.5 s, from -48 dB to 0; lighter from -6 dB
+static void volume_meter(int channels) {
+    static float level[8], hold[8], held[8];
+    static const char *const names[8] = {"L", "R", "C", "Sub", "RL", "RR", "SL", "SR"};
+    static int quiet;
+    float peak[8] = {}, rms[8] = {}, dt = fminf(ImGui::GetIO().DeltaTime, 0.1f), fs = ImGui::GetFontSize(), px = fs * 0.72f;
+    bool fresh = audio_levels(peak, rms) > 0;  // (none in this frame: it goes on from the last ones, for a moment)
+    quiet = fresh ? 0 : quiet + 1;
+    auto scale = [](float v) { return v > 1e-5f ? fminf(fmaxf(1 + 20 * log10f(v) / 48, 0), 1) : 0.0f; };
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImVec2 at = ImGui::GetCursorScreenPos();
+    float w = ImGui::GetContentRegionAvail().x, line = fs * 0.78f, x0 = at.x + fs * 2.4f, bw = w - fs * 2.4f - 2, loud = 1 - 6 / 48.0f;
+    for (int c = 0; c < channels && c < 8; c++) {
+        if (fresh || quiet > 6) {
+            float r = scale(rms[c]), p = scale(peak[c]);
+            level[c] = r >= level[c] ? r : fmaxf(r, level[c] - dt * 1.5f);
+            if (p >= hold[c]) hold[c] = p, held[c] = 1.5f;
+            else if ((held[c] -= dt) <= 0) hold[c] = fmaxf(p, hold[c] - dt * 0.8f);
+        }
+        float y = at.y + c * line + fs * 0.12f, h = line * 0.62f, hx = x0 + hold[c] * bw;
+        dl->AddText(ImGui::GetFont(), px, ImVec2(at.x + fs * 0.6f, y + (h - px) * 0.5f), theme::u32(theme::mp_text_dim), names[c]);
+        dl->AddRectFilled(ImVec2(x0, y), ImVec2(x0 + bw, y + h), theme::u32(theme::mp_fill));
+        if (level[c] > 0) dl->AddRectFilled(ImVec2(x0, y), ImVec2(x0 + fminf(level[c], loud) * bw, y + h), theme::u32(theme::mp_line));
+        if (level[c] > loud) dl->AddRectFilled(ImVec2(x0 + loud * bw, y), ImVec2(x0 + level[c] * bw, y + h), theme::u32(theme::mp_bright));
+        if (hold[c] > 0) dl->AddRectFilled(ImVec2(hx - fs * 0.06f, y), ImVec2(hx + fs * 0.06f, y + h), theme::u32(theme::mp_text));
+    }
+    ImGui::Dummy(ImVec2(w, channels * line + fs * 0.25f));
+}
 
 static const char *channels_name(int ch) {
     switch (ch) {
@@ -1438,6 +1447,7 @@ static void tab_audio(void) {
     if (opt_slider("Volume", &pct, 0, 200, 5, 100, "%g%%",
                    "The game's volume. 100% is the game's own level; above it, louder."))
         g_settings.volume = pct / 100.0f;
+    if (int ch = audio_output_channels(NULL)) volume_meter(ch);
     {   // (runtime/services/audio.c out_channels / speaker_layout)
         const char *outs[SPEAKERS_COUNT] = {"Auto", "Stereo", "5.1 surround", "7.1 surround"};
         int dev, out = audio_output_channels(&dev);  // (0 on the start screen: the game's sound isn't open yet)
@@ -1529,8 +1539,7 @@ static void tab_quit(float scale, bool in_game) {
                              "everything you have now. Loading it starts you in this room: where you stood (Back to "
                              "the same spot) or at the room's start point.\n\nOn the game's pause screen or map it saves "
                              "once you're back in play. Not during a cutscene or a load."
-                           : "Saves while you're playing.",
-                   false))
+                           : "Saves while you're playing."))
         save_here_request();
     opt_toggle("Back to the same spot", &g_settings.save_here_exact, true,
                "On: loading a save made with Save here puts you back where you stood. Off: at the room's start point, "
@@ -1562,136 +1571,123 @@ static void tab_quit(float scale, bool in_game) {
 
 // (LAS Recomp's Movement - "D-pad moves Link" would take Metroid Prime's visor / beam d-pad - and Button prompts -
 // its glyph sheets - aren't shown)
-// Input tab, "Wii Remote" (runtime/hle/wiimote.c): status, the IR camera's view, the pointer's calibration
-static void wiimote_section(void) {
-    float k = ImGui::GetFontSize() / 34;
-    WiimoteState w;
-    wiimote_state(&w);
-    bool on = g_settings.wiimote;
-    if (ImGui::Checkbox("Use a Wii Remote", &on)) { g_settings.wiimote = on; settings_save(); }
-    ImGui::SameLine(0, 30 * k);
-    if (!on) ImGui::TextDisabled("off");
-    else if (!w.connected) ImGui::TextColored(theme::text_dim, "Looking for one...");
-    else ImGui::TextColored(theme::accent, "%s: battery %.0f%%%s", w.name, w.battery, w.nunchuk ? ", Nunchuk" : ", no Nunchuk");
-    if (!on || !w.connected) {
-        hint("Mayflash DolphinBar: set it to mode 4 (its mode button until light 4), plug it in, press its sync button "
-             "and the remote's red sync button (under the battery cover). A remote paired with the PC's own Bluetooth "
-             "works too. The game finds it within a few seconds.");
-        return;
-    }
-    // the camera's view (1024 x 768) with its dots, the screen as the pointer's area sees it, and the pointer
-    float bw = fminf(ImGui::GetContentRegionAvail().x * 0.55f, 480 * k), bh = bw * 0.75f;
-    ImVec2 o = ImGui::GetCursorScreenPos();
-    ImDrawList *dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(o, ImVec2(o.x + bw, o.y + bh), IM_COL32(8, 12, 20, 255), 6 * k);
-    dl->AddRect(o, ImVec2(o.x + bw, o.y + bh), theme::u32(theme::text_dim), 6 * k);
+// Input tab, "Wii Remote" (runtime/hle/wiimote.c): status, the pointer's calibration, and beside the rows the IR
+// camera's view (1024 x 768) with its dots, the screen as the pointer's area sees it, and the pointer
+static float wiimote_picture(ImDrawList *dl, ImVec2 o, float w, float h, void *) {
+    WiimoteState s;
+    wiimote_state(&s);
+    float bw = fminf(w, h / 0.75f), bh = bw * 0.75f, k = bw / 480;
+    if (bw < 60) return 0;
+    dl->AddRectFilled(o, ImVec2(o.x + bw, o.y + bh), IM_COL32(12, 8, 6, 255));
+    dl->AddRect(o, ImVec2(o.x + bw, o.y + bh), theme::u32(theme::mp_line, 0.7f), 0, 0, 1.5f * k);
     for (int i = 0; i < 4; i++)  // (the camera's image mirrored sideways, as the pointer reads it: wiimote.c pointer_raw)
-        if (w.dots[i].valid)
-            dl->AddCircleFilled(ImVec2(o.x + bw * (1 - w.dots[i].x / 1024.0f), o.y + bh * (w.dots[i].y / 768.0f)),
+        if (s.dots[i].valid)
+            dl->AddCircleFilled(ImVec2(o.x + bw * (1 - s.dots[i].x / 1024.0f), o.y + bh * (s.dots[i].y / 768.0f)),
                                 6 * k, IM_COL32(255, 255, 255, 255));
     float area = g_settings.wiimote_area, mx = g_settings.wiimote_mid[0], my = g_settings.wiimote_mid[1];
     ImVec2 c(o.x + bw * 0.5f, o.y + bh * 0.5f);
     ImVec2 sa(c.x + (mx - area) * bw * 0.5f, c.y - (my + area) * bh * 0.5f), sb(c.x + (mx + area) * bw * 0.5f, c.y - (my - area) * bh * 0.5f);
-    dl->AddRect(sa, sb, theme::u32(theme::heading), 0, 0, 2 * k);  // (the screen within the camera's view)
-    if (w.pointer_valid) {
-        ImVec2 p(c.x + (mx + w.pointer[0] * area) * bw * 0.5f, c.y - (my + w.pointer[1] * area) * bh * 0.5f);
-        dl->AddLine(ImVec2(p.x - 10 * k, p.y), ImVec2(p.x + 10 * k, p.y), theme::u32(theme::accent), 3 * k);
-        dl->AddLine(ImVec2(p.x, p.y - 10 * k), ImVec2(p.x, p.y + 10 * k), theme::u32(theme::accent), 3 * k);
+    dl->AddRect(sa, sb, theme::u32(theme::mp_line), 0, 0, 2 * k);  // (the screen within the camera's view)
+    if (s.pointer_valid) {
+        ImVec2 p(c.x + (mx + s.pointer[0] * area) * bw * 0.5f, c.y - (my + s.pointer[1] * area) * bh * 0.5f);
+        dl->AddLine(ImVec2(p.x - 10 * k, p.y), ImVec2(p.x + 10 * k, p.y), theme::u32(theme::mp_bright), 3 * k);
+        dl->AddLine(ImVec2(p.x, p.y - 10 * k), ImVec2(p.x, p.y + 10 * k), theme::u32(theme::mp_bright), 3 * k);
     }
-    ImGui::Dummy(ImVec2(bw, bh));
-    ImGui::SameLine(0, 24 * k);
-    ImGui::BeginGroup();
-    ImGui::TextUnformatted(w.pointer_valid ? "Sensor bar: seen" : "Sensor bar: not seen");
-    if (w.pointer_valid) ImGui::Text("Pointer: %+.2f, %+.2f", w.pointer[0], w.pointer[1]);
+    return bh;
+}
+static void wiimote_section(void) {
+    WiimoteState w;
+    wiimote_state(&w);
+    bool on = g_settings.wiimote;
+    char now[160], d[900];
+    if (!on) snprintf(now, sizeof now, "Off");
+    else if (!w.connected) snprintf(now, sizeof now, "Looking for one...");
+    else snprintf(now, sizeof now, "%s: battery %.0f%%%s", w.name, w.battery, w.nunchuk ? ", Nunchuk" : ", no Nunchuk");
+    snprintf(d, sizeof d, "Now: %s\n\nMayflash DolphinBar: set it to mode 4 (its mode button until light 4), plug it in, press its "
+             "sync button and the remote's red sync button (under the battery cover). A remote paired with the PC's own "
+             "Bluetooth works too. The game finds it within a few seconds.", now);
+    if (opt_toggle("Use a Wii Remote", &g_settings.wiimote, true, d)) settings_save();
+    if (!on || !w.connected) return;
     static uint64_t calibrate_at;  // (a countdown: click, then point at the screen's middle)
-    uint64_t now = SDL_GetTicks();
-    if (calibrate_at && now >= calibrate_at) {
+    uint64_t t = SDL_GetTicks();
+    if (calibrate_at && t >= calibrate_at) {
         calibrate_at = 0;
         if (wiimote_calibrate_middle()) settings_save();
     }
-    if (calibrate_at) ImGui::Text("Point at the middle of the screen... %llu", (unsigned long long)((calibrate_at - now) / 1000 + 1));
-    else if (ImGui::Button("Center the pointer")) calibrate_at = now + 3000;
-    float a = g_settings.wiimote_area;
-    ImGui::SetNextItemWidth(220 * k);
-    if (ImGui::SliderFloat("Pointer area", &a, 0.2f, 1.0f, "%.2f")) g_settings.wiimote_area = a;
-    if (ImGui::IsItemDeactivatedAfterEdit()) settings_save();
-    float sm = g_settings.wiimote_smooth;
-    ImGui::SetNextItemWidth(220 * k);
-    if (ImGui::SliderFloat("Smoothing", &sm, 0.0f, 0.9f, "%.2f")) g_settings.wiimote_smooth = sm;
-    if (ImGui::IsItemDeactivatedAfterEdit()) settings_save();
-    ImGui::EndGroup();
-    hint("Aiming uses the game's own Pointer controls: pause, Options -> Controls -> Control Scheme -> Pointer (it "
-         "asks to calibrate: lay the remote down for a moment). Laid out like Metroid Prime: Trilogy: A shoots, B "
-         "jumps, Z locks on, C morphs, + fires a missile, the d-pad picks visors, hold - and push the stick to pick "
-         "a beam, 2 the map, 1 the pause menu, the Nunchuk's stick moves. Center the pointer once (it remembers): point at the middle of "
-         "your screen and press Home - or click the button, then point there. A smaller area needs less movement to "
-         "reach the screen's edges; the game's own Aim Sensitivity sets how fast the view turns.");
+    char value[64];
+    if (calibrate_at) snprintf(value, sizeof value, "Point at the middle... %llu", (unsigned long long)((calibrate_at - t) / 1000 + 1));
+    else if (w.pointer_valid) snprintf(value, sizeof value, "%+.2f, %+.2f", w.pointer[0], w.pointer[1]);
+    else snprintf(value, sizeof value, "Sensor bar not seen");
+    if (opt_action("Center the pointer", value,
+                   "Once (it remembers): select this, then point at the middle of your screen until the countdown ends. Or point "
+                   "there and press Home.\n\nAiming uses the game's own Pointer controls: pause, Options -> Controls -> Control "
+                   "Scheme -> Pointer. Laid out like Metroid Prime: Trilogy: A shoots, B jumps, Z locks on, C morphs, + fires a "
+                   "missile, the d-pad picks visors, hold - and push the stick to pick a beam, 2 the map, 1 the pause menu, the "
+                   "Nunchuk's stick moves.") && !calibrate_at)
+        calibrate_at = t + 3000;
+    opt_desc_picture(wiimote_picture, NULL);
+    if (opt_slider("Pointer area", &g_settings.wiimote_area, 0.2f, 1.0f, 0.05f, 0.5f, "%.2f",
+                   "How much of the sensor's view is the screen. A smaller area needs less movement to reach the screen's edges; "
+                   "the game's own Aim Sensitivity sets how fast the view turns."))
+        settings_save();
+    opt_desc_picture(wiimote_picture, NULL);
+    if (opt_slider("Pointer smoothing", &g_settings.wiimote_smooth, 0.0f, 0.9f, 0.05f, 0.3f, "%.2f",
+                   "Steadies the pointer. Higher is steadier, and a little slower to follow."))
+        settings_save();
+    opt_desc_picture(wiimote_picture, NULL);
 }
 
-// The controller's sticks: each one's dead zone (runtime/hle/input.c dead_zone), with a picture of where the stick is
-// - full tilt the ring, the dead zone the shaded middle, the dot lit once it's past it.
+// A stick's picture beside its dead zone (runtime/hle/input.c dead_zone): full tilt the ring, the dead zone the shaded
+// middle, the dot lit once it's past it. ud: 0 the left one, 1 the right
 extern "C" bool input_raw_sticks(float out[4]);
-static void sticks_section(void) {
-    float k = ImGui::GetFontSize() / 34;
-    float raw[4];
+static float stick_picture(ImDrawList *dl, ImVec2 at, float w, float h, void *ud) {
+    int i = ud ? 1 : 0;
+    float raw[4], fs = ImGui::GetFontSize(), r = fminf(w * 0.28f, (h - fs * 1.6f) * 0.5f), dz = g_settings.deadzone[i];
+    if (r < 24) return 0;
     bool have = input_raw_sticks(raw);
+    float k = r / 100;
+    ImVec2 c(at.x + w * 0.5f, at.y + r + 4 * k);
+    dl->AddCircleFilled(c, r, IM_COL32(12, 8, 6, 255), 64);
+    dl->AddCircle(c, r, theme::u32(theme::mp_line), 64, 2 * k);
+    if (dz > 0) dl->AddCircleFilled(c, fmaxf(r * dz, 2 * k), IM_COL32(120, 52, 16, 255), 48);
+    if (i == 0 && g_settings.straight_deg > 0) {  // (the straight-ahead wedges: up and down)
+        float a = g_settings.straight_deg * 3.14159265f / 180;
+        for (int s = -1; s <= 1; s += 2)
+            dl->AddTriangleFilled(c, ImVec2(c.x - r * sinf(a), c.y + s * r * cosf(a)),
+                                  ImVec2(c.x + r * sinf(a), c.y + s * r * cosf(a)), IM_COL32(96, 42, 14, 255));
+    }
+    char t[48] = "No controller";
+    if (have) {
+        float x = raw[2 * i], y = raw[2 * i + 1], m = sqrtf(x * x + y * y), s = m > 1 ? 1 / m : 1;  // (a square stick's
+        dl->AddCircleFilled(ImVec2(c.x + x * s * r, c.y - y * s * r), 8 * k,                         // corners: on the ring)
+                            theme::u32(m > dz ? theme::mp_bright : theme::mp_text_dim), 24);
+        snprintf(t, sizeof t, "Stick at %.0f%%", fminf(m, 1) * 100);
+    }
+    dl->AddText(ImVec2(c.x - ImGui::CalcTextSize(t).x * 0.5f, c.y + r + fs * 0.4f), theme::u32(theme::mp_text_dim), t);
+    return 2 * r + fs * 1.6f;
+}
+static void sticks_section(void) {
     static const char *const names[2] = {"Left stick dead zone", "Right stick dead zone"};
-    ImDrawList *dl = ImGui::GetWindowDrawList();
     for (int i = 0; i < 2; i++) {
-        if (i) ImGui::SameLine(0, 48 * k);
-        ImGui::BeginGroup();
-        float r = 52 * k, dz = g_settings.deadzone[i];
-        ImVec2 o = ImGui::GetCursorScreenPos(), c(o.x + r, o.y + r);
-        dl->AddCircleFilled(c, r, IM_COL32(8, 12, 20, 255));
-        dl->AddCircle(c, r, theme::u32(theme::text_dim), 0, 1.5f * k);
-        if (dz > 0) dl->AddCircleFilled(c, fmaxf(r * dz, 2 * k), IM_COL32(70, 84, 108, 255));
-        if (i == 0 && g_settings.straight_deg > 0) {  // (the straight-ahead wedges: up and down)
-            float a = g_settings.straight_deg * 3.14159265f / 180;
-            for (int s = -1; s <= 1; s += 2)
-                dl->AddTriangleFilled(c, ImVec2(c.x - r * sinf(a), c.y + s * r * cosf(a)),
-                                      ImVec2(c.x + r * sinf(a), c.y + s * r * cosf(a)), IM_COL32(50, 62, 84, 255));
+        float pct = roundf(g_settings.deadzone[i] * 100);
+        if (opt_slider(names[i], &pct, 0, DEADZONE_MAX * 100, 1, 5, "%.0f%%",
+                       "A stick inside its dead zone counts as let go: one that rests a little off its middle - most do - no "
+                       "longer walks Samus or turns the view. Past it the stick counts up from zero, so full tilt is still "
+                       "full.\n\nRaise it if the dot stays lit with the stick let go, lower it if small moves are lost.\n\nTo look "
+                       "up and down the other way, use the game's own setting: pause, Options -> Controls -> Invert Y-Axis.")) {
+            g_settings.deadzone[i] = roundf(pct) / 100;
+            settings_save();
         }
-        float m = 0;
-        if (have) {
-            float x = raw[2 * i], y = raw[2 * i + 1];
-            m = sqrtf(x * x + y * y);
-            float s = m > 1 ? 1 / m : 1;  // (a square stick's corners: drawn on the ring)
-            dl->AddCircleFilled(ImVec2(c.x + x * s * r, c.y - y * s * r), 5 * k,
-                                m > dz ? theme::u32(theme::accent) : theme::u32(theme::text_dim));
-        }
-        ImGui::Dummy(ImVec2(2 * r, 2 * r));
-        ImGui::SameLine(0, 16 * k);
-        ImGui::BeginGroup();
-        ImGui::TextUnformatted(names[i]);
-        float pct = roundf(dz * 100);
-        char id[16];
-        snprintf(id, sizeof id, "##dz%d", i);
-        ImGui::SetNextItemWidth(220 * k);
-        if (ImGui::SliderFloat(id, &pct, 0, DEADZONE_MAX * 100, "%.0f%%")) g_settings.deadzone[i] = roundf(pct) / 100;
-        if (ImGui::IsItemDeactivatedAfterEdit()) settings_save();
-        if (have) ImGui::TextColored(theme::text_dim, "Stick at %.0f%%", fminf(m, 1) * 100);
-        else ImGui::TextColored(theme::text_dim, "No controller");
-        ImGui::EndGroup();
-        ImGui::EndGroup();
+        opt_desc_picture(stick_picture, (void *)(intptr_t)i);
     }
-    hint("A stick inside its dead zone counts as let go: one that rests a little off its middle - most do - no longer "
-         "walks Samus or turns the view. Past it the stick counts up from zero, so full tilt is still full. 5% to start "
-         "with; raise it if the dot stays lit with the stick let go, lower it if small moves are lost. To look up "
-         "and down the other way with the stick, use the game's own setting: pause, Options -> Controls -> Invert "
-         "Y-Axis.");
-    {   // (runtime/hle/input.c straight_snap)
-        ImGui::TextUnformatted("Left stick straight ahead");
-        float deg = (float)g_settings.straight_deg;
-        ImGui::SetNextItemWidth(220 * k);
-        if (ImGui::SliderFloat("##straight", &deg, 0, STRAIGHT_MAX, deg < 0.5f ? "Off" : "%.0f degrees"))
-            g_settings.straight_deg = (int)lroundf(deg);
-        if (ImGui::IsItemDeactivatedAfterEdit()) settings_save();
-        hint("The left stick pushed within this angle of straight forward or back counts as dead straight (the wedges "
-             "in its picture). For the game's Classic controls and Legacy sticks, where pushing the stick sideways turns "
-             "Samus: a stick "
-             "in a round gate is rarely pushed exactly straight, so she walks in curves - a GameCube controller's "
-             "stick clicks into place there. 8 to 10 degrees is about a GameCube stick's notch. Off: the stick as it is.");
-    }
+    // (runtime/hle/input.c straight_snap)
+    if (opt_int("Left stick straight ahead", &g_settings.straight_deg, 0, STRAIGHT_MAX, 1, 0, "%d degrees",
+                "The left stick pushed within this angle of straight forward or back counts as dead straight (the wedges in its "
+                "picture).\n\nFor the game's Classic controls and Legacy sticks, where pushing the stick sideways turns Samus: a "
+                "stick in a round gate is rarely pushed exactly straight, so she walks in curves. 8 to 10 degrees is about a "
+                "GameCube stick's notch.", "Off"))
+        settings_save();
+    opt_desc_picture(stick_picture, NULL);
 }
 
 // Report bugs (runtime/report.c): the Bug report form's questions, the log to send with it, and sending it to the
@@ -1888,174 +1884,131 @@ static void tab_report(bool in_game) {
 // Input: the controller's gyro, rumble and sticks, the keyboard and mouse, the Wii Remote (runtime/hle/input.c,
 // motion.c, rumble.c, wiimote.c). The buttons' bindings: the Controls tab.
 static void tab_input(void) {
-    float k = ImGui::GetFontSize() / 34;
-    char buf[1200];
-    header("Controller");
+    char buf[1400];
+    auto toggle = [](const char *label, bool *v, bool def, const char *desc) {
+        if (opt_toggle(label, v, def, desc)) settings_save();
+    };
+    opt_begin("##input", ImGui::GetFontSize() / 34);
+    opt_section("Controller");
     {   // (runtime/hle/motion.c)
-        bool gy = g_settings.gyro;
-        if (ImGui::Checkbox("Gyro aiming", &gy)) { g_settings.gyro = gy; settings_save(); }
-        ImGui::SameLine(0, 30 * k);
         const char *direct = motion_direct();
-        if (direct) ImGui::TextColored(theme::accent, "The %s's own gyro, read beside Steam Input", direct);
-        else if (motion_available()) ImGui::TextColored(theme::accent, "Gyro found");
-        else ImGui::TextColored(theme::text_dim, "No gyro found");
-        hint("Your controller's gyro drives the game's own motion aiming, as a Joy-Con or Pro Controller does on the "
-             "Switch. Pick it in the game: pause, Options -> Controls -> Control Scheme -> Pointer (aim and turn by "
-             "pointing, as on the Wii) or Hybrid (sticks, aiming by motion). The game then asks to calibrate: lay the "
-             "controller flat for a moment. Needs a controller with a gyro: Steam Deck, Steam Controller, DualSense, "
-             "DualShock 4, Switch Pro Controller, Joy-Con (Xbox controllers have none). Played through Steam Input "
-             "too: Steam's stand-in controller has no gyro, so the real one's is read directly, and Steam keeps the "
-             "buttons and sticks.");
+        char now[160];
+        if (direct) snprintf(now, sizeof now, "the %s's own gyro, read beside Steam Input", direct);
+        else snprintf(now, sizeof now, "%s", motion_available() ? "gyro found" : "no gyro found");
+        snprintf(buf, sizeof buf,
+                 "Your controller's gyro drives the game's own motion aiming, as a Joy-Con or Pro Controller does on the "
+                 "Switch.\n\nNow: %s.\n\nPick it in the game: pause, Options -> Controls -> Control Scheme -> Pointer (aim and turn "
+                 "by pointing, as on the Wii) or Hybrid (sticks, aiming by motion). The game then asks to calibrate: lay the "
+                 "controller flat for a moment.\n\nNeeds a controller with a gyro: Steam Deck, Steam Controller, DualSense, "
+                 "DualShock 4, Switch Pro Controller, Joy-Con (Xbox controllers have none). Works through Steam Input too: the "
+                 "real controller's gyro is read directly, and Steam keeps the buttons and sticks.", now);
+        toggle("Gyro aiming", &g_settings.gyro, true, buf);
     }
     {   // (runtime/hle/rumble.c)
-        bool r = g_settings.rumble;
-        if (ImGui::Checkbox("Rumble", &r)) { g_settings.rumble = r; settings_save(); }
-        ImGui::BeginDisabled(!g_settings.rumble);
-        ImGui::SameLine(0, 30 * k);
-        bool hd = g_settings.hd_rumble;
-        if (ImGui::Checkbox("HD rumble", &hd)) { g_settings.hd_rumble = hd; settings_save(); }
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Rumble strength");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(220 * k);
-        float rs = roundf(g_settings.rumble_strength * 100);
-        if (ImGui::SliderFloat("##rumble", &rs, 0, RUMBLE_STRENGTH_MAX * 100, "%.0f%%"))
-            g_settings.rumble_strength = roundf(rs / 10) * 10 / 100.0f;
-        if (ImGui::IsItemDeactivatedAfterEdit()) settings_save();
-        ImGui::EndDisabled();
         const char *now = rumble_output_name();
-        snprintf(buf, sizeof buf,
-                 "The game's rumble on the controller (missiles, damage...). Strength: 100%% is the game's own (on a "
-                 "controller with two motors - Xbox, DualShock - the game's gentle rumbles are boosted to be felt); up "
-                 "to 200%%. HD rumble: the game's own rumble as a Switch plays it - two tones at the frequencies the "
-                 "game asks for, from soft taps to heavy thuds - on a Nintendo Switch Pro Controller, a single Joy-Con, "
-                 "or a DualSense connected by USB (its haptics). Others - Xbox, DualShock 4, a DualSense on Bluetooth, "
-                 "Joy-Con pairs, Steam Input - rumble with their two motors either way. Your controller now: %s.",
-                 now ? now : "none connected");
-        hint(buf);
-    }
-    ImGui::Spacing();
-    header("Controller sticks");
-    sticks_section();
-    {   // (Flick stick and Legacy sticks: one or the other)
-        bool flick = g_settings.flick_stick;
-        ImGui::BeginDisabled(g_settings.legacy_sticks && !flick);
-        if (ImGui::Checkbox("Flick stick", &flick)) { g_settings.flick_stick = flick; settings_save(); }
-        ImGui::EndDisabled();
-        hint("Push the right stick all the way out and Samus turns to face that way at once: up is ahead, right a "
-             "quarter turn right, down behind you. Keep it out and turn it round, and she turns with it. Let it back "
-             "in to stop. Look up and down with the gyro (Gyro aiming above, with the game's Hybrid or Pointer "
-             "controls) or the mouse; the right stick no longer does. In the Morph Ball and while locked on the stick "
-             "works as before. Not together with Legacy sticks.");
-    }
-    {   // (runtime/hle/game.c legacy_frame; issue #68)
-        bool legacy = g_settings.legacy_sticks;
-        ImGui::BeginDisabled(g_settings.flick_stick && !legacy);
-        if (ImGui::Checkbox("Legacy sticks", &legacy)) { g_settings.legacy_sticks = legacy; settings_save(); }
-        ImGui::EndDisabled();
-        hint("The left stick walks forward and back and turns Samus; the right stick looks up and down and strafes, as "
-             "the Legacy stick layout of many shooters. For the game's Dual Stick controls (pause, Options -> "
-             "Controls -> Control Scheme); the other schemes keep the sticks as they are. In the Morph Ball, and while "
-             "locked on (circling the target), the left stick works as before. Not together with Flick stick.");
-    }
-    {   // (runtime/hle/input.c fill_state; issue #91)
-        bool ms = g_settings.swap_map_sticks;
-        if (ImGui::Checkbox("Swap map sticks", &ms)) { g_settings.swap_map_sticks = ms; settings_save(); }
-        hint("On the map screen the left stick moves the map around and the right stick turns it, as the sticks "
-             "move and look in play. The game has them the other way round, and the map's prompts still show its "
-             "own sticks.");
-    }
-    {   // (runtime/hle/input.c fill_state; issue #112)
-        bool ix = g_settings.invert_map_x, iy = g_settings.invert_map_y;
-        if (ImGui::Checkbox("Invert map turning: left and right", &ix)) { g_settings.invert_map_x = ix; settings_save(); }
-        if (ImGui::Checkbox("Invert map turning: up and down", &iy)) { g_settings.invert_map_y = iy; settings_save(); }
-        hint("On the map screen the stick that turns the map turns it the other way: the left stick, or the right one "
-             "with Swap map sticks, and W A S D on the keyboard. Moving the map around stays as it is.");
-    }
-    ImGui::Spacing();
-    header("Keyboard and mouse");
-    {   // (runtime/hle/bindings.c: the keyboard-only layout's own bindings; input.c: the mouse left alone, key_ease)
-        bool kbo = g_settings.keyboard_only;
-        if (ImGui::Checkbox("Keyboard only", &kbo)) {
-            bind_capture_cancel();
-            g_settings.keyboard_only = kbo;
-            bind_keyboard_only_set(kbo);
+        snprintf(buf, sizeof buf, "The game's rumble on the controller (missiles, damage...).\n\nYour controller now: %s.", now ? now : "none connected");
+        toggle("Rumble", &g_settings.rumble, true, buf);
+        opt_indent(1);
+        if (!g_settings.rumble) opt_disable_next();
+        toggle("HD rumble", &g_settings.hd_rumble, true,
+               "The game's own rumble as a Switch plays it - two tones at the frequencies the game asks for, from soft taps to "
+               "heavy thuds - on a Nintendo Switch Pro Controller, a single Joy-Con, or a DualSense connected by USB (its "
+               "haptics).\n\nOthers - Xbox, DualShock 4, a DualSense on Bluetooth, Joy-Con pairs, Steam Input - rumble with their "
+               "two motors either way.");
+        float pct = roundf(g_settings.rumble_strength * 100);
+        if (!g_settings.rumble) opt_disable_next();
+        if (opt_slider("Rumble strength", &pct, 0, RUMBLE_STRENGTH_MAX * 100, 10, 100, "%.0f%%",
+                       "100% is the game's own. On a controller with two motors (Xbox, DualShock) the game's gentle rumbles are "
+                       "boosted to be felt.")) {
+            g_settings.rumble_strength = pct / 100;
             settings_save();
         }
-        char shoot[64], lock[64];
-        hint("Play with the keyboard alone, no mouse. The mouse isn't captured (it still points and clicks in menus), "
-             "and the keyboard gets bindings of its own (Controls tab), with keys for what the mouse did. By default: "
-             "W / S / A / D walk and strafe, the arrows turn and look up and down, Left Shift (held) locks on and "
-             "scans, Right Ctrl (Right Option on a Mac) shoots and, held, charges; Enter shoots too, Space jumps, Left "
-             "Ctrl is the Morph Ball, F a missile, X the beam menu (and the Spring Ball), 1-4 the beams, Q / E / R / T "
-             "the visors, Tab the map, Esc the pause menu. The keyboard and mouse bindings stay as they were, for "
-             "when it's off.");
+        opt_indent(-1);
+    }
+    opt_section("Controller sticks");
+    sticks_section();
+    // (Flick stick and Legacy sticks: one or the other)
+    if (g_settings.legacy_sticks && !g_settings.flick_stick) opt_disable_next();
+    toggle("Flick stick", &g_settings.flick_stick, false,
+           "Push the right stick all the way out and Samus turns to face that way at once: up is ahead, right a quarter turn "
+           "right, down behind you. Keep it out and turn it round, and she turns with it. Let it back in to stop.\n\nLook up and "
+           "down with the gyro (Gyro aiming above, with the game's Hybrid or Pointer controls) or the mouse; the right stick no "
+           "longer does. In the Morph Ball and while locked on the stick works as before.\n\nNot together with Legacy sticks.");
+    // (runtime/hle/game.c legacy_frame; issue #68)
+    if (g_settings.flick_stick && !g_settings.legacy_sticks) opt_disable_next();
+    toggle("Legacy sticks", &g_settings.legacy_sticks, false,
+           "The left stick walks forward and back and turns Samus; the right stick looks up and down and strafes, as the Legacy "
+           "stick layout of many shooters.\n\nFor the game's Dual Stick controls (pause, Options -> Controls -> Control Scheme); "
+           "the other schemes keep the sticks as they are. In the Morph Ball, and while locked on (circling the target), the "
+           "left stick works as before.\n\nNot together with Flick stick.");
+    // (runtime/hle/input.c fill_state; issues #91, #112)
+    toggle("Swap map sticks", &g_settings.swap_map_sticks, false,
+           "On the map screen the left stick moves the map around and the right stick turns it, as the sticks move and look in "
+           "play. The game has them the other way round, and the map's prompts still show its own sticks.");
+    static const char *const inv = "On the map screen the stick that turns the map turns it the other way: the left stick, or the "
+                                   "right one with Swap map sticks, and W A S D on the keyboard. Moving the map around stays as "
+                                   "it is.";
+    toggle("Invert map left and right", &g_settings.invert_map_x, false, inv);
+    toggle("Invert map up and down", &g_settings.invert_map_y, false, inv);
+
+    opt_section("Keyboard and mouse");
+    {   // (runtime/hle/bindings.c: the keyboard-only layout's own bindings; input.c: the mouse left alone, key_ease)
+        char shoot[64], lock[64], now[200] = "";
         if (g_settings.keyboard_only) {
             bind_key_combo_name(BIND_ZR, shoot, sizeof shoot);
             bind_key_combo_name(BIND_ZL, lock, sizeof lock);
-            ImGui::TextColored(theme::heading, "On now: %s shoots, %s locks on.", shoot, lock);
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("Turning keys ease in");
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(-1);
-            float ease = g_settings.key_turn_ease;
-            if (ImGui::SliderFloat("##ease", &ease, 0, KEY_EASE_MAX, ease <= 0 ? "Off" : "%.2f s"))
-                g_settings.key_turn_ease = ease;
-            if (ImGui::IsItemDeactivatedAfterEdit()) settings_save();
-            hint("A tap of a turning key (the arrows) turns Samus a little, and a key held turns her faster until she "
-                 "turns at full speed after this long, for fine aiming as well as quick turns. Off: full speed at once.");
+            snprintf(now, sizeof now, "On now: %s shoots, %s locks on.\n\n", shoot, lock);
         }
-    }
-    ImGui::BeginDisabled(g_settings.keyboard_only);  // (the mouse's own options: no mouse aim with Keyboard only)
-    {
-        bool aim = g_settings.mouse_aim;
-        if (ImGui::Checkbox("Mouse aim", &aim)) { g_settings.mouse_aim = aim; settings_save(); }
-        ImGui::SameLine(0, 30 * k);
-        bool inv = g_settings.mouse_invert;
-        if (ImGui::Checkbox("Invert vertical", &inv)) { g_settings.mouse_invert = inv; settings_save(); }
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Sensitivity");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(-1);
-        float sens = g_settings.mouse_sens;
-        if (ImGui::SliderFloat("##sens", &sens, MOUSE_SENS_MIN, MOUSE_SENS_MAX, "%.2f", ImGuiSliderFlags_Logarithmic)) {
-            g_settings.mouse_sens = sens;
+        snprintf(buf, sizeof buf,
+                 "%sPlay with the keyboard alone. The mouse isn't captured (it still points and clicks in menus), and the keyboard "
+                 "gets bindings of its own (Controls tab), with keys for what the mouse did.\n\nBy default: W / S / A / D walk and "
+                 "strafe, the arrows turn and look up and down, Left Shift (held) locks on and scans, Right Ctrl (Right Option on "
+                 "a Mac) shoots and, held, charges; Enter shoots too, Space jumps, Left Ctrl is the Morph Ball, F a missile, X the "
+                 "beam menu (and the Spring Ball), 1-4 the beams, Q / E / R / T the visors, Tab the map, Esc the pause menu.\n\nThe "
+                 "keyboard and mouse bindings stay as they were, for when it's off.", now);
+        if (opt_toggle("Keyboard only", &g_settings.keyboard_only, false, buf)) {
+            bind_capture_cancel();
+            bind_keyboard_only_set(g_settings.keyboard_only);
+            settings_save();
         }
-        if (ImGui::IsItemDeactivatedAfterEdit()) settings_save();
+        opt_indent(1);
+        if (!g_settings.keyboard_only) opt_disable_next();
+        if (opt_slider("Turning keys ease in", &g_settings.key_turn_ease, 0, KEY_EASE_MAX, 0.05f, 0.2f,
+                       g_settings.key_turn_ease <= 0 ? "Off" : "%.2f s",
+                       "A tap of a turning key (the arrows) turns Samus a little, and a key held turns her faster until she turns at "
+                       "full speed after this long, for fine aiming as well as quick turns. Off: full speed at once.\n\nWith "
+                       "Keyboard only."))
+            settings_save();
+        opt_indent(-1);
     }
-    hint("The mouse turns Samus and aims up and down directly, as in a PC shooter (the game's Dual Stick control "
-         "scheme). It's captured while you play and let go in menus. In the Morph Ball and while locked on it works "
-         "the camera stick instead. Sensitivity 1: 0.044 degrees per mouse count.");
-    {   // (runtime/hle/game.c mouse_flick; issue #89)
-        bool fj = g_settings.mouse_flick_jump;
-        if (ImGui::Checkbox("Flick up: Spring Ball jump", &fj)) { g_settings.mouse_flick_jump = fj; settings_save(); }
-        hint("In the Morph Ball, push the mouse up quickly and Samus does a Spring Ball jump, as flicking the "
-             "controller up does in the game's motion controls (and as an emulator played it with the mouse standing "
-             "in for the motion sensor). It presses the game's Spring Ball button, X, in the Dual Stick controls (the "
-             "other control schemes have no Spring Ball button). A slow push up only moves the camera.");
-    }
-    ImGui::EndDisabled();
-    ImGui::Spacing();
-    header("Wii Remote");
+    bool no_mouse = g_settings.keyboard_only;  // (the mouse's own options: no mouse aim with Keyboard only)
+    if (no_mouse) opt_disable_next();
+    toggle("Mouse aim", &g_settings.mouse_aim, true,
+           "The mouse turns Samus and aims up and down directly, as in a PC shooter (the game's Dual Stick control scheme). It's "
+           "captured while you play and let go in menus. In the Morph Ball and while locked on it works the camera stick "
+           "instead.");
+    opt_indent(1);
+    if (no_mouse) opt_disable_next();
+    if (opt_slider("Mouse sensitivity", &g_settings.mouse_sens, MOUSE_SENS_MIN, MOUSE_SENS_MAX, g_settings.mouse_sens < 2 ? 0.05f : 0.25f, 1,
+                   "%.2f", "How far the view turns as the mouse moves. 1 is 0.044 degrees per mouse count."))
+        settings_save();
+    if (no_mouse) opt_disable_next();
+    toggle("Invert vertical", &g_settings.mouse_invert, false, "Moving the mouse forward looks down.");
+    opt_indent(-1);
+    // (runtime/hle/game.c mouse_flick; issue #89)
+    if (no_mouse) opt_disable_next();
+    toggle("Flick up: Spring Ball jump", &g_settings.mouse_flick_jump, false,
+           "In the Morph Ball, push the mouse up quickly and Samus does a Spring Ball jump, as flicking the controller up does in "
+           "the game's motion controls. A slow push up only moves the camera.\n\nIt presses the game's Spring Ball button, X, in "
+           "the Dual Stick controls (the other control schemes have no Spring Ball button).");
+    opt_section("Wii Remote");
     wiimote_section();
+    opt_end();
 }
 
 // Controls: the buttons' bindings, for controllers and the keyboard (runtime/ui/controls_ui.mm), and the menu's keys.
 // (Sticks, gyro, rumble, mouse, Wii Remote: the Input tab.)
-static void tab_controls(void) {
-    header("Buttons");
-    controls_bindings_draw(ImGui::GetFontSize() / 34);
-    ImGui::Spacing();
-    header("Menu");
-    ImGui::TextUnformatted("Open / close this menu:  F1, both sticks pressed in, Back + Start (Start + Z on a GameCube "
-                           "controller), or the controller's Home button");
-    {   // (the keyboard's menu keys as bound: Controls, Menus: accept / back)
-        const char *acc = bind_key_label(g_bind_key[BIND_MENU_ACCEPT]), *back = bind_key_label(g_bind_key[BIND_MENU_BACK]);
-        ImGui::Text("Switch tabs:  L / R  (Q / E)        Accept:  A  (%s)        Back:  B  (%s)", acc, back);
-        ImGui::Text("In the game's menus:  %s confirms, %s goes back, Q / E switch pages, Delete is -", acc, back);
-    }
-    ImGui::TextUnformatted("The mouse:  point at an item and click it (the title screen, save slots, difficulty and settings)");
-}
+static void tab_controls(void) { controls_bindings_draw(ImGui::GetFontSize() / 34); }
 
 // Reboot (runtime/main.c): the game is gone - menu and name dialog close; the ImGui context stays.
 RT_ON_RESET(menu_reset) {
@@ -2121,10 +2074,116 @@ extern "C" int menu_keyboard_run(const char *initial, int max_len, char *out, in
     return ok;
 }
 
-// The tab bar and its pages, into the current window: the in-game menu, and the start screen's Settings (in_game
-// false: nothing of the game is loaded yet - the tabs that need it are grayed out; prelaunch: the start screen's own
-// first tab, game files and fonts, drawn by launcher.mm).
-static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
+// ---- the menu's screen: in game and the start screen's Settings (launcher.mm) ----
+// It fills the window it's drawn into, edge to edge (it was a box in the middle, 1500 units wide at most; user
+// 2026-12-31): the tabs in a bar across the top between the L1 / R1 buttons at its two ends, the page under it, what the
+// buttons do in a bar along the bottom. The look stays the game's pause screens'. On screens wider than 21:9 the page and
+// the tabs keep to the middle 21:9, the bars and the backdrop run on to the edges.
+struct MenuFrame {
+    ImVec2 a, b;        // the window
+    float x0, x1;       // the page's left and right
+    float bar, foot;    // where the top bar ends and the bottom one starts
+    float top, bottom;  // the page's
+};
+static MenuFrame menu_frame(float scale) {
+    MenuFrame f;
+    f.a = ImGui::GetWindowPos();
+    f.b = ImVec2(f.a.x + ImGui::GetWindowWidth(), f.a.y + ImGui::GetWindowHeight());
+    float w = f.b.x - f.a.x, h = f.b.y - f.a.y, page = fminf(w, h * 2.42f), margin = (page > 1700 * scale ? 48 : 28) * scale;
+    f.x0 = f.a.x + (w - page) * 0.5f + margin;
+    f.x1 = f.b.x - (w - page) * 0.5f - margin;
+    f.bar = f.a.y + 84 * scale;
+    f.foot = f.b.y - 60 * scale;
+    f.top = f.bar + 24 * scale;
+    f.bottom = f.foot - 18 * scale;
+    return f;
+}
+
+// Whether the controller was used last (the bars name its buttons), or the keyboard and mouse. LARECOMP_PAD_TYPE (test):
+// always a controller, of that type.
+static bool menu_uses_pad(void) {
+    static bool pad;
+    static const bool test = getenv("LARECOMP_PAD_TYPE") != NULL;
+    ImGuiIO &io = ImGui::GetIO();
+    if (io.MouseDelta.x * io.MouseDelta.x + io.MouseDelta.y * io.MouseDelta.y > 4 || io.MouseWheel != 0) pad = false;
+    for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; k++)
+        if (ImGui::IsKeyDown((ImGuiKey)k)) {
+            if (k >= ImGuiKey_GamepadStart && k <= ImGuiKey_GamepadRStickDown) pad = true;
+            else if (k < ImGuiKey_GamepadStart) pad = false;
+        }
+    return pad || test;
+}
+// The controller's button that means `label` (BIND_A accepts, BIND_B goes back: key_from_pad) in its own words
+static const char *menu_face_name(int label) {
+    SDL_JoystickID which = g_last_pad_id.load();
+    int fam = input_pad_family();
+    for (int b : {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH})
+        if (bind_face_label(which, (Uint8)b) == label) return bind_pad_label(b, fam);
+    return label == BIND_A ? "A" : label == BIND_B ? "B" : "X";
+}
+
+// A button's name on a cut-corner cap, around c; its width
+static float key_cap_width(const char *text, float px) { return fmaxf(ImGui::GetFont()->CalcTextSizeA(px, FLT_MAX, 0, text).x + px * 0.95f, px * 1.75f); }
+static void key_cap(ImDrawList *dl, ImVec2 c, const char *text, float px, float k, bool lit) {
+    float w = key_cap_width(text, px), h = px * 1.42f, tw = ImGui::GetFont()->CalcTextSizeA(px, FLT_MAX, 0, text).x;
+    ImVec2 a(c.x - w * 0.5f, c.y - h * 0.5f), b(c.x + w * 0.5f, c.y + h * 0.5f);
+    theme::chamfer_fill(dl, a, b, h * 0.26f, theme::u32(lit ? theme::mp_fill_hot : theme::mp_fill));
+    if (lit) theme::chamfer_glow(dl, a, b, h * 0.26f, theme::mp_bright, 2.0f * k, k);
+    else theme::chamfer_line(dl, a, b, h * 0.26f, theme::u32(theme::mp_line), 1.6f * k);
+    dl->AddText(ImGui::GetFont(), px, ImVec2(c.x - tw * 0.5f, c.y - px * 0.5f), theme::u32(lit ? theme::mp_text : theme::mp_bright), text);
+}
+
+// The backdrop and the two bars, under everything else
+static void menu_backdrop(const MenuFrame &f, float k) {
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(f.a, f.b, theme::u32(theme::mp_bg));
+    theme::dot_grid(dl, ImVec2(f.a.x, f.bar), ImVec2(f.b.x, f.foot), 26 * k, theme::u32(theme::mp_line, 0.07f));
+    ImU32 hi = IM_COL32(74, 28, 8, 245), lo = IM_COL32(22, 9, 4, 245);
+    dl->AddRectFilledMultiColor(f.a, ImVec2(f.b.x, f.bar), hi, hi, lo, lo);
+    dl->AddRectFilledMultiColor(ImVec2(f.a.x, f.foot), f.b, lo, lo, hi, hi);
+    for (float y : {f.bar, f.foot}) {  // (glowing edges, as the pause screens' frames)
+        for (int i = 3; i >= 1; i--)
+            dl->AddLine(ImVec2(f.a.x, y), ImVec2(f.b.x, y), theme::u32(theme::mp_line, 0.08f), (2 + i * 3.0f) * k);
+        dl->AddLine(ImVec2(f.a.x, y), ImVec2(f.b.x, y), theme::u32(theme::mp_line, 0.9f), 2 * k);
+    }
+}
+
+// The bottom bar: what the buttons do (the mouse can press Close), and the version at its right end. True: Close.
+static bool menu_footer(const MenuFrame &f, float k, bool in_game, bool can_close = true, bool binds = false) {
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    ImFont *font = ImGui::GetFont();
+    float px = 25 * k, cy = (f.foot + f.b.y) * 0.5f, x = f.x0;
+    char ver[64];
+    snprintf(ver, sizeof ver, "PrimeRecomp %s", rt_version());
+    float vx = f.x1 - font->CalcTextSizeA(px, FLT_MAX, 0, ver).x;
+    dl->AddText(font, px, ImVec2(vx, cy - px * 0.5f), theme::u32(theme::mp_text_dim), ver);
+    bool pad = menu_uses_pad(), closed = false;
+    const struct { const char *cap, *what; bool close, on; } hints[] = {
+        {pad ? "D-pad" : "Arrows", "Move, change", false, true},
+        {pad ? menu_face_name(BIND_A) : "Enter", "Select", false, true},
+        {pad ? menu_face_name(BIND_X) : "Del", "Default", false, binds},
+        {pad ? menu_face_name(BIND_B) : "Esc", in_game ? "Close" : "Back", true, can_close},
+    };
+    for (auto &h : hints) {
+        if (!h.on) continue;
+        float cw = key_cap_width(h.cap, px), tw = font->CalcTextSizeA(px, FLT_MAX, 0, h.what).x, w = cw + 12 * k + tw;
+        if (x + w > vx - 24 * k) break;
+        bool lit = false;
+        if (h.close) {
+            ImGui::SetCursorScreenPos(ImVec2(x, f.foot));
+            closed = ImGui::InvisibleButton("##close", ImVec2(w, f.b.y - f.foot));
+            lit = ImGui::IsItemHovered();
+        }
+        key_cap(dl, ImVec2(x + cw * 0.5f, cy), h.cap, px, k, lit);
+        dl->AddText(font, px, ImVec2(x + cw + 12 * k, cy - px * 0.5f), theme::u32(lit ? theme::mp_bright : theme::mp_text), h.what);
+        x += w + 40 * k;
+    }
+    return closed;
+}
+
+// The tabs and their pages, between the bars (in_game false: nothing of the game is loaded yet; prelaunch: the start
+// screen's own first tab, game files and fonts, drawn by launcher.mm).
+static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), const MenuFrame &fr) {
     // (id: the page; -1 = Prelaunch)
     struct Tab { const char *name; int id; bool on; };
     Tab tabs[16];
@@ -2167,7 +2226,7 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
             if (focused_tab != -99) g_focus_tab = tabs[i].id, g_focus_frames = 0;
         }
     }
-    // Down with the cursor on the tab bar: the page's first row (option rows; other pages keep ImGui's own pick)
+    // Down with the cursor on the tab bar: the page's first row
     bool down_from_tab = focused_tab != -99 && ImGui::GetCurrentContext()->NavCursorVisible && !any_popup &&
                          (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickDown) ||
                           ImGui::IsKeyPressed(ImGuiKey_DownArrow));
@@ -2178,22 +2237,47 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
     ImDrawListSplitter tsplit;
     tsplit.Split(tdl, 2);
     tsplit.SetCurrentChannel(tdl, 1);
-    float tab_bottom = 0;
-    // every tab at its full width in the one row: where the labels with ImGui's padding beside them would run past the
-    // bar, ImGui narrows the last tabs and cuts their labels short (the start screen's eleven: "Report bug...") - the
-    // padding beside each label narrowed instead, just enough (ImGui's TabItemCalcSize: label + 2 x padding + 1)
-    float tab_pad = ImGui::GetStyle().FramePadding.x, tab_row = ImGui::GetStyle().ItemInnerSpacing.x * (ntabs - 1);
+    // L1 / R1 (Q / E) at the bar's two ends: pressed or clicked, the tab before / after
+    ImFont *font = ImGui::GetFont();
+    bool pad = menu_uses_pad();
+    const char *prev = pad ? bind_pad_label(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, input_pad_family()) : "Q";
+    const char *next = pad ? bind_pad_label(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, input_pad_family()) : "E";
+    float cap_px = 32 * scale, cap_w = fmaxf(key_cap_width(prev, cap_px), key_cap_width(next, cap_px)), mid = (fr.a.y + fr.bar) * 0.5f;
+    for (int side = -1; side <= 1; side += 2) {
+        float cx = side < 0 ? fr.x0 + cap_w * 0.5f : fr.x1 - cap_w * 0.5f;
+        ImGui::SetCursorScreenPos(ImVec2(cx - cap_w * 0.5f, fr.a.y));
+        if (ImGui::InvisibleButton(side < 0 ? "##prev" : "##next", ImVec2(cap_w, fr.bar - fr.a.y)) && !any_popup) {
+            int i = cur;
+            do i = (i + side + ntabs) % ntabs; while (!tabs[i].on);
+            g_tab_request = tabs[i].id;
+        }
+        bool down = !typing && (side < 0 ? ImGui::IsKeyDown(ImGuiKey_GamepadL1) || ImGui::IsKeyDown(ImGuiKey_Q)
+                                         : ImGui::IsKeyDown(ImGuiKey_GamepadR1) || ImGui::IsKeyDown(ImGuiKey_E));
+        key_cap(tdl, ImVec2(cx, mid), side < 0 ? prev : next, cap_px, scale, down || ImGui::IsItemHovered());
+    }
+    // the tabs share the room between them: each as wide as its label and an equal part of what's left. Labels too long
+    // for the bar together (a narrow window): all of them smaller, none cut short (ImGui's TabItemCalcSize: label + 2 x
+    // padding + 1)
+    float tabs_x0 = fr.x0 + cap_w + 20 * scale, tabs_x1 = fr.x1 - cap_w - 20 * scale, room = tabs_x1 - tabs_x0;
+    float labels = 0, gaps = ImGui::GetStyle().ItemInnerSpacing.x * (ntabs - 1) + ntabs + 2, tab_font = 1;
     for (int k = 0; k < ntabs; k++) {
         char l[64];
         snprintf(l, sizeof l, " %s ", tabs[k].name);
-        tab_row += ImGui::CalcTextSize(l).x + tab_pad * 2 + 1;
+        labels += ImGui::CalcTextSize(l).x;
     }
-    if (tab_row > ImGui::GetContentRegionAvail().x)
-        tab_pad = fmaxf(0.0f, tab_pad - (tab_row - ImGui::GetContentRegionAvail().x + 2) / (2 * ntabs));
+    if (labels + gaps > room) tab_font = fmaxf(0.5f, (room - gaps) / labels), labels *= tab_font;
+    float tab_pad = fmaxf(0, (room - gaps - labels) / (2 * ntabs));
+    ImGui::SetWindowFontScale(tab_font);
+    float tab_h = font->FontSize * ImGui::GetIO().FontGlobalScale * tab_font + ImGui::GetStyle().FramePadding.y * 2;
+    ImGui::SetCursorScreenPos(ImVec2(tabs_x0, mid - tab_h * 0.5f + 1.5f * scale));
+    ImGuiWindow *win = ImGui::GetCurrentWindow();
+    ImRect work = win->WorkRect;
+    win->WorkRect.Max.x = tabs_x1;  // (the tab bar takes the window's width from here on: ours ends at the right cap)
     // (the bar keeps the padding it starts with to place the labels; each tab takes it again for its width)
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(tab_pad, ImGui::GetStyle().FramePadding.y));
     bool tab_bar = ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_NoTabListScrollingButtons);
     ImGui::PopStyleVar();
+    win->WorkRect = work;
     if (tab_bar) {
         for (int k = 0; k < ntabs; k++) {
             const Tab &t = tabs[k];
@@ -2236,23 +2320,16 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
                 if (open || lit) theme::chamfer_glow(tdl, a, b, cut, theme::mp_bright, 2.0f * scale, scale, open ? 1 : 0.6f);
                 else theme::chamfer_line(tdl, a, b, cut, theme::u32(theme::mp_line, t.on ? 0.6f : 0.25f), 1.2f * scale);
                 tsplit.SetCurrentChannel(tdl, 1);
-                if (b.y > tab_bottom) tab_bottom = b.y;
             }
             if (ImGui::IsItemFocused()) focused_tab = t.id;
             else if (focused_tab == t.id) focused_tab = -99;
             ImGui::EndDisabled();
             if (open) {
                 g_tab = t.id;
-                ImGui::Spacing();
-                ImGui::BeginChild("##page", ImVec2(0, 0), ImGuiChildFlags_None,  // (the rest of the window: no hint line)
+                ImGui::SetWindowFontScale(1);
+                ImGui::SetCursorScreenPos(ImVec2(fr.x0, fr.top));
+                ImGui::BeginChild("##page", ImVec2(fr.x1 - fr.x0, fr.bottom - fr.top), ImGuiChildFlags_None,
                                   ImGuiWindowFlags_NavFlattened);
-                // Down from the tab bar, pages that aren't option rows (Prelaunch, Controls, Input): their first control
-                // (option-row pages: opt_focus_first)
-                if (down_from_tab && (t.id == -1 || t.id == 8 || t.id == 14)) {
-                    opt_focus_first(false);
-                    ImGui::SetKeyboardFocusHere();
-                    ImGui::SetNavCursorVisible(true);
-                }
                 switch (t.id) {
                 case -1: prelaunch(scale); break;
                 case 0: tab_display(); break;
@@ -2268,24 +2345,10 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
                 case 11: progress_tab(ImGui::GetFontSize() / 34); break;
                 case 15: achievements_tab(ImGui::GetFontSize() / 34); break;
                 }
-                if (t.id == -1 || t.id == 8 || t.id == 14) {
-                    // pages of ImGui's own controls (Prelaunch, Controls, Input): Down with nowhere further down to go - text
-                    // after the last control, as Prelaunch's About - scrolls the page instead (a controller couldn't
-                    // reach it; user 2026-11-13). The move is ImGui's a frame later: unmoved two frames on, scroll.
-                    static ImGuiID down_from;
-                    static int down_wait;
-                    bool down = ImGui::GetCurrentContext()->NavCursorVisible && !any_popup &&
-                                ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
-                                (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickDown) ||
-                                 ImGui::IsKeyPressed(ImGuiKey_DownArrow));
-                    if (down) down_from = ImGui::GetFocusID(), down_wait = 2;
-                    else if (down_wait > 0 && --down_wait == 0 && ImGui::GetFocusID() == down_from &&
-                             ImGui::GetScrollY() < ImGui::GetScrollMaxY())
-                        ImGui::SetScrollY(fminf(ImGui::GetScrollY() + ImGui::GetWindowHeight() * 0.3f, ImGui::GetScrollMaxY()));
-                }
                 static const char *scroll_test = getenv("LARECOMP_MENU_SCROLL");  // test hook: page scroll, 0..1
                 if (scroll_test) ImGui::SetScrollY(ImGui::GetScrollMaxY() * (float)atof(scroll_test));
                 ImGui::EndChild();
+                ImGui::SetWindowFontScale(tab_font);
                 ImGui::EndTabItem();
             }
         }
@@ -2293,68 +2356,40 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float)) {
         opt_focus_first(false);  // (a page without option rows: nothing took it)
         ImGui::EndTabBar();
     }
+    ImGui::SetWindowFontScale(1);
     tsplit.Merge(tdl);
-    if (tab_bottom > 0) {  // (a line under the tabs, across the window, as the pause screens' frames)
-        float x0 = ImGui::GetWindowPos().x + ImGui::GetStyle().WindowPadding.x * 0.5f;
-        float x1 = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x * 0.5f;
-        tdl->AddLine(ImVec2(x0, tab_bottom + 2 * scale), ImVec2(x1, tab_bottom + 2 * scale), theme::u32(theme::mp_line, 0.7f),
-                     1.5f * scale);
-    }
 }
 
-void menu_tabs_draw(float scale, ImFont *font, ImFont *font_big, bool in_game, void (*prelaunch)(float)) {
+// The whole of it, into the current window (its background left clear). True: Close was clicked.
+static bool menu_screen(float scale, bool in_game, void (*prelaunch)(float)) {
+    MenuFrame f = menu_frame(scale);
+    menu_backdrop(f, scale);
+    bool close = menu_footer(f, scale, in_game, true, g_tab == 8);
+    tabs_body(scale, in_game, prelaunch, f);
+    return close;
+}
+
+// The same screen for a page of its own, without tabs (the start screen's Game Files, launcher.mm): the backdrop and the
+// bars with its title; its page's place in a / size. can_close false: no way back now (it's working). True: Close.
+bool menu_page_frame(float scale, ImFont *title_font, const char *title, bool can_close, ImVec2 *a, ImVec2 *size) {
+    MenuFrame f = menu_frame(scale);
+    menu_backdrop(f, scale);
+    float px = 46 * scale;
+    ImGui::GetWindowDrawList()->AddText(title_font, px, ImVec2(f.x0, (f.a.y + f.bar - px) * 0.5f), theme::u32(theme::mp_bright), title);
+    *a = ImVec2(f.x0, f.top), *size = ImVec2(f.x1 - f.x0, f.bottom - f.top);
+    return menu_footer(f, scale, false, can_close);
+}
+
+// ... for the start screen's Settings (launcher.mm)
+bool menu_tabs_draw(float scale, ImFont *font, ImFont *font_big, bool in_game, void (*prelaunch)(float)) {
     ImFont *f0 = g_font, *f1 = g_font_big;
     g_font = font, g_font_big = font_big;
     ImGuiStyle saved = ImGui::GetStyle();  // the menu's look (the start screen has its own style)
     style_init();
     ImGui::GetStyle().ScaleAllSizes(scale);
-    tabs_body(scale, in_game, prelaunch);
+    bool close = menu_screen(scale, in_game, prelaunch);
     ImGui::GetStyle() = saved;
     g_font = f0, g_font_big = f1;
-}
-
-// The settings window's look and header, here and on the start screen (launcher.mm), as the game's pause screens: a
-// dark panel with a dot grid, cut corners, a glowing orange frame and a fainter one inside it; the title in the middle
-// between two lines (as their "Inventory"), and a close X in the corner. Drawn into the current window (its background
-// left clear); true when the X was clicked.
-bool menu_window_header(float scale, ImFont *title_font) {
-    ImDrawList *dl = ImGui::GetWindowDrawList();
-    {
-        ImVec2 a = ImGui::GetWindowPos(), b(a.x + ImGui::GetWindowWidth(), a.y + ImGui::GetWindowHeight());
-        float cut = 34 * scale, in = 9 * scale;
-        theme::chamfer_fill(dl, a, b, cut, theme::u32(theme::mp_bg));
-        theme::dot_grid(dl, ImVec2(a.x + in, a.y + in), ImVec2(b.x - in, b.y - in), 26 * scale, theme::u32(theme::mp_line, 0.07f));
-        theme::chamfer_glow(dl, a, b, cut, theme::mp_line, 2.5f * scale, scale, 1.4f);
-        theme::chamfer_line(dl, ImVec2(a.x + in, a.y + in), ImVec2(b.x - in, b.y - in), cut - in * 0.4f,
-                            theme::u32(theme::mp_line, 0.35f), 1.2f * scale);
-    }
-    ImGui::PushFont(title_font);
-    {
-        const char *title = "SETTINGS";
-        float tw = ImGui::CalcTextSize(title).x, ww = ImGui::GetWindowWidth();
-        ImGui::SetCursorPosX((ww - tw) * 0.5f);
-        ImGui::TextColored(theme::mp_bright, "%s", title);
-        ImVec2 ta = ImGui::GetItemRectMin(), tb = ImGui::GetItemRectMax();
-        float y = (ta.y + tb.y) * 0.5f, gap = 26 * scale, wx = ImGui::GetWindowPos().x, edge = 96 * scale;
-        ImU32 lc = theme::u32(theme::mp_line, 0.8f);
-        dl->AddLine(ImVec2(wx + edge, y), ImVec2(ta.x - gap, y), lc, 2 * scale);  // (with a bracket at the title)
-        dl->AddLine(ImVec2(ta.x - gap, y - 9 * scale), ImVec2(ta.x - gap, y + 9 * scale), lc, 2 * scale);
-        dl->AddLine(ImVec2(tb.x + gap, y), ImVec2(wx + ww - edge, y), lc, 2 * scale);
-        dl->AddLine(ImVec2(tb.x + gap, y - 9 * scale), ImVec2(tb.x + gap, y + 9 * scale), lc, 2 * scale);
-    }
-    ImGui::PopFont();
-    float bx = 44 * scale;
-    ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - bx);
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0, 0, 0, 0));
-    bool close = ImGui::InvisibleButton("##close", ImVec2(bx, bx), ImGuiButtonFlags_EnableNav);
-    ImGui::PopStyleColor();
-    bool hot = ImGui::IsItemHovered() || ImGui::IsItemFocused();
-    ImU32 col = hot ? theme::u32(theme::mp_bright) : theme::u32(theme::mp_line);
-    float m = bx * 0.3f, t = (hot ? 3.0f : 2.4f) * scale * 1.5f;
-    if (hot) theme::chamfer_fill(dl, p, ImVec2(p.x + bx, p.y + bx), bx * 0.25f, theme::u32(theme::mp_fill_hot));
-    dl->AddLine(ImVec2(p.x + m, p.y + m), ImVec2(p.x + bx - m, p.y + bx - m), col, t);
-    dl->AddLine(ImVec2(p.x + bx - m, p.y + m), ImVec2(p.x + m, p.y + bx - m), col, t);
     return close;
 }
 
@@ -2426,23 +2461,19 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     }
 
     if (open) {
-        // dim the game behind the menu
-        ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(0, 0, 0, 110));
-        float w = fminf(io.DisplaySize.x * 0.9f, 1500 * scale), h = io.DisplaySize.y - 2 * 18 * scale;  // (all the height: a slim margin)
-        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_Always);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));  // (drawn below: the panel has cut corners)
-        ImGui::Begin("##menu", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+        ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);  // (the whole screen: menu_frame)
+        ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));  // (drawn: menu_backdrop)
+        ImGui::Begin("##menu", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                         ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleColor();
         ImFont *keep_big = g_font_big;  // (the window in the menu's font; header() uses g_font_big)
         g_font_big = g_menu_font_big;
         ImGui::PushFont(g_menu_font);
         // (B / Esc close it too. "Title screen" - rt_request_reboot(RT_REBOOT_TITLE) - is to find a new home; user
         // 2026-10-11.)
-        if (menu_window_header(scale, g_font_big)) set_open(false);
-
-        bool any_popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId), typing = ui_text_busy();  // (before the
-        tabs_body(scale, true, NULL);                                                                          //  pages run)
+        bool any_popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId), typing = ui_text_busy();  // (before the pages)
+        if (menu_screen(scale, true, NULL)) set_open(false);
         // B with nothing focused-deeper closes the menu (not the Esc / B that ends typing: typing is from the frame
         // before, so it's still true the frame a field lets go)
         if (!any_popup && !typing && !ui_text_busy() && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&

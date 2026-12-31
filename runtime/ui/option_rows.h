@@ -29,6 +29,17 @@ bool opt_action(const char *label, const char *value, const char *desc, bool upp
 // an on / off item (a mod, a cheat file's entry): a check box on the right, the value (if any) before it; true when
 // activated (the caller flips it)
 bool opt_check(const char *label, bool on, const char *value, const char *desc, bool upper = true);
+// a control's binding: its name, what it does, and two cells (the controller's, the keyboard's) picked with left / right or
+// the mouse. Returns 1 / 2: that cell chosen (A / click), -1 / -2: back to its default (X / Delete / right-click), else 0.
+struct OptCell {
+    const char *text;
+    bool on;       // can be bound (else its text is a plain note)
+    bool changed;  // not the default
+    bool clash;    // the same as another input's
+    bool waiting;  // the new one is being asked for
+};
+int opt_bind(const char *label, const char *action, const OptCell cells[2], const char *desc);
+void opt_section_columns(const char *title, const char *first, const char *second);  // a heading with the cells' captions
 // text: the value shown on the right (hint when empty); A / click turns the row into a text field (the on-screen
 // keyboard with a controller). True when Enter / the keyboard confirmed a change.
 #include <stddef.h>

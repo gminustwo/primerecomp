@@ -1270,6 +1270,35 @@ static void apply_gain(SDL_AudioStream *st) {
     if (st && SDL_GetAudioStreamGain(st) != g) SDL_SetAudioStreamGain(st, g);
 }
 
+// The Audio tab's level meter: each output channel's peak and loudness (RMS) as heard, after the volume, since the last
+// time it was asked for (at most the last 100 ms). Returns the channels; 0: no sound went out since.
+static pthread_mutex_t g_lv_lock = PTHREAD_MUTEX_INITIALIZER;
+static float g_lv_peak[8];
+static double g_lv_sum[8];
+static uint32_t g_lv_n;
+static int g_lv_ch;
+static void levels_note(const float *o, int ch, uint32_t N, float gain) {
+    if (ch < 1 || ch > 8) return;
+    pthread_mutex_lock(&g_lv_lock);
+    if (ch != g_lv_ch || g_lv_n >= 4800) memset(g_lv_peak, 0, sizeof g_lv_peak), memset(g_lv_sum, 0, sizeof g_lv_sum), g_lv_n = 0;
+    g_lv_ch = ch;
+    for (uint32_t i = 0; i < N; i++)
+        for (int c = 0; c < ch; c++) {
+            float v = fminf(fabsf(o[i * ch + c]) * gain, 1);  // (over full scale: the device clips it)
+            g_lv_sum[c] += (double)v * v, g_lv_peak[c] = fmaxf(g_lv_peak[c], v);
+        }
+    g_lv_n += N;
+    pthread_mutex_unlock(&g_lv_lock);
+}
+int audio_levels(float peak[8], float rms[8]) {
+    pthread_mutex_lock(&g_lv_lock);
+    int ch = g_lv_n ? g_lv_ch : 0;
+    for (int c = 0; c < ch; c++) peak[c] = g_lv_peak[c], rms[c] = (float)sqrt(g_lv_sum[c] / g_lv_n);
+    memset(g_lv_peak, 0, sizeof g_lv_peak), memset(g_lv_sum, 0, sizeof g_lv_sum), g_lv_n = 0;
+    pthread_mutex_unlock(&g_lv_lock);
+    return ch;
+}
+
 // (32-bit float at 48 kHz; more than 2 channels in SDL's order - FL FR FC LFE BL BR [SL SR] - which players assume)
 static void wav_header(FILE *f, int ch, uint32_t bytes) {
     uint32_t h[11] = {0x46464952, 36 + bytes, 0x45564157, 0x20746d66, 16, 0x0003 | (uint32_t)ch << 16, 48000,
@@ -1398,6 +1427,7 @@ static void *renderer_tick(void *arg) {
             float peak = speaker_layout(sink, out, r->out_ch, N);
             if (peak > 1.0f && playing) clip_note(r, peak);
             apply_gain(r->stream);
+            levels_note(out, r->out_ch, N, SDL_GetAudioStreamGain(r->stream));
             SDL_PutAudioStreamData(r->stream, out, (int)(N * r->out_ch * sizeof(float)));
         }
         if (r->wav && playing) {
