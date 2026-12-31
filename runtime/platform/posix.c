@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -130,6 +131,10 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     posix_spawn_file_actions_destroy(&fa);
     return rc ? 0 : (PlatProc)pid;
 }
+
+int plat_open_shared(const char *path) { return open(path, O_RDONLY); }
+
+void plat_proc_background(PlatProc p) { setpriority(PRIO_PGRP, (id_t)p, 10); }
 
 void plat_proc_kill(PlatProc p) {
     kill(-(pid_t)p, SIGKILL);

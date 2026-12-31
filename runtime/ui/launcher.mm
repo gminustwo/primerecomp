@@ -19,6 +19,7 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"  // (SetKeyOwner)
+#include "costumes_ui.h"
 #include "option_rows.h"
 #include "osk.h"
 #include "theme.h"
@@ -1036,6 +1037,8 @@ static bool g_menu_small;  // sub pages: buttons in the small font
 bool menu_tabs_draw(float scale, ImFont *font, ImFont *font_big, bool in_game, void (*prelaunch)(float));  // menu.mm
 bool menu_page_frame(float scale, ImFont *title_font, const char *title, bool can_close, ImVec2 *a, ImVec2 *size);  // menu.mm
 bool menu_key_event(const SDL_Event *e, void (*emit)(ImGuiKey key, bool down, void *ctx), void *ctx);  // menu.mm
+bool menu_uses_pad(void);  // menu.mm
+extern "C" int input_pad_family(void);  // runtime/hle/input.c
 void menu_tabs_focus(bool first_tab);
 extern int g_tab_request_ext;
 extern "C" void menu_apply_window_requests(void *sdl_window);
@@ -1639,6 +1642,255 @@ static void prelaunch_tab(float sc) {
     }
 }
 
+// ------------------------------------------------------------------ Samus' costume
+// Beside the logo: Samus in the costume she'll wear, its name between two arrows, its game under it
+// (runtime/costumes.c). The arrows, L1 / R1 (Q / E) and the mouse wheel go through them; the last one is "Add a disc".
+// Up from the buttons selects it: left / right then step, A opens Settings > Costumes.
+struct PickPlace { float cx, w, top, bottom, k; };  // the column: its middle and width, and what 1080 lines would be
+static struct {
+    int cur, from, dir;   // shown now, the one before it and which way it went
+    double moved, step;   // when (moved 0: not yet)
+    bool focused, dirty, away;  // selected; a choice not saved yet; Settings > Costumes was opened from here
+    ImGuiID row;          // the button the cursor was on
+} g_pick = {-1, -1, 0, -1, 0, false, false, false, 0};
+
+static int pick_count(void) { return costumes_count() + (costumes_can_add() ? 1 : 0); }
+static bool pick_there(void) { return pick_count() > 1; }  // (Android without any costume: nothing to pick)
+
+static void pick_save(void) {
+    if (g_pick.dirty) g_pick.dirty = false, settings_save();
+}
+
+static void pick_step(int by) {
+    int n = pick_count(), to = (g_pick.cur + by + n) % n;
+    if (to == g_pick.cur) return;
+    g_pick.from = g_pick.cur, g_pick.cur = to, g_pick.dir = by, g_pick.moved = g_pick.step = ImGui::GetTime();
+    Costume c;
+    if (costumes_info(to, &c) && strcmp(g_settings.costume, c.id)) {  // ("Add a disc" leaves her as she is)
+        snprintf(g_settings.costume, sizeof g_settings.costume, "%s", c.id);
+        g_pick.dirty = true;
+    }
+}
+
+// Light fading out to nothing from the middle
+static void pick_light(ImDrawList *dl, ImVec2 c, float rx, float ry, ImU32 in, ImU32 out) {
+    const int n = 48;
+    ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+    dl->PrimReserve(n * 3, n + 1);
+    ImDrawIdx at = (ImDrawIdx)dl->_VtxCurrentIdx;
+    dl->PrimWriteVtx(c, uv, in);
+    for (int i = 0; i < n; i++) {
+        float a = i * 2 * IM_PI / n;
+        dl->PrimWriteVtx(ImVec2(c.x + cosf(a) * rx, c.y + sinf(a) * ry), uv, out);
+    }
+    for (int i = 0; i < n; i++)
+        dl->PrimWriteIdx(at), dl->PrimWriteIdx((ImDrawIdx)(at + 1 + i)),
+            dl->PrimWriteIdx((ImDrawIdx)(at + 1 + (i + 1) % n));
+}
+
+// A line of the picker's in the game's font (without its art: ours), centered on cx, no wider than `room`
+static float pick_text(ImDrawList *dl, float cx, float cap_y, float em, float room, ImU32 col, const char *t) {
+    float al = (col >> IM_COL32_A_SHIFT & 255) / 255.0f;
+    if (g_title) {
+        float w = art_text_w(t, em, 0), fit = w > room ? room / w : 1;
+        float cap = (g_art.cap_top - g_art.cap_bottom) / 32, y = cap_y + em * cap * (1 - fit) * 0.5f;
+        art_text(dl, cx - w * fit * 0.5f, y, em * fit, IM_COL32(0, 0, 0, (int)(200 * al)), t, 0, true);
+        art_text(dl, cx - w * fit * 0.5f, y, em * fit, col, t, 0, false);
+        return w * fit;
+    }
+    ImFont *f = g_font_small;
+    float px = em * 1.15f, w = f->CalcTextSizeA(px, FLT_MAX, 0, t).x, fit = w > room ? room / w : 1;
+    ImVec2 p(cx - w * fit * 0.5f, cap_y - px * 0.18f);
+    dl->AddText(f, px * fit, ImVec2(p.x + 1.5f, p.y + 1.5f), IM_COL32(0, 6, 14, (int)(200 * al)), t);
+    dl->AddText(f, px * fit, p, col, t);
+    return w * fit;
+}
+
+// What one of them is, its picture at an offset (sliding in or out)
+static void pick_draw(ImDrawList *dl, const PickPlace &pl, int i, float dx, float alpha) {
+    if (alpha <= 0.01f) return;
+    Costume c;
+    ImVec2 a(pl.cx - pl.w * 0.5f + dx, pl.top), b(pl.cx + pl.w * 0.5f + dx, pl.bottom);
+    if (costumes_info(i, &c)) costume_picture(c, dl, a, b, alpha);
+    else costume_disc(dl, ImVec2((a.x + b.x) * 0.5f, a.y + (b.y - a.y) * 0.54f), pl.w * 0.33f, alpha);
+}
+
+// The whole of it; busy: a panel in front has the input. True: open Settings > Costumes.
+static bool costume_picker(const PickPlace &pl, bool enabled) {
+    ImGuiIO &io = ImGui::GetIO();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    double now = ImGui::GetTime();
+    int n = pick_count(), chosen = costumes_index(g_settings.costume);
+    if (g_pick.cur < 0) g_pick.cur = chosen < 0 ? 0 : chosen;
+    if (g_pick.cur >= n) g_pick.cur = n - 1;
+    static int count;  // (a costume was added or its folder removed: on the chosen one again)
+    if (count && count != costumes_count() && g_pick.cur < costumes_count())
+        g_pick.cur = chosen < 0 ? 0 : chosen, g_pick.moved = -1;
+    count = costumes_count();
+
+    bool open = false;
+    bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+    if (enabled && !popup) {
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1) || ImGui::IsKeyPressed(ImGuiKey_Q)) pick_step(-1);
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1) || ImGui::IsKeyPressed(ImGuiKey_E)) pick_step(1);
+    }
+    // the plate with the name, and under it the game; the arrows at its ends
+    float ph = 62 * pl.k, py = pl.bottom + 4 * pl.k, aw = 58 * pl.k;
+    ImVec2 pa(pl.cx - pl.w * 0.5f + aw, py), pb(pl.cx + pl.w * 0.5f - aw, py + ph);
+    ImGui::BeginDisabled(!enabled);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0, 0, 0, 0));
+    bool hot[2];
+    for (int side = 0; side < 2; side++) {
+        ImGui::SetCursorScreenPos(ImVec2(side ? pb.x : pa.x - aw, pa.y - 6 * pl.k));
+        ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+        if (ImGui::InvisibleButton(side ? "##next costume" : "##costume before", ImVec2(aw, ph + 12 * pl.k)))
+            pick_step(side ? 1 : -1);
+        ImGui::PopItemFlag();
+        hot[side] = ImGui::IsItemHovered();
+    }
+    // Samus and the plate are one button. Up from the buttons gets there by hand, so that left and right along them
+    // don't end up here
+    ImGui::SetCursorScreenPos(ImVec2(pa.x, pl.top));
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, !g_pick.focused);
+    bool clicked = ImGui::InvisibleButton("##costume", ImVec2(pb.x - pa.x, pb.y - pl.top), ImGuiButtonFlags_EnableNav);
+    ImGui::PopItemFlag();
+    ImGuiID id = ImGui::GetItemID();
+    bool hov = ImGui::IsItemHovered();
+    if (clicked) open = true;
+    if (g_pick.away && enabled) {  // (back from there)
+        g_pick.away = false, g_pick.focused = true;
+        g_pick.cur = chosen < 0 ? 0 : chosen, g_pick.moved = -1;
+        ImGui::SetFocusID(id, ImGui::GetCurrentWindow());
+    }
+    const ImGuiKey up[] = {ImGuiKey_GamepadDpadUp, ImGuiKey_UpArrow},
+                   down[] = {ImGuiKey_GamepadDpadDown, ImGuiKey_DownArrow},
+                   left[] = {ImGuiKey_GamepadDpadLeft, ImGuiKey_LeftArrow},
+                   right[] = {ImGuiKey_GamepadDpadRight, ImGuiKey_RightArrow};
+    auto pressed = [](const ImGuiKey (&k)[2]) { return ImGui::IsKeyPressed(k[0]) || ImGui::IsKeyPressed(k[1]); };
+    auto own = [&](const ImGuiKey(&k)[2], ImGuiID who) {
+        ImGui::SetKeyOwner(k[0], who), ImGui::SetKeyOwner(k[1], who);
+    };
+    ImGuiContext &g = *ImGui::GetCurrentContext();
+    bool here = g_pick.focused;
+    if (enabled && !popup) {
+        if (g_pick.focused) {
+            if (g.NavId != id && g.NavId) g_pick.focused = false;  // (the mouse took the cursor elsewhere)
+            if (pressed(left)) pick_step(-1);
+            if (pressed(right)) pick_step(1);
+            own(left, id), own(right, id), own(up, id), own(down, id);
+            // (without the title art the buttons are a list at the left: Up and Down go there too)
+            if (pressed(down) || (!g_title && pressed(up)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                g_pick.focused = false;
+                if (g_pick.row) ImGui::SetFocusID(g_pick.row, ImGui::GetCurrentWindow());
+                ImGui::SetNavCursorVisible(true);
+            }
+        } else if (g.NavId && g.NavId != id && g.NavWindow == ImGui::GetCurrentWindow()) {
+            g_pick.row = g.NavId;
+            const ImGuiKey(&go)[2] = g_title ? up : right;
+            own(go, id);
+            if (pressed(go)) {
+                g_pick.focused = true;
+                ImGui::SetFocusID(id, ImGui::GetCurrentWindow());
+                ImGui::SetNavCursorVisible(true);
+            }
+        }
+        if (io.MouseWheel != 0 && (hov || hot[0] || hot[1])) pick_step(io.MouseWheel > 0 ? -1 : 1);
+    }
+    ImGui::PopStyleColor();
+    ImGui::EndDisabled();
+    if (g_pick.dirty && now - g_pick.step > 0.8) pick_save();
+
+    // her, in a red light; the one before slides out
+    bool lit = here || hov;
+    float t = g_pick.moved < 0 ? 1 : (float)((now - g_pick.moved) / 0.26), h = pl.bottom - pl.top;
+    if (t >= 1) t = 1, g_pick.moved = -1;
+    float e = 1 - (1 - t) * (1 - t) * (1 - t), far = pl.w * 0.30f;
+    ImVec2 mid(pl.cx, pl.top + h * 0.52f);
+    pick_light(dl, mid, pl.w * 0.72f, h * 0.60f, IM_COL32(150, 26, 6, lit ? 150 : 105), IM_COL32(150, 26, 6, 0));
+    pick_light(dl, ImVec2(pl.cx, pl.top + h * 0.34f), pl.w * 0.34f, h * 0.30f, IM_COL32(255, 96, 44, lit ? 96 : 66),
+               IM_COL32(255, 96, 44, 0));
+    if (t < 1) pick_draw(dl, pl, g_pick.from, -g_pick.dir * far * e, 1 - e);
+    pick_draw(dl, pl, g_pick.cur, g_pick.dir * far * (1 - e), e);
+    Costume c;
+    for (int by : {1, n - 1})  // (the ones beside it: read now, so they're there when they slide in)
+        if (costumes_info((g_pick.cur + by) % n, &c)) costume_picture(c, dl, mid, mid, 0);
+
+    // the plate
+    bool add = !costumes_info(g_pick.cur, &c);
+    const char *name = add ? "Add a disc" : c.name, *game = add ? "Costumes from your own discs" : c.game;
+    if (g_title) {
+        if (lit) {
+            float m = ph * 0.54f;
+            art_slices(dl, ART_GLOW, ImVec2(pa.x - m, pa.y - m), ImVec2(pb.x + m, pb.y + m), IM_COL32_WHITE);
+            art_slices(dl, ART_FILL, pa, pb, IM_COL32_WHITE);
+        } else
+            dl->AddRectFilled(ImVec2(pa.x + ph * 0.1f, pa.y + ph * 0.1f), ImVec2(pb.x - ph * 0.1f, pb.y - ph * 0.1f),
+                              IM_COL32(10, 1, 0, 130));
+        art_slices(dl, lit ? ART_LIT : ART_FRAME, pa, pb, IM_COL32_WHITE);
+    } else {
+        theme::chamfer_fill(dl, pa, pb, ph * 0.26f, IM_COL32(4, 14, 24, 215));
+        theme::chamfer_line(dl, pa, pb, ph * 0.26f, theme::u32(theme::accent, lit ? 1 : 0.5f),
+                            (lit ? 2.2f : 1.4f) * pl.k);
+    }
+    float cap = g_title ? (g_art.cap_top - g_art.cap_bottom) / 32 : 0.72f, em = 33 * pl.k;
+    ImU32 warm = g_title ? IM_COL32(255, 156, 120, 255) : theme::u32(theme::accent);
+    pick_text(dl, pl.cx, (pa.y + pb.y - cap * em) * 0.5f, em, pb.x - pa.x - ph * 0.5f,
+              lit ? IM_COL32_WHITE : IM_COL32(236, 222, 214, 255), name);
+    bool pad = menu_uses_pad();
+    for (int side = 0; side < 2; side++) {
+        bool down_now = enabled && (side ? ImGui::IsKeyDown(ImGuiKey_GamepadR1) || ImGui::IsKeyDown(ImGuiKey_E)
+                                         : ImGui::IsKeyDown(ImGuiKey_GamepadL1) || ImGui::IsKeyDown(ImGuiKey_Q));
+        bool on = hot[side] || down_now;
+        float s = side ? 1 : -1, x = side ? pb.x : pa.x, cy = (pa.y + pb.y) * 0.5f, r = (on ? 15 : 13) * pl.k;
+        float nudge = here ? 3 * pl.k * (0.5f + 0.5f * sinf((float)now * 5)) : 0;
+        float tip = x + s * (38 * pl.k + nudge);
+        ImU32 col = on || here ? IM_COL32(255, 236, 222, 255) : warm;
+        dl->AddTriangleFilled(ImVec2(tip + s * 2 * pl.k, cy), ImVec2(tip - s * r * 1.25f, cy - r * 1.2f),
+                              ImVec2(tip - s * r * 1.25f, cy + r * 1.2f), IM_COL32(0, 0, 0, 120));
+        dl->AddTriangleFilled(ImVec2(tip, cy), ImVec2(tip - s * r * 1.2f, cy - r), ImVec2(tip - s * r * 1.2f, cy + r),
+                              col);
+        int fam = input_pad_family();
+        const char *key =
+            !pad ? (side ? "E" : "Q")
+                 : bind_pad_label(side ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, fam);
+        pick_text(dl, tip - s * r * 0.55f, pb.y + 13 * pl.k, 19 * pl.k, aw,
+                  on ? IM_COL32_WHITE : IM_COL32(190, 160, 148, 255), key);
+    }
+    // its game - or the disc being read, and for a while how that went
+    CostumeJob job;
+    costumes_job(&job);
+    static unsigned ended;
+    static double ended_at = -100;
+    static bool first = true;
+    if (first) ended = job.ended, first = false;
+    if (job.ended != ended) ended = job.ended, ended_at = now;
+    float ly = pb.y + 13 * pl.k, room = pl.w - 2 * aw - 8 * pl.k, sem = 24 * pl.k;
+    if (job.running) {
+        float bw = room * 0.5f;
+        costume_progress(dl, ImVec2(pl.cx - bw, ly + 1 * pl.k), ImVec2(pl.cx + bw, ly + 15 * pl.k), job.f, pl.k);
+        char line[440];
+        snprintf(line, sizeof line, "%s  %d%%", job.text, (int)(job.f * 100));
+        pick_text(dl, pl.cx, ly + 27 * pl.k, 21 * pl.k, pl.w, IM_COL32(236, 214, 200, 255), line);
+        return open;
+    }
+    pick_text(dl, pl.cx, ly, sem, room, IM_COL32(214, 196, 190, 255), game);
+    if (now - ended_at < 12 && job.text[0]) {
+        pick_text(dl, pl.cx, ly + 27 * pl.k, 21 * pl.k, pl.w,
+                  job.failed ? theme::u32(theme::warn) : IM_COL32(150, 235, 150, 255),
+                  job.failed ? "The disc didn't work: see Settings, Costumes" : job.text);
+        return open;
+    }
+    float dots = 15 * pl.k, x = pl.cx - (n - 1) * dots * 0.5f, dy = ly + 36 * pl.k;  // (which of how many)
+    for (int i = 0; i < n; i++, x += dots) {
+        bool at = i == g_pick.cur;
+        ImU32 col = at ? IM_COL32(255, 236, 222, 255) : (warm & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 120);
+        if (i == n - 1 && add) at = true;
+        dl->AddCircleFilled(ImVec2(x, dy), (at ? 4.2f : 3.2f) * pl.k, col, 16);
+    }
+    return open;
+}
+
 // Everything dimmed, a panel in front: a title, a progress bar (f: 0..1), a line under it and notes under that
 static void progress_panel(ImVec2 ds, float sc, const char *title, const char *line, const char *const *notes, int nnotes,
                            float f) {
@@ -1803,6 +2055,8 @@ extern "C" void launcher_run(const char *root) {
     }
     while (!play) {
         menu_apply_window_requests(win);  // (the Display tab's Fullscreen)
+        if (status.empty() && page == MAIN && !wait_shaders)
+            costumes_own_picture();  // (hers as the game has her: once)
         vk_preload_start();  // (on from the start, or just turned on in Settings: starts now, once)
         if (g_files_deleted) {  // (Settings > Prelaunch deleted them)
             g_files_deleted = false;
@@ -1817,7 +2071,7 @@ extern "C" void launcher_run(const char *root) {
             if (!io.WantTextInput && menu_key_event(&e, [](ImGuiKey k, bool down, void *) { ImGui::GetIO().AddKeyEvent(k, down); }, NULL))
                 continue;
             if (!launcher_pad_event(e)) ImGui_ImplSDL3_ProcessEvent(&e);
-            if (e.type == SDL_EVENT_QUIT) exit(0);
+            if (e.type == SDL_EVENT_QUIT) pick_save(), exit(0);
         }
         // extraction finished: re-check, load the background
         pthread_mutex_lock(&g_lock);
@@ -1849,8 +2103,9 @@ extern "C" void launcher_run(const char *root) {
             if (SDL_HasGamepad()) io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
             {   // (test) LARECOMP_LAUNCHER_KEYS=<frame>:<key>[,...]: a controller press at that start-screen frame,
                 // let go the frame after (key: up, down, left, right, a, b, x, l1, r1); or a keyboard key as SDL events
-                // (space, lalt, enter, esc, del, kk - the letter K: through the event loop, as typed)
-                static struct { long at; ImGuiKey k; int sc; } tk[32];
+                // (space, lalt, enter, esc, del, kk - the letter K: through the event loop, as typed); m<x>x<y> moves
+                // the mouse there, click presses it, wup / wdown turn its wheel
+                static struct { long at; ImGuiKey k; int sc; char mouse; int x, y; } tk[32];
                 static int ntk = -1;
                 static long tframe;
                 static ImGuiKey held = ImGuiKey_None;
@@ -1868,6 +2123,12 @@ extern "C" void launcher_run(const char *root) {
                         char name[16] = "";
                         long at = 0;
                         if (sscanf(e, "%ld:%15[a-z0-9]", &at, name) == 2) {
+                            int x = 0, y = 0;
+                            char m = sscanf(name, "m%dx%d", &x, &y) == 2 ? 'm' : !strcmp(name, "click") ? 'c'
+                                     : !strcmp(name, "wup") ? 'u' : !strcmp(name, "wdown") ? 'd' : 0;
+                            if (m)
+                                tk[ntk].at = at, tk[ntk].k = ImGuiKey_None, tk[ntk].mouse = m, tk[ntk].x = x,
+                                tk[ntk++].y = y;
                             static const struct { const char *n; ImGuiKey k; } map[] = {
                                 {"up", ImGuiKey_GamepadDpadUp}, {"down", ImGuiKey_GamepadDpadDown},
                                 {"left", ImGuiKey_GamepadDpadLeft}, {"right", ImGuiKey_GamepadDpadRight},
@@ -1886,9 +2147,14 @@ extern "C" void launcher_run(const char *root) {
                 tframe++;
                 if (held != ImGuiKey_None) io.AddKeyEvent(held, false), held = ImGuiKey_None;
                 if (held_sc) key_ev(held_sc, false), held_sc = 0;
+                static bool held_mouse;
+                if (held_mouse) io.AddMouseButtonEvent(0, false), held_mouse = false;
                 for (int i = 0; i < ntk; i++)
                     if (tk[i].at == tframe) {
-                        if (tk[i].sc) key_ev(tk[i].sc, true), held_sc = tk[i].sc;
+                        if (tk[i].mouse == 'm') io.AddMousePosEvent((float)tk[i].x, (float)tk[i].y);
+                        else if (tk[i].mouse == 'c') io.AddMouseButtonEvent(0, true), held_mouse = true;
+                        else if (tk[i].mouse) io.AddMouseWheelEvent(0, tk[i].mouse == 'u' ? 1 : -1);
+                        else if (tk[i].sc) key_ev(tk[i].sc, true), held_sc = tk[i].sc;
                         else io.AddKeyEvent(tk[i].k, true), held = tk[i].k;
                     }
                 if (ntk > 0) io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
@@ -1904,11 +2170,25 @@ extern "C" void launcher_run(const char *root) {
             // a tenth above the window's - the logo higher, room under it for the menu. In the picture the logo
             // reaches down to REMASTERED's bottom at 0.73 of its height.
             float mh = fminf(ds.y, ds.x * 9 / 16), mw = mh * 16 / 9, mx = (ds.x - mw) * 0.5f, my = -0.10f * mh;
+            // with Samus beside it (costume_picker): the logo and she are centered together, the picture further left
+            bool picks = page == MAIN && status.empty() && !busy && pick_there();
+            PickPlace pick = {ds.x * 0.80f, 0.42f * ds.y, 0.07f * ds.y, 0.66f * ds.y, s / 1.5f};
+            if (picks && g_title) {
+                mx = ds.x * 0.5f - 0.6156f * mw;
+                pick = {mx + 0.967f * mw, 0.225f * mw, -0.015f * mh, 0.625f * mh, mh / 1080};
+            }
             if (g_bg && g_title) {
                 ImU32 black = IM_COL32(0, 0, 0, 255), clear = IM_COL32(0, 0, 0, 0), dim = IM_COL32(0, 0, 0, 175);
                 bg->AddRectFilled(ImVec2(0, 0), ds, black);
                 bg->AddImage(BG_TEXID, ImVec2(mx, my), ImVec2(mx + mw, my + mh));
-                if (mx > 0.5f) {  // (its sides fade into the black)
+                if (picks) {  // (on behind her: its right end mirrored, as far as the logo isn't in it, into the black)
+                    float w = 0.15f * mw, x = mx + mw;
+                    bg->AddImage(BG_TEXID, ImVec2(x, my), ImVec2(x + w, my + mh), ImVec2(1, 0), ImVec2(0.85f, 1));
+                    bg->AddRectFilledMultiColor(ImVec2(x, 0), ImVec2(x + w, ds.y), clear, black, black, clear);
+                    if (mx > 0.5f)
+                        bg->AddRectFilledMultiColor(ImVec2(mx, 0), ImVec2(mx + mw * 0.06f, ds.y), black, clear, clear,
+                                                    black);
+                } else if (mx > 0.5f) {  // (its sides fade into the black)
                     float f = mw * 0.06f;
                     bg->AddRectFilledMultiColor(ImVec2(mx, 0), ImVec2(mx + f, ds.y), black, clear, clear, black);
                     bg->AddRectFilledMultiColor(ImVec2(mx + mw - f, 0), ImVec2(mx + mw, ds.y), clear, black, black, clear);
@@ -2001,7 +2281,7 @@ extern "C" void launcher_run(const char *root) {
                 bool upd_item = upd_s == UPD_AVAILABLE || (upd_s == UPD_FAILED && upd.tag[0]);
                 bool setup_item = !status.empty() || busy;
                 std::string upd_label = std::string("UPDATE TO ") + (upd.tag[0] == 'v' ? upd.tag + 1 : upd.tag);
-                // With the title loop: the items in a row under the logo, as the game's buttons, centred under it
+                // With the title loop: the items in a row under the logo, as the game's buttons, in the window's middle
                 // (narrowed to fit the window). Otherwise a list down the left.
                 std::vector<std::pair<ImVec2, ImVec2>> slots;
                 if (g_title) {
@@ -2017,7 +2297,7 @@ extern "C" void launcher_run(const char *root) {
                     for (const char *l : labels)
                         w.push_back(fmaxf(bh * 3.6f, art_text_w(l, bh * 0.5f, bh * 0.03f) + bh * 1.5f)), total += w.back();
                     float fit = fminf(1.0f, fminf(ds.x, mw) * 0.92f / total);
-                    float x = mx + mw * 0.5f - total * fit * 0.5f, y = my + 0.865f * mh - bh * fit * 0.5f;
+                    float x = ds.x * 0.5f - total * fit * 0.5f, y = my + 0.865f * mh - bh * fit * 0.5f;
                     for (float wi : w)
                         slots.push_back({ImVec2(x, y), ImVec2(x + wi * fit, y + bh * fit)}), x += (wi + gap) * fit;
                 } else {  // the items close together, the block anchored where QUIT always was (the gap to the status
@@ -2110,8 +2390,15 @@ extern "C" void launcher_run(const char *root) {
                     fprintf(stderr, "[launcher] opening Buy Me a Coffee\n");
                     SDL_OpenURL(SUPPORT_URL);
                 }
-                if (item("QUIT", true)) exit(0);
+                if (item("QUIT", true)) pick_save(), exit(0);
                 g_menu_gap = 0.35f;
+                if (picks && costume_picker(pick, !wait_shaders && !updating)) {
+                    pick_save();
+                    g_tab_request_ext = 16;  // (Costumes)
+                    costumes_tab_cursor(g_pick.cur >= costumes_count());
+                    g_pick.away = true;
+                    page = SETTINGS;
+                }
                 ImGui::EndDisabled();
             } else if (page == SETTINGS) {
                 // the in-game menu (runtime/ui/menu.mm), over the whole screen; tabs that need a loaded game say so
@@ -2136,7 +2423,7 @@ extern "C" void launcher_run(const char *root) {
                 if (back) {
                     bind_capture_cancel();
                     settings_save();
-                    page = MAIN, g_refocus = SETTINGS;
+                    page = MAIN, g_refocus = g_pick.away ? MAIN : SETTINGS;
                 }
             } else {
                 // SETUP: the game files, over the whole screen like Settings (option rows: runtime/ui/option_rows.h) - choose the
@@ -2305,7 +2592,7 @@ extern "C" void launcher_run(const char *root) {
             // status (lower left) and version (lower right) - not under the Settings / Game Files windows
             if (page == MAIN && g_title) {  // (in Deface, within the picture's width)
                 ImDrawList *dl = ImGui::GetWindowDrawList();
-                float l = fmaxf(mx, 0.0f) + mw * 0.045f, r = fminf(mx + mw, ds.x) - mw * 0.045f;
+                float left = (ds.x - mw) * 0.5f, l = left + mw * 0.045f, r = left + mw - mw * 0.045f;
                 float em = 0.032f * mh, ch = (g_art.cap_top - g_art.cap_bottom) * em / 32;
                 float y1 = ds.y - 0.115f * mh, y2 = y1 + ch * 2.1f;  // (the two lines' capitals' tops)
                 auto line = [&](float x, float y, float size, ImU32 col, const char *t) {
@@ -2439,6 +2726,7 @@ extern "C" void launcher_run(const char *root) {
     // play: hand the window to the game
     settings_save();
     bg_close();
+    costume_pictures_end();
     vk_imgui_backend_shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext(ctx);

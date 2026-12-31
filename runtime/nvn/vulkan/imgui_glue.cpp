@@ -115,3 +115,74 @@ extern "C" void vk_imgui_texture_update(uint64_t id, const void *rgba, int w, in
     vkCmdCopyBufferToImage(cb, s.buf, img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
     vk_full_barrier(cb);
 }
+
+// A picture shown smaller than it is, with its smaller levels (runtime/ui/costumes_ui.mm): level[0] w x h, RGBA8, each
+// after it half as big (at least 1). Its own list: it comes and goes, unlike the textures above.
+struct Picture { uint64_t id; VkImage img; VmaAllocation mem; VkImageView view; };
+static ImVector<Picture> g_pictures;
+
+extern "C" uint64_t vk_imgui_picture(const uint8_t *const *level, int levels, int w, int h) {
+    static VkSampler smp;
+    if (!smp) {
+        VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+        si.magFilter = si.minFilter = VK_FILTER_LINEAR;
+        si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+        si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        si.maxLod = 16;
+        si.mipLodBias = -0.4f;  // (a little sharper than exact)
+        if (vkCreateSampler(g_vk.dev, &si, NULL, &smp) != VK_SUCCESS) return 0;
+    }
+    VkImageCreateInfo ci = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    ci.imageType = VK_IMAGE_TYPE_2D;
+    ci.format = VK_FORMAT_R8G8B8A8_UNORM;
+    ci.extent = {(uint32_t)w, (uint32_t)h, 1};
+    ci.mipLevels = (uint32_t)levels;
+    ci.arrayLayers = 1;
+    ci.samples = VK_SAMPLE_COUNT_1_BIT;
+    ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+    ci.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    VmaAllocationCreateInfo ai = {};
+    ai.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+    Picture p = {};
+    if (vmaCreateImage(g_vk.vma, &ci, &ai, &p.img, &p.mem, NULL) != VK_SUCCESS) return 0;
+    VkCommandBuffer cb = vk_upload_cmd();
+    vk_image_init_layout(cb, p.img, VK_IMAGE_ASPECT_COLOR_BIT);
+    for (int l = 0; l < levels; l++) {
+        uint32_t lw = (uint32_t)(w >> l ? w >> l : 1), lh = (uint32_t)(h >> l ? h >> l : 1);
+        VkSpan s = vk_transient_copy(level[l], (uint64_t)lw * lh * 4, 16);
+        VkBufferImageCopy rg = {};
+        rg.bufferOffset = s.off;
+        rg.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, (uint32_t)l, 0, 1};
+        rg.imageExtent = {lw, lh, 1};
+        vkCmdCopyBufferToImage(cb, s.buf, p.img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+    }
+    vk_full_barrier(cb);
+    VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    vi.image = p.img;
+    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    vi.format = VK_FORMAT_R8G8B8A8_UNORM;
+    vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, (uint32_t)levels, 0, 1};
+    if (vkCreateImageView(g_vk.dev, &vi, NULL, &p.view) != VK_SUCCESS) {
+        vk_defer_image(p.img, p.mem);
+        return 0;
+    }
+    p.id = (uint64_t)ImGui_ImplVulkan_AddTexture(smp, p.view, VK_IMAGE_LAYOUT_GENERAL);
+    g_pictures.push_back(p);
+    return p.id;
+}
+
+// Pictures no longer shown: not drawn for some frames, in the ImGui context they were made in - or all at once with
+// `wait`, before its backend ends
+extern "C" void vk_imgui_pictures_drop(const uint64_t *id, int n, bool wait) {
+    if (n && wait) vkDeviceWaitIdle(g_vk.dev);
+    for (int i = 0; i < n; i++)
+        for (int k = 0; k < g_pictures.Size; k++) {
+            Picture p = g_pictures[k];
+            if (p.id != id[i]) continue;
+            ImGui_ImplVulkan_RemoveTexture((VkDescriptorSet)p.id);
+            vkDestroyImageView(g_vk.dev, p.view, NULL);
+            vk_defer_image(p.img, p.mem);
+            g_pictures.erase(&g_pictures[k]);
+            break;
+        }
+}

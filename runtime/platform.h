@@ -66,8 +66,10 @@ const char *plat_log_path(void);
 typedef intptr_t PlatProc;  // 0 = failed to start
 PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log);
 int plat_proc_wait(PlatProc p, bool block);  // exit code, or -1 while still running (block = false)
+void plat_proc_background(PlatProc p);       // it comes after the game: a lower priority, and what it starts too
 void plat_proc_kill(PlatProc p);             // end it and what it started (then it's gone: no wait)
 bool plat_remove_tree(const char *dir);      // rm -rf
+int plat_open_shared(const char *path);      // open to read (a file descriptor); it can be replaced meanwhile
 bool plat_replace_file(const char *from, const char *to);  // rename over an existing file in one step (a new cache file, a save's commit)
 #ifdef _WIN32
 #define PLAT_EXE_SUFFIX ".exe"

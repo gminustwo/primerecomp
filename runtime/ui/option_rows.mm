@@ -87,6 +87,13 @@ static bool row_item(const char *label, const char *desc, ImVec2 size, bool *hov
     return clicked;
 }
 
+bool opt_item(const char *id, const char *name, const char *desc, ImVec2 size, bool *hovered, bool *focused) {
+    ImGui::PushID(id);
+    bool clicked = row_item(name, desc, size, hovered, focused);
+    ImGui::PopID();
+    return clicked;
+}
+
 // One row: draws it, handles A / click and left / right while selected. Returns 2 (A / click), -1 / +1 (left / right) or 0.
 // arrows: ◀ value ▶ (a choice of several, or a stepper): left / right step it, and the arrows click too
 // check: a check box on the right (0 unticked, 1 ticked; -1 none), the value (if any) before it

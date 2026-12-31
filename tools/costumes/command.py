@@ -53,8 +53,20 @@ def write(folder, name, package, text, picture):
             traceback.print_exc()
     with open(os.path.join(new, 'costume.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(''.join('%s = %s\n' % x for x in text))
-    shutil.rmtree(folder, ignore_errors=True)
-    os.rename(new, folder)
+    # (the one that is there goes aside first: if a program has it open, it stays whole)
+    old = folder + '.old'
+    shutil.rmtree(old, ignore_errors=True)
+    try:
+        if os.path.isdir(folder):
+            os.rename(folder, old)
+        os.rename(new, folder)
+    except OSError:
+        traceback.print_exc()
+        if os.path.isdir(old) and not os.path.isdir(folder):
+            os.rename(old, folder)
+        shutil.rmtree(new, ignore_errors=True)
+        raise disc.DiscError("A costume couldn't be replaced because it's in use. Close the game and add the disc again.")
+    shutil.rmtree(old, ignore_errors=True)
 
 
 def own_picture(out):

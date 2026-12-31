@@ -592,6 +592,17 @@
       "defaults": {"suit_colors": "original"}
     },
     {
+      "id": "original_doors",
+      "label": "Original doors",
+      "group": "Suit",
+      "help": "The doors as they were on the GameCube, once your own Metroid Prime disc has been added on the game's start screen (Add a disc). Samus' costumes are chosen there too.",
+      "choices": [
+        {"label": "Off", "set": {"original_doors": "0"}},
+        {"label": "On", "set": {"original_doors": "1"}}
+      ],
+      "defaults": {"original_doors": "0"}
+    },
+    {
       "id": "suit_helmet",
       "label": "Helmet",
       "group": "Suit",

@@ -106,6 +106,8 @@ hardware. No verified-dump badge or clean-content claim is supplied.
 - The settings of the in-game F1 menu on the game's page and in Big Picture, grouped (Video, Audio, Controls,
   Gameplay, Suit, Cheats, Mods, Updates), including the crosshair, the left stick's straight-ahead snap and
   the suit colors. The Cheats group stays under Show Advanced Options.
+- Samus' costumes aren't among them: which ones there are depends on the discs the player added, so they are chosen on
+  the game's own start screen or in its F1 menu (`costume` in `primerecomp.ini` holds the folder's name in `costumes/`).
 - Save backups and cloud saves for the `save` folder only, on Windows and Linux.
 - The log folder, so a crash report carries the newest `primerecomp.log`, and buttons to open the save and log
   folders and to clear the shader cache (`cache/`; it is built again on the next start). All of them are in

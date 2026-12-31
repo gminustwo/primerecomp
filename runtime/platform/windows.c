@@ -557,6 +557,19 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     return (PlatProc)pi.hProcess;
 }
 
+int plat_open_shared(const char *path) {  // (open() doesn't let anybody delete or rename the file while it's open)
+    wchar_t w[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, w, MAX_PATH * 2)) return -1;
+    HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    int fd = _open_osfhandle((intptr_t)h, _O_RDONLY | _O_BINARY);
+    if (fd < 0) CloseHandle(h);
+    return fd;
+}
+
+void plat_proc_background(PlatProc p) { SetPriorityClass((HANDLE)p, BELOW_NORMAL_PRIORITY_CLASS); }
+
 void plat_proc_kill(PlatProc p) {  // (what it started ends with this process: the job above)
     TerminateProcess((HANDLE)p, 255);
     WaitForSingleObject((HANDLE)p, INFINITE);

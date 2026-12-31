@@ -35,6 +35,12 @@ typedef struct GamePak GamePak;
 // A pak, its table of contents read (NULL: not there or not a pak; logged as [art])
 GamePak *game_pak_open(const char *path);
 void game_pak_close(GamePak *p);
+// Its assets: how many, the i-th's id, whether that one is there; and whether all of them are in the file (it isn't one
+// that was cut short)
+int game_pak_count(const GamePak *p);
+const uint8_t *game_pak_id(const GamePak *p, int i);
+bool game_pak_has(const GamePak *p, const uint8_t id[16]);
+bool game_pak_whole(const GamePak *p);
 // The texture with that id: level 0 decoded (BC7, RGBA8 or R8 - as grey) to RGBA8
 bool game_pak_texture(GamePak *p, const uint8_t id[16], GameArt *out);
 // The movie with that id: its MP4 written to the file `out`

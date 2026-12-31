@@ -282,6 +282,8 @@ void settings_load(void) {
         } else if (!strcmp(key, "stereo_swap")) g_settings.stereo_swap = atoi(val) != 0;
         else if (!strcmp(key, "scan_dash")) g_settings.scan_dash = atoi(val) != 0;
         else if (!strcmp(key, "charge_at_once")) g_settings.charge_at_once = atoi(val) != 0;
+        else if (!strcmp(key, "costume")) snprintf(g_settings.costume, sizeof g_settings.costume, "%s", val);
+        else if (!strcmp(key, "original_doors")) g_settings.original_doors = atoi(val) != 0;
         else if (!strcmp(key, "scan_speed")) g_settings.scan_speed = settings_scan_speed(val);
         else if (!strcmp(key, "crosshair")) g_settings.crosshair = atoi(val) != 0;
         else if (!strcmp(key, "show_hud")) g_settings.show_hud = atoi(val) != 0;
@@ -481,6 +483,7 @@ static void write_settings(void *o) {
         g_settings.stereo == STEREO_HALF ? "half" : g_settings.stereo == STEREO_FULL ? "full" : "off", g_settings.stereo_depth,
         g_settings.stereo_screen, g_settings.stereo_swap);
     put(o, "scan_dash = %d\ncharge_at_once = %d\n", g_settings.scan_dash, g_settings.charge_at_once);
+    put(o, "costume = %s\noriginal_doors = %d\n", g_settings.costume, g_settings.original_doors);
     if (g_settings.scan_speed == SCAN_INSTANT) put(o, "scan_speed = instant\n");
     else put(o, "scan_speed = %d\n", g_settings.scan_speed);
     put(o, "save_here_exact = %d\n", g_settings.save_here_exact);

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "costumes_ui.h"
 #include "option_rows.h"
 #include "theme.h"
 #include "imgui_internal.h"  // (NavCursorVisible)
@@ -81,6 +82,7 @@ extern "C" void menu_test_open(void) {
     if (getenv("LARECOMP_MENU_TAB")) { extern int g_tab_request_ext; g_tab_request_ext = atoi(getenv("LARECOMP_MENU_TAB")); }
 }
 
+void menu_close(void) { set_open(false); }  // (render thread: costumes_ui.mm)
 void menu_tabs_focus(bool first_tab);
 static void set_open(bool open) {
     if (open == g_open.load()) return;
@@ -347,6 +349,7 @@ bool menu_handle_event(const SDL_Event *e) {
 void menu_apply_window_requests(void *win) {
     SDL_Window *w = (SDL_Window *)win;
     g_pixel_density = SDL_GetWindowPixelDensity(w);
+    costumes_window_requests(win);  // (Costumes: "Add a disc")
     static bool text_input;
     bool want_text = capturing();
     if (want_text != text_input) {
@@ -1189,7 +1192,9 @@ static void suit_rows(void) {
             "the arm cannon in your view and the morph ball keep their colors.\n\nMade from your own game files as the "
             "suit loads: a change shows within a second.";
         char d[900];
-        snprintf(d, sizeof d, "Samus' suit in other colors. Original: the game's. Custom: your own, below.%s", where);
+        snprintf(d, sizeof d, "Samus' suit in other colors. Original: the game's. Custom: your own, below.%s%s",
+                 g_settings.costume[0] ? "\n\nNot seen now: only the game's own suits change, not the costume "
+                                         "that is on (Costumes tab)." : "", where);
         opt_choice("Suit colors", &g_settings.suit_style, styles, SUIT_STYLES, SUIT_ORIGINAL, d, true);
         if (opt_button("Random colors",
                        "Picks a helmet, armor and body color at random (Custom, each one other than before) - press "
@@ -2104,7 +2109,7 @@ static MenuFrame menu_frame(float scale) {
 
 // Whether the controller was used last (the bars name its buttons), or the keyboard and mouse. LARECOMP_PAD_TYPE (test):
 // always a controller, of that type.
-static bool menu_uses_pad(void) {
+bool menu_uses_pad(void) {  // (the start screen too: launcher.mm)
     static bool pad;
     static const bool test = getenv("LARECOMP_PAD_TYPE") != NULL;
     ImGuiIO &io = ImGui::GetIO();
@@ -2202,9 +2207,10 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), const
     // (Display, id 0, was Video; Graphics, id 13, its rendering half; Input, id 14, the Controls tab's sticks, mouse
     // and Wii Remote with Gameplay's gyro and Audio's rumble - user 2026-11-29: less on each tab)
     static const char *names[] = {"Display", "Audio", "Mods", "", "", "Cheats", "Gameplay", "", "Controls", "Quit",
-                                  "Report bugs", "Progress", "", "Graphics", "Input", "Achievements"};
-    // Gameplay, Display, Graphics, Audio, Controls, Input, Mods, Cheats, Progress, Achievements, Report bugs, Quit
-    static const int order[] = {6, 0, 13, 1, 8, 14, 2, 5, 11, 15, 10, 9};
+                                  "Report bugs", "Progress", "", "Graphics", "Input", "Achievements", "Costumes"};
+    // Gameplay, Costumes, Display, Graphics, Audio, Controls, Input, Mods, Cheats, Progress, Achievements, Report bugs,
+    // Quit
+    static const int order[] = {6, 16, 0, 13, 1, 8, 14, 2, 5, 11, 15, 10, 9};
     if (g_tab == 12) g_tab = 11;
     if (g_tab_request == 12) g_tab_request = 11;
     if (g_tab_request_ext == 12) g_tab_request_ext = 11;
@@ -2347,6 +2353,7 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), const
                 case 10: tab_report(in_game); break;
                 case 11: progress_tab(ImGui::GetFontSize() / 34); break;
                 case 15: achievements_tab(ImGui::GetFontSize() / 34); break;
+                case 16: costumes_tab(ImGui::GetFontSize() / 34, in_game); break;
                 }
                 static const char *scroll_test = getenv("LARECOMP_MENU_SCROLL");  // test hook: page scroll, 0..1
                 if (scroll_test) ImGui::SetScrollY(ImGui::GetScrollMaxY() * (float)atof(scroll_test));

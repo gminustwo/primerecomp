@@ -147,6 +147,8 @@ typedef struct {
     bool stereo_swap;    // the right eye's picture at the left
     bool charge_at_once;  // Gameplay: fire held down charges the beam at once, as in the GameCube game, not after a burst
                           // of shots (reprimed_charge_at_once: decomp/ CPlayerGunMP1::UpdateChargeState)
+    char costume[64];    // Costumes: Samus' costume, its folder in costumes/ ("": the game's own look), and the original
+    bool original_doors; // game's doors: from the game's next start (runtime/costumes.c)
     bool scan_dash;      // Gameplay: dashing off a scan target, as the GameCube's first version let you (discussion #174;
                          // runtime/hle/cheats.c scan_dash_frame)
     int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (SCAN_INSTANT: at once;

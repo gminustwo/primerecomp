@@ -10,6 +10,7 @@
 #include <pthread.h>
 
 #include "../achievements.h"
+#include "../costumes.h"
 #include "../hle.h"
 #include "../ipc.h"
 #include "../romfs_build.h"
@@ -229,6 +230,9 @@ static int path_cmp(const void *a, const void *b) { return strcmp(*(char *const 
 #define OV_MODS MODS_MAX
 static char ov_root[OV_MODS][1100], ov_name[OV_MODS][256];
 static int ov_nroots, ov_rep[OV_MODS], ov_add[OV_MODS], ov_cov[OV_MODS];
+// ... and the player's costume and the original doors, added at the top of the RomFS (runtime/costumes.c)
+static CostumeFile ov_costume[4];
+static int ov_ncostume;
 
 static bool overlay_file(const char *path, char *out, size_t cap) {
     bool found = false;
@@ -245,7 +249,7 @@ static bool overlay_file(const char *path, char *out, size_t cap) {
     return found;
 }
 
-typedef struct { char rel[1024]; char host[1200]; uint64_t size; int mod; } NewFile;
+typedef struct { char rel[1024]; char host[1200]; uint64_t size; int mod; } NewFile;  // (mod -1: a costume)
 
 static void walk_new(const char *root, const char *rel, char **known, int nknown, NewFile **out, int *n, int *cap) {
     char dirp[1200];
@@ -293,7 +297,7 @@ static int64_t dir_lookup(const uint8_t *dm, uint64_t dsz, const char *path) {
 }
 
 static void add_new_files(const uint64_t *h, const uint8_t *dmeta, uint64_t dsz, uint64_t fsz) {
-    if (!ov_nroots) return;
+    if (!ov_nroots && !ov_ncostume) return;
     char **known = malloc(sizeof *known * (rom_nfiles + 1));
     for (int i = 0; i < rom_nfiles; i++) known[i] = rom_files[i].path;
     qsort(known, rom_nfiles, sizeof *known, path_cmp);
@@ -314,6 +318,15 @@ static void add_new_files(const uint64_t *h, const uint8_t *dmeta, uint64_t dsz,
         n = kept;
     }
     free(known);
+    for (int k = 0; k < ov_ncostume; k++) {
+        struct stat sb;
+        if (stat(ov_costume[k].host, &sb)) continue;
+        if (n == cap) { cap = cap ? cap * 2 : 4; nf = realloc(nf, sizeof *nf * cap); }
+        strlcpy(nf[n].rel, ov_costume[k].rel, sizeof nf[n].rel);
+        strlcpy(nf[n].host, ov_costume[k].host, sizeof nf[n].host);
+        nf[n].size = (uint64_t)sb.st_size, nf[n].mod = -1;
+        n++;
+    }
     if (!n) return;
     rom_files = realloc(rom_files, sizeof(RomFile) * (rom_nfiles + n));
     uint64_t hoff = h[5], hsz = h[6];
@@ -348,7 +361,8 @@ static void add_new_files(const uint64_t *h, const uint8_t *dmeta, uint64_t dsz,
         if (slash) *slash = 0; else dirp[0] = 0;
         int64_t dir = dir_lookup(dcopy, dsz, dirp);
         if (dir < 0) {
-            LOG("[mods] %s (%s): the game has no such folder - not added\n", nf[i].rel, ov_name[nf[i].mod]);
+            LOG("[mods] %s (%s): the game has no such folder - not added\n", nf[i].rel,
+                nf[i].mod < 0 ? "costume" : ov_name[nf[i].mod]);
             continue;
         }
         uint32_t nl = (uint32_t)strlen(name), d32 = (uint32_t)dir, entry = (uint32_t)o, child;
@@ -371,7 +385,7 @@ static void add_new_files(const uint64_t *h, const uint8_t *dmeta, uint64_t dsz,
         rom_files[rom_nfiles++] = (RomFile){data_at, size, strdup(nf[i].rel), entry};
         data_at = (data_at + size + 0xF) & ~0xFull;
         added++;
-        ov_add[nf[i].mod]++;
+        if (nf[i].mod >= 0) ov_add[nf[i].mod]++;
     }
     // the new table goes before the new data (keep the overlay list sorted by start)
     if (ov_n == ov_cap) { ov_cap = ov_cap ? ov_cap * 2 : 256; ov = realloc(ov, sizeof *ov * ov_cap); }
@@ -394,6 +408,7 @@ static void rom_index(void) {
     if (base_pread(h, sizeof h, 0) != (ssize_t)sizeof h) return;
     mods_scan();  // (the mods folder as it is now, the Mods tab's order and switches)
     ov_nroots = mods_romfs_roots(ov_root, ov_name, OV_MODS);
+    ov_ncostume = costumes_romfs_files(ov_costume, 4);
     memset(ov_rep, 0, sizeof ov_rep), memset(ov_add, 0, sizeof ov_add), memset(ov_cov, 0, sizeof ov_cov);
     // header: size, dir hash (off,size), dir meta (off,size), file hash (off,size), file meta (off,size), data off
     uint64_t doff = h[3], dsz = h[4], foff = h[7], fsz = h[8];
@@ -474,7 +489,8 @@ static ssize_t romfs_read(uint8_t *dst, uint64_t size, uint64_t off) {
                 r = in < ov[i].size ? (ssize_t)(n < ov[i].size - in ? n : ov[i].size - in) : 0;
                 memcpy(dst + done, ov[i].mem + in, (size_t)r);
             } else {
-                if (ov[i].fd < 0) ov[i].fd = open(ov[i].path, O_RDONLY);
+                // (shared: a costume can be made again from its disc while the game wears it)
+                if (ov[i].fd < 0) ov[i].fd = plat_open_shared(ov[i].path);
                 r = in < ov[i].size ? pread(ov[i].fd, dst + done, n < ov[i].size - in ? n : ov[i].size - in, (off_t)in) : 0;
             }
             if (r < 0) r = 0;

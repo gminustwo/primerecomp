@@ -97,6 +97,27 @@ void game_pak_close(GamePak *p) {
     free(p);
 }
 
+int game_pak_count(const GamePak *p) { return (int)rd32(p->adir); }
+
+const uint8_t *game_pak_id(const GamePak *p, int i) { return p->adir + 4 + 52ull * (uint32_t)i + 4; }
+
+bool game_pak_has(const GamePak *p, const uint8_t id[16]) {
+    for (int i = 0, n = game_pak_count(p); i < n; i++)
+        if (!memcmp(game_pak_id(p, i), id, 16)) return true;
+    return false;
+}
+
+bool game_pak_whole(const GamePak *p) {
+    if (fseeko(p->f, 0, SEEK_END)) return false;
+    uint64_t size = (uint64_t)ftello(p->f);
+    for (int i = 0, n = game_pak_count(p); i < n; i++) {
+        const uint8_t *e = game_pak_id(p, i) - 4;
+        uint64_t off = rd64(e + 28), stored = rd64(e + 44);
+        if (off > size || stored > size - off) return false;
+    }
+    return true;
+}
+
 // The ADIR entry of that asset (NULL: not in this pak)
 static const uint8_t *find_asset(GamePak *p, const char *type, const uint8_t id[16]) {
     uint32_t n = rd32(p->adir);
