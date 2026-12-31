@@ -1,0 +1,16 @@
+{
+  "functions": {"_ZL14AppendLRAStateRN11NController9SLRAStateERKS0_N2nn3hid16VibrationMixModeE": ["0x358e20", 260]},
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL8skPadIds": "0x1d136e4",
+    "_ZL12skButtonBits": "0x1d13708",
+    "_ZL10skMixModes": "0x1d13918",
+    "_ZL12skStickScale": "0x4578158",
+    "_ZL15sVibrationUsers": "0x457815c",
+    "_ZL16sVibrationThread": "0x4578168",
+    "_ZZNK14CNXJoyCon_NPad14GetGamepadDataEiE9skNothing": "0x45781c0",
+    "_ZGVZNK14CNXJoyCon_NPad14GetGamepadDataEiE9skNothing": "0x4578160"
+  }
+}
