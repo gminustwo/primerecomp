@@ -69,6 +69,8 @@ screen).
 - Steam Deck presets
 - 5.1 and 7.1 surround sound: the game's own 5.1 mix, as a Switch plays it to a surround TV, on as many speakers as
   your output has (F1 menu, Audio tab: Speakers; Auto follows your sound settings, stereo on headphones)
+- Volume with a level meter under it while the game runs: each channel's loudness and peak as you hear them (F1 menu,
+  Audio tab)
 - Gyro aiming through the game's own motion controls (Pointer or Hybrid), with any controller that has a gyro:
   DualSense, DualShock 4, Switch Pro Controller, Joy-Con, Steam Controller, the Steam Deck's own - also played through
   Steam Input, whose stand-in controller has none: the real controller's gyro is read directly, and Steam keeps the
@@ -280,7 +282,9 @@ Actions; Steam: Properties -> Launch Options; the AppImage takes them too):
 Until the game files are set up, both open the start screen as usual.
 
 **PrimeRecomp's own menu** (graphics, controls, audio, quitting): **F1**, or on a controller both sticks pressed in
-(or Back + Start; Start + Z on a GameCube controller). Fullscreen: F11 or Alt+Enter.
+(or Back + Start; Start + Z on a GameCube controller). It fills the screen, up to 21:9 and wider: L1 / R1 (Q / E) switch
+tabs, the panel on the right explains the selected row, and the bar at the bottom shows the buttons. Fullscreen: F11 or
+Alt+Enter.
 
 ## Reporting a problem
 
