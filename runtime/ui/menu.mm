@@ -1035,8 +1035,8 @@ static void tab_gameplay(void) {
                "lock on, hold left or right and jump. Let go of the lock-on during the dash to fly on.");
     opt_section("Cutscenes");
     opt_toggle("Skip any cutscene", &g_settings.skippable_cutscenes, false,
-               "Every cutscene can be skipped with the game's own skip prompt, the first time too. The game normally "
-               "lets you skip only the ones you've seen before.");
+               "Every cutscene can be skipped, the first time too: press the game's A or + (Start) once it has played for "
+               "two seconds. The game normally lets you skip only the ones you've seen before.");
     opt_section("Language");
     {   // what the game is told the console's language is: its text follows this (runtime/settings.c)
         char autol[64];

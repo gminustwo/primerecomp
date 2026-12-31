@@ -117,9 +117,18 @@ CIOWin::EMessageResult CGameIOWinMP1::UserInput(const CArchMsgParmUserInput& inp
           TCastToPtr< CCinematicCameraMP1 >(logic.GetCameraManager()->GetCurrentCinematicCamera(mgr));
       if (camera != nullptr) {
         mCineTime = CMath::NeonMin(mCineTime + input.mInput.GetDeltaTime(), 2.f);
+#ifdef REPRIMED
+        // + (Start) skips as well, not only A (command 1): it opens the map otherwise, not during a cutscene
+        const bool start = frame.GetDigitalPressedInput(
+            NControlCommands::GetDataEnumValueForCommand(NControlCommands::kC_MapExit), input.mInput,
+            CCommandFrame::kFM_Filtered);
+#else
+        const bool start = false;
+#endif
         if (logic.GetCinematicSkipObject() != kInvalidUniqueId && mCineTime >= 2.f &&
-            frame.GetDigitalPressedInput(NControlCommands::GetDataEnumValueForCommand(NControlCommands::ECommand(1)),
-                                         input.mInput, CCommandFrame::kFM_Filtered)) {
+            (start ||
+             frame.GetDigitalPressedInput(NControlCommands::GetDataEnumValueForCommand(NControlCommands::ECommand(1)),
+                                          input.mInput, CCommandFrame::kFM_Filtered))) {
           mSkippedCineCam = camera->GetUniqueId();
           mFlowState = kGFS_CinematicSkip;
           mCineSkipTime = 0.f;
