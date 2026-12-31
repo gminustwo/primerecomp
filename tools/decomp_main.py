@@ -13,6 +13,7 @@ index would be (.eh_frame_hdr: gen.py takes the starts from there).
 """
 import argparse
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -164,6 +165,7 @@ def main():
     ap.add_argument('--clang', default='clang')
     ap.add_argument('--work')
     a = ap.parse_args()
+    a.clang, a.lld = (shutil.which(t) or t for t in (a.clang, a.lld))  # (Windows adds no .exe to a name with a dot)
     work = a.work or os.path.dirname(os.path.abspath(a.out))
     os.makedirs(work, exist_ok=True)
 

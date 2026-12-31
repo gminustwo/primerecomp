@@ -10,6 +10,7 @@ import concurrent.futures as cf
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -81,6 +82,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     ap.add_argument('--clang', default='clang')
     a = ap.parse_args()
+    a.clang = shutil.which(a.clang) or a.clang
     os.makedirs(a.out, exist_ok=True)
     todo = units(a.only)
     if not a.only:  # units that are gone

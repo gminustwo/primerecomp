@@ -284,9 +284,24 @@ $(B)/imgui/imgui_impl_%.o: $(IMGUI)/backends/imgui_impl_%.cpp
 # Python: tools/venv (macOS, Linux: bin/python, Windows: Scripts/python.exe)
 PY := $(firstword $(wildcard tools/venv/bin/python) $(wildcard tools/venv/Scripts/python.exe))
 
-gen:
-	cd tools && ../$(PY) $(GENPY) sdk ../extracted/exefs/sdk $(SDK_BASE) ../$(GEN)/sdk --hle ../runtime/hle/hle_symbols.txt $(GENSIMD)
-	cd tools && ../$(PY) $(GENPY) main ../extracted/exefs/main $(GUEST_WINDOW) ../$(GEN)/main $(GENSIMD)
+# The game itself is built from its decompiled source (decomp/), in three steps, each doing only what changed:
+# its units compiled for the console's processor (clang), linked into extracted/exefs/main.decomp with the few data tables
+# the source leaves out taken from your own exefs/main (lld), that program turned into C ($(GEN)/main). The console's
+# system library (exefs/sdk) isn't decompiled: `make gen` turns it into C once, `make decomp` the game after each change.
+DECOMP_CLANG ?= clang
+DECOMP_LLD   ?= ld.lld
+DECOMP_B     := build/decomp
+decomp:
+	$(PY) tools/decomp_units.py --out $(DECOMP_B)/obj --clang $(DECOMP_CLANG)
+	$(PY) tools/decomp_main.py --objs $(DECOMP_B)/obj --order decomp/config/order.txt --game extracted/exefs/main \
+	    --lld $(DECOMP_LLD) --clang $(DECOMP_CLANG) --work $(DECOMP_B) --out $(DECOMP_B)/main
+	@if [ ! -f $(GEN)/main/.decomp ] || ! cmp -s $(DECOMP_B)/main $(GEN)/main/.decomp; then \
+	    (cd tools && $(abspath $(PY)) $(GENPY) main ../$(DECOMP_B)/main $(GUEST_WINDOW) ../$(GEN)/main $(GENSIMD) --decomp) && \
+	    cp $(DECOMP_B)/main extracted/exefs/main.decomp && cp $(DECOMP_B)/main $(GEN)/main/.decomp; \
+	else echo "the game's program is unchanged"; fi
+
+gen: decomp
+	cd tools && $(abspath $(PY)) $(GENPY) sdk ../extracted/exefs/sdk $(SDK_BASE) ../$(GEN)/sdk --hle ../runtime/hle/hle_symbols.txt $(GENSIMD)
 
 gen-objs: $(GEN_OBJ)
 
@@ -395,4 +410,4 @@ appimages:
 	tools/linux/appimage.sh x86_64
 	tools/linux/appimage.sh aarch64
 
-.PHONY: dmg all gen gen-helper gen-objs runtime-objs deps deps-windows app dist appimage appimages
+.PHONY: dmg all gen decomp gen-helper gen-objs runtime-objs deps deps-windows app dist appimage appimages

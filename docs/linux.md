@@ -102,8 +102,9 @@ Then from the repo root:
 
     python3 -m venv tools/venv && tools/venv/bin/pip install lz4 capstone unicorn
     make -j         # the start screen only (no game code yet): set up the game files there, or put extracted/ here
-    make gen        # once: recompile the game from your own game files
+    make gen        # once: build the game from its source in decomp/ and your own game files
     make -j         # -> build/primerecomp and the game code library build/primegame.so
+    make decomp     # after a change in decomp/, then make -j again
 
 Run `./build/primerecomp` from the repo root: with `extracted/` in the starting folder it uses that folder for
 everything (dev mode) instead of `~/.local/share/primerecomp`.

@@ -57,8 +57,9 @@ the compiler, below), or recompile the game in the checkout:
 
     python3 -m venv tools/venv && tools/venv/bin/pip install capstone==5.0.9 unicorn==2.1.4 lz4==4.4.5
     # your own game files as extracted/exefs, extracted/romfs (the game reads romfs/ in place)
-    make gen            # once: recompile the game from extracted/exefs
+    make gen            # once: build the game from its source in decomp/ and your own extracted/exefs
     make -j             # -> build/primerecomp and the game code library build/primegame.dylib
+    make decomp         # after a change in decomp/, then make -j again
 
 Run `./build/primerecomp` from the repo root: with `extracted/` in the starting folder it uses that folder for
 everything (dev mode) instead of `~/Library/Application Support/io.github.primerecomp`.

@@ -16,8 +16,9 @@ clone to LF line endings.
 From an MSYS2 UCRT64 shell, or Git Bash with MSYS2 first on PATH:
 
     export PATH="/c/msys64/ucrt64/bin:/c/msys64/usr/bin:$PATH"
-    make gen        # once: recompile the game from extracted/exefs (your own game files; see the start screen)
+    make gen        # once: build the game from its source in decomp/ and your own game files (extracted/exefs)
     make -j         # -> build/primerecomp.exe and the game code library build/primegame.dll
+    make decomp     # after a change in decomp/, then make -j again
 
 Without `generated/` only the app is built: the start screen builds the game code itself when you set up the game
 files (as for players), given the generator and the compiler (`make gen-helper`, `tools/fetch_zig.sh`).
