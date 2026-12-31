@@ -1,0 +1,5 @@
+{
+  "looked": {
+    "_ZN23CCreaturePositioningGOC20UpdateTimeAtPositionERK13CStateManagerf": "false: a made-up bool that is neither 0 nor 1; the game compares the byte with 0, ours tests its lowest bit"
+  }
+}

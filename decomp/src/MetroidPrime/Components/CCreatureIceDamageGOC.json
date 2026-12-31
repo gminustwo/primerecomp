@@ -1,0 +1,3 @@
+{
+  "flags": ["-mno-global-merge"]
+}

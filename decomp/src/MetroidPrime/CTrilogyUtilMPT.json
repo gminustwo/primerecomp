@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN15CTrilogyUtilMPT25BuildObjectIdFromLegacyIdENS_10EPrimeGameEmmE10skTemplate": "0x459cb08",
+    "_ZGVZN15CTrilogyUtilMPT25BuildObjectIdFromLegacyIdENS_10EPrimeGameEmmE10skTemplate": "0x459cab8"
+  }
+}

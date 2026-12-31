@@ -1,0 +1,9 @@
+{
+  "dead": {
+    "_ZN16SGOComponentInfoC2E15CValueVersionIdIjjtLj16ELj16EERK5CGuidRK9CObjectIdNS_21EActiveOnConstructionEON4rstl6vectorI11SConnectionNS9_29shared_owned_memory_allocatorINS9_17rmemory_allocatorEEEEEONSA_I11SScriptLinkSE_EERKNS9_8auto_ptrIK22SGOComponentPropertiesEE": [
+      ["0x11c", "0x170", "the data was made right before: same arena, an empty list"],
+      ["0x1d4", "0x224", "the data was made right before: same arena, an empty list"],
+      ["0x234", "0x240", "the data was made right before: same arena, an empty list"]
+    ]
+  }
+}

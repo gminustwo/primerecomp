@@ -1,0 +1,9 @@
+{
+  "dead": {
+    "_ZN18CScorableTargetGOC20InitializeShapesListERK13CStateManager": [
+      ["0x224", "0x32c", "the list was emptied before and has room for the one shape it gets: nothing to move over"],
+      ["0x3e8", "0x428", "the list was emptied before and has room for the one shape it gets: nothing to move over"],
+      ["0x45c", "0x524", "the list was emptied before and has room for the one shape it gets: nothing to move over"]
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "statics": {
+    "_ZL12sInitialized": "0x455d4f8",
+    "_ZL9sHalfRate": "0x455d4fc",
+    "_ZL21sPresentationInterval": "0x455d500",
+    "_ZL14sPoolAllocator": "0x455d504",
+    "_ZL12sDeviceInUse": "0x455d510",
+    "_ZL15sCurrentContext": "0x455d518",
+    "_ZL11sClockRates": "0x455d520",
+    "_ZL21sCurrentContextBounds": "0x455d530",
+    "_ZL7sDevice": "0x455d540",
+    "_ZL8sContext": "0x455d550",
+    "_ZL6sQueue": "0x455d560",
+    "_ZL16sDescriptorTable": "0x455d570",
+    "_ZL20sShaderScratchMemory": "0x455d580",
+    "_ZL12sContextInfo": "0x455d590",
+    "_ZL13sHardwareMode": "0x2067c20"
+  }
+}

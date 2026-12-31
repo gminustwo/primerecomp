@@ -1,0 +1,8 @@
+{
+  "statics": {
+    "_ZL18sLoadElectric2Desc": "0x4576558"
+  },
+  "skip": {
+    "_ZL18sLoadElectric2Desc": "filled by the startup of another unit (the same after the whole start: build/scratch/blind/deep.py)"
+  }
+}

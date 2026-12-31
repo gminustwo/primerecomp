@@ -1,0 +1,13 @@
+{
+  "statics": {
+    "_ZL14skGroundFilter": "0x4b28bb8"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "dead": {
+    "_ZNK18CSnakeWeedSwarmMP131QueueRenderBoidThermalInstancesERK13CStateManagerRK14CModelFlagsMPT": [
+      ["0x88", "0x19c", "a list made here (count 0) that nobody else gets: no items to destroy"]
+    ]
+  }
+}

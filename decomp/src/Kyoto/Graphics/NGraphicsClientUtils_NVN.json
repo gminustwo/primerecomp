@@ -1,0 +1,13 @@
+{
+  "statics": {
+    "_ZL19spDevtoolsAllocator": "0x2129a90"
+  },
+  "functions": {
+    "_ZL11nv_allocatemmPv": ["0x1f90", 100],
+    "_ZL7nv_freePvS_": ["0x2000", 4],
+    "_ZL13nv_reallocatePvmS_": ["0x2010", 104],
+    "_ZL17devtools_allocatemmPv": ["0x2080", 56],
+    "_ZL13devtools_freePvS_": ["0x20c0", 28],
+    "_ZL19devtools_reallocatePvmS_": ["0x20e0", 60]
+  }
+}

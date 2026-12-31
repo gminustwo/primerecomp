@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN29NMaterialVolumetricFog_Render17get_function_descEvE6skDesc": "0x4563310",
+    "_ZGVZN29NMaterialVolumetricFog_Render17get_function_descEvE6skDesc": "0x45632e8"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

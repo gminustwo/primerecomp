@@ -1,0 +1,16 @@
+{
+  "statics": {
+    "_ZL12skRockFilter": "0x4b2ad50",
+    "_ZL11skIceFilter": "0x4b2ade0",
+    "_ZL12skRollFilter": "0x4b2ae70",
+    "_ZZN11CThardusMP116UpdateRollOffsetER13CStateManagerfE9maxDistSq": "0x4b2ad24",
+    "_ZGVZN11CThardusMP116UpdateRollOffsetER13CStateManagerfE9maxDistSq": "0x4b2ad38",
+    "_ZZN11CThardusMP116UpdateRollOffsetER13CStateManagerfE7nearCos": "0x4b2ad28",
+    "_ZGVZN11CThardusMP116UpdateRollOffsetER13CStateManagerfE7nearCos": "0x4b2ad40",
+    "_ZZN11CThardusMP116UpdateRollOffsetER13CStateManagerfE6farCos": "0x4b2ad2c",
+    "_ZGVZN11CThardusMP116UpdateRollOffsetER13CStateManagerfE6farCos": "0x4b2ad48"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

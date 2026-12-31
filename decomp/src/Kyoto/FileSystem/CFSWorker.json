@@ -1,0 +1,80 @@
+{
+  "functions": {
+    "_ZL9MatchesIdRK7IFSNodePKv": [
+      "0x13060",
+      12
+    ],
+    "_ZL12PrintCommandRK7IFSNodePKv": [
+      "0x13300",
+      32
+    ],
+    "_ZL15WaitsForCommandRK7IFSNodePKv": [
+      "0x146f0",
+      24
+    ],
+    "_ZN12_GLOBAL__N_116CShutdownCommand4HookEv": [
+      "0x14f40",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CShutdownCommand4HookEv": [
+      "0x14f48",
+      8
+    ],
+    "_ZN12_GLOBAL__N_114CThreadCommand10PrioritizeEv": [
+      "0x150d4",
+      8
+    ],
+    "_ZN12_GLOBAL__N_116CShutdownCommand7ExecuteEv": [
+      "0x14f58",
+      20
+    ],
+    "_ZN12_GLOBAL__N_114CThreadCommand6CancelEv": [
+      "0x15100",
+      4
+    ],
+    "_ZNK12_GLOBAL__N_114CThreadCommand5PrintEv": [
+      "0x15104",
+      4
+    ],
+    "_ZNK12_GLOBAL__N_114CThreadCommand7CompareERK5CFSId": [
+      "0x15108",
+      8
+    ],
+    "_ZN12_GLOBAL__N_112CWaitCommand4HookEv": [
+      "0x14fc8",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_112CWaitCommand4HookEv": [
+      "0x14fd0",
+      8
+    ],
+    "_ZN12_GLOBAL__N_112CWaitCommand7ExecuteEv": [
+      "0x14fe0",
+      4
+    ],
+    "_ZN12_GLOBAL__N_113CFlushCommand4HookEv": [
+      "0x15048",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_113CFlushCommand4HookEv": [
+      "0x15050",
+      8
+    ],
+    "_ZN12_GLOBAL__N_113CFlushCommand7ExecuteEv": [
+      "0x15060",
+      24
+    ],
+    "_ZN12_GLOBAL__N_115CSuspendCommand4HookEv": [
+      "0x150c4",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_115CSuspendCommand4HookEv": [
+      "0x150cc",
+      8
+    ],
+    "_ZN12_GLOBAL__N_115CSuspendCommand7ExecuteEv": [
+      "0x150dc",
+      4
+    ]
+  }
+}

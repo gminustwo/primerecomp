@@ -1,0 +1,79 @@
+{
+ "functions": {
+  "_ZN9NMP1SetupL18BuildSceneGameDataER6CScene": [
+   "0xc40ae8",
+   56
+  ],
+  "_ZN9NMP1SetupL19CreateAreaGameLogicER9CGameArea": [
+   "0xc3fe00",
+   188
+  ],
+  "_ZN9NMP1SetupL27CreateStateManagerGameLogicEv": [
+   "0xc3fec0",
+   180
+  ],
+  "_ZN9NMP1SetupL22CreateInGameGuiManagerEv": [
+   "0xc3ff80",
+   180
+  ],
+  "_ZN9NMP1SetupL15CreateGameIOWinERKN4rstl10strong_ptrI13CStateManagerEERKNS0_8ncrc_ptrI17CGameStateManagerEEN6CIOWin14EMessageResultERKNS6_I17IInGameGuiManagerEE": [
+   "0xc40040",
+   236
+  ],
+  "_ZN9NMP1SetupL14CreateHUDIOWinERKN4rstl10strong_ptrI13CStateManagerEERKNS0_8ncrc_ptrI17CGameStateManagerEEN6CIOWin14EMessageResultE": [
+   "0xc40130",
+   216
+  ],
+  "_ZN9NMP1SetupL27RegisterFactoriesAndLoadersEv": [
+   "0xc40210",
+   128
+  ],
+  "_ZN9NMP1SetupL29UnregisterFactoriesAndLoadersEv": [
+   "0xc40290",
+   128
+  ],
+  "_ZN9NMP1SetupL13CreateGlobalsER10CGameStateRK9CObjectId": [
+   "0xc40310",
+   192
+  ],
+  "_ZN9NMP1SetupL14DestroyGlobalsEv": [
+   "0xc403d0",
+   60
+  ],
+  "_ZN9NMP1SetupL20OnAssignNewGameStateER10CGameState": [
+   "0xc40410",
+   68
+  ],
+  "_ZN9NMP1SetupL16TrySetupPreloadsERK10CGameState": [
+   "0xc40460",
+   104
+  ],
+  "_ZN9NMP1SetupL21StreamNewExtGameStateER12CInputStreamj": [
+   "0xc404d0",
+   120
+  ],
+  "_ZN9NMP1SetupL27ResetExtGameStateFromStreamERN4rstl8auto_ptrI18IExtendedGameStateEER12CInputStreamj": [
+   "0xc40550",
+   184
+  ],
+  "_ZN9NMP1SetupL21CreateNewExtGameStateEv": [
+   "0xc40610",
+   132
+  ],
+  "_ZN9NMP1SetupL28CreateNewPlayerInstanceStateEv": [
+   "0xc406a0",
+   220
+  ],
+  "_ZN9NMP1SetupL9SoftResetEv": [
+   "0xc40780",
+   4
+  ],
+  "_ZN9NMP1SetupL16GetLoaderOptionsEv": [
+   "0xc40790",
+   8
+  ]
+ },
+ "flags": [
+  "-mno-global-merge"
+ ]
+}

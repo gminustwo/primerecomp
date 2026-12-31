@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN19CRenderPass_Tonemap20BuildBlendedColorLutER22CGraphicsDeviceContextRK15CColorGradeDataE10skInputIds": "0x45786a8",
+    "_ZGVZN19CRenderPass_Tonemap20BuildBlendedColorLutER22CGraphicsDeviceContextRK15CColorGradeDataE10skInputIds": "0x45786a0"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

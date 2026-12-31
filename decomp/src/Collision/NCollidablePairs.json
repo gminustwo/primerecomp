@@ -1,0 +1,16 @@
+{
+  "functions": {
+    "_ZN16NCollidablePairsL17AddTriangleImpactERKN4rstl15reserved_vectorI6CPlaneLi6EEERKNS1_I9CVector3fLi8EEERK18CCollisionTriangleRK13CUnitVector3fRK17CCollidableObjectSI_R18CCollisionInfoListR14CCollisionInfo": [
+      "0xbfb080",
+      1728
+    ],
+    "_ZN16NCollidablePairsL21CollideCapsuleWithBoxERK18CCollidableCapsuleRK17CCollidableObjectRK6COBBoxRK12CTransform4fR18CCollisionInfoList": [
+      "0xbfbf50",
+      1980
+    ],
+    "_ZN16NCollidablePairsL24CollideCapsuleWithSphereERK18CCollidableCapsuleRK17CCollidableSphereRK12CTransform4fS8_R18CCollisionInfoList": [
+      "0xbfc910",
+      552
+    ]
+  }
+}

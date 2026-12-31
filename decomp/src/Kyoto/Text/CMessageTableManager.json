@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZL16sInitializeCount": "0x45637b0",
+    "_ZL10spInstance": "0x45637b8",
+    "_ZL8skDigits": "0x45637c0",
+    "_ZL7skError": "0x45637d8",
+    "_ZL11skNoNumbers": "0x45637f0",
+    "_ZL12skParamNames": "0x4563808"
+  }
+}

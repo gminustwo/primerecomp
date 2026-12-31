@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZL19sTechniqueOverrides": "0x459a670",
+    "_ZL14sFunctionDescs": "0x459a788"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

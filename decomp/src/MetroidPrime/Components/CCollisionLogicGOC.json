@@ -1,0 +1,42 @@
+{
+  "functions": {"_ZL20GetMovementDirectionR13CStateManagerRK10CEntityGOC": ["0x565790", 216]},
+  "statics": {
+    "_ZL15sNoContribution": "0x458724c",
+    "_ZZN18CCollisionLogicGOC24NotifyHitCollisionEffectER13CStateManagerjRK12CTransform4fE8skEvents": "0x4587238",
+    "_ZGVZN18CCollisionLogicGOC24NotifyHitCollisionEffectER13CStateManagerjRK12CTransform4fE8skEvents": "0x4587230"
+  },
+  "types": {
+    "CFSMParameterEnum": {
+      "mValue": [
+        0,
+        2
+      ]
+    },
+    "SLdrClippingAvoidanceJoint": {
+      "x94_": [
+        1,
+        5
+      ]
+    }
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "dead": {
+    "_ZN18CCollisionLogicGOC31InitializeCollisionResultFilterER13CStateManager": [
+      [
+        "0x124",
+        "0x284",
+        "the list was made empty here and has room for all it gets: it never has to grow"
+      ],
+      [
+        "0x380",
+        "0x4d8",
+        "the list was made empty here and has room for all it gets: it never has to grow"
+      ]
+    ]
+  },
+  "skip": {
+    "_ZL15sNoContribution": "reads another unit's variable before that is filled, in the order of the whole start (the same there: build/scratch/blind/deep.py)"
+  }
+}

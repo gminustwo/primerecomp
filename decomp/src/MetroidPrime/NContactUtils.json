@@ -1,0 +1,12 @@
+{
+ "functions": {"_ZN13NContactUtilsL8FindZoneERK9CVector3fRK12CTransform4fRKN4rstl14enum_bit_fieldINS_12EContactZoneEtLS8_11EEE": ["0x5506d0", 616], "_ZN13NContactUtilsL25GetFastProjectileVelocityERK13CStateManagerRK10CEntityGOCR9CVector3fS5_": ["0x550500", 460]},
+ "flags": ["-mno-global-merge"],
+ "statics": {
+  "_ZN13NContactUtilsL20skAboveBelowFrontBackE": "0x4587050",
+  "_ZN13NContactUtilsL11skFrontBackE": "0x4587054",
+  "_ZN13NContactUtilsL11skAnimationE": "0x4587058",
+  "_ZN13NContactUtilsL18skFastSpeedSquaredE": "0x45870a8",
+  "_ZZN13NContactUtilsL15KnockAsideLimitEvE7skLimit": "0x45870ac",
+  "_ZGVZN13NContactUtilsL15KnockAsideLimitEvE7skLimit": "0x45870c0"
+ }
+}

@@ -1,0 +1,8 @@
+{
+  "functions": {"_ZN4rstl4sortINS_16pointer_iteratorIP13CMaterialDataNS_6vectorIS3_NS_17rmemory_allocatorEEES5_EEN12_GLOBAL__N_119SMaterialDataIdLessEEEvT_SA_RKT0_": ["0x15e1b0", 352]},
+  "dead": {
+    "_ZN27CMaterialInstanceData_QueryC2ERK5CGuidN4rstl14enum_bit_fieldI13EMaterialFlagjLS5_27EEE": [
+      ["0x64", "0xb8", "a list of the object that is just being made (count 0): nothing to copy"]
+    ]
+  }
+}

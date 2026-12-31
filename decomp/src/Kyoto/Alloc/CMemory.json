@@ -1,0 +1,16 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL12skGameLayers": "0x4530070",
+    "_ZL14sGameAllocator": "0x45300a8",
+    "_ZL6sHints": "0x4530158",
+    "_ZL9sContexts": "0x4530218",
+    "_ZL11sObjectTags": "0x4530398",
+    "_ZL12sDebugLayers": "0x2064068"
+  },
+  "skip": {
+    "_ZL11sObjectTags": "the game copies a constant here before it is set (0), ours after (-1), also in the whole start: 16 words"
+  }
+}

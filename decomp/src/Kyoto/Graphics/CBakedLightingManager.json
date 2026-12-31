@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "_ZL15accumulate_nodeR6CAABoxR12CTransform4fPK30CBakedLightingContextSceneNode": ["0x1c6810", 220]
+  },
+  "dead": {
+    "_ZN21CBakedLightingManager26UpdateLightModulationColorEv": [
+      ["0x30", "0xa8", "NRenderDebugDefaults::skBakedLightingOverrideModulation (0x1d0e08a) is false in read-only data"]
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "dead": {
+    "_ZN31CGraphicsQueueCommandBuffer_NVN17AllocFenceIdCacheEv": [
+      ["0x84", "0xf8", "reserve() is asked for exactly the room there is (w23 = the capacity, or 32 = the room in the object when the flag at +0x384 is 0), so it does nothing, and capacity < w23 can't be behind it"],
+      ["0x10c", "0x160", "the same growth"]
+    ]
+  }
+}

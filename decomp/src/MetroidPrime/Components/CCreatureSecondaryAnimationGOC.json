@@ -1,0 +1,19 @@
+{
+  "statics": {
+    "_ZL20skEnableSecondaryFSM": "0x458b358"
+  },
+  "dead": {
+    "_ZN30CCreatureSecondaryAnimationGOC5ResetER13CStateManagerRKN12NResetObject13SResetContextE": [
+      ["0x54", "0x90", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0xa0", "0xb8", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ],
+    "_ZN30CCreatureSecondaryAnimationGOC10ResetStateER13CStateManager": [
+      ["0x54", "0x90", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0xa0", "0xb8", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ],
+    "_ZN30CCreatureSecondaryAnimationGOC10OnTeleportER13CStateManagerRKN12NResetObject16STeleportOptionsE": [
+      ["0x5c", "0x98", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0xa8", "0xc0", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "statics": {
+    "_ZN15NRenderDecalMPTL12skClearColorE": "0x1d19584"
+  },
+  "functions": {
+    "_ZNK16TPODMaterialDataIN15NRenderDecalMPT12_GLOBAL__N_117SDecalTraceParamsEE7GetDataEv": [
+      "0xb39ad8",
+      8
+    ],
+    "_ZNK16TPODMaterialDataIN15NRenderDecalMPT12_GLOBAL__N_117SDecalTraceParamsEE13GetDataLengthEv": [
+      "0xb39ae0",
+      8
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "statics": {
+    "_ZZ6nnMainE8sWorkDir": "0x2129a28",
+    "_ZGVZ6nnMainE8sWorkDir": "0x2129a20"
+  },
+  "functions": {
+    "_ZL14movie_allocatemmPv": ["0x910", 24],
+    "_ZL10movie_freePvS_": ["0x930", 4],
+    "_ZL16movie_reallocatePvmS_": ["0x940", 24]
+  },
+  "flags": ["-mno-global-merge"]
+}

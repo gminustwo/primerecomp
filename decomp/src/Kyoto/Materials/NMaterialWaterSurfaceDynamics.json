@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN29NMaterialWaterSurfaceDynamics17get_function_descEvE6skDesc": "0x4563338",
+    "_ZGVZN29NMaterialWaterSurfaceDynamics17get_function_descEvE6skDesc": "0x4563330"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

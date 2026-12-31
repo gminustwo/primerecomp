@@ -1,0 +1,13 @@
+{
+  "functions": {
+    "_ZL16SetupBloomTargetRN17CRenderPass_Bloom12SBloomTargetERK21CGraphicsTextureTokenj": [
+      "0x3a4990",
+      368
+    ]
+  },
+  "dead": {
+    "_ZN17CRenderPass_Bloom18RenderContributionER22CGraphicsDeviceContextfRK10SBloomDataR25CGraphicsFrameBufferToken": [
+      ["0x128", "0x214", "NRenderDebugDefaults::skBloom_Type (0x1d0e074) is 0 in read-only data: the branch at 94 is taken only for a value other than 0 and 2"]
+    ]
+  }
+}

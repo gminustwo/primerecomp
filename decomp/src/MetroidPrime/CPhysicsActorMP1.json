@@ -1,0 +1,15 @@
+{
+  "statics": {
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_123CPhysicsActorIntegratorEEE": "0x20e7300",
+    "_ZTVN12_GLOBAL__N_123CPhysicsActorIntegratorE": "0x20e7330"
+  },
+  "functions": {
+    "_ZNK12_GLOBAL__N_123CPhysicsActorIntegrator14PreApplyForcesERK13CPhysicsWorldR13CPhysicsStatef": ["0xc59814", 312],
+    "_ZNK12_GLOBAL__N_123CPhysicsActorIntegrator15PostApplyForcesERK13CPhysicsWorldR13CPhysicsStatef": ["0xc5994c", 380],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_123CPhysicsActorIntegratorEE7releaseEv": ["0xc597a4", 8],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_123CPhysicsActorIntegratorEE7destroyEv": ["0xc597ac", 20],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_123CPhysicsActorIntegratorEED2Ev": ["0xc597c0", 24],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_123CPhysicsActorIntegratorEED0Ev": ["0xc597d8", 56],
+    "_ZN12_GLOBAL__N_123CPhysicsActorIntegratorD0Ev": ["0xc59810", 4]
+  }
+}

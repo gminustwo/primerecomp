@@ -1,0 +1,126 @@
+{
+  "functions": {
+    "_ZL9TellMovedfffRKN4rstl15optional_objectIN15NScriptedMotion10EDirectionELb1EEERN12_GLOBAL__N_111ITimeEventsE": ["0x5caad0", 584],
+    "_ZL13TellSetToTimeRN12_GLOBAL__N_111ITimeEventsEf": ["0x5c8780", 336],
+    "_ZN12_GLOBAL__N_114CMotionContext12GetComponentEv": [
+      "0x5cad34",
+      8
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext9GetRandomEv": [
+      "0x5cad3c",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext23EvaluateTargetTransformERK39SLdrScriptedMotionCoordinateSpaceBundle": [
+      "0x5cad54",
+      668
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext12TrackStartedERK14CDataEnumValue": [
+      "0x5caff0",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext12TrackStoppedERK14CDataEnumValue": [
+      "0x5cb008",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext14ControlStartedERK14CDataEnumValue": [
+      "0x5cb020",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext14ControlStoppedERK14CDataEnumValue": [
+      "0x5cb038",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext17TrackMovesForwardERK14CDataEnumValue": [
+      "0x5cb050",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext19TrackMovesInReverseERK14CDataEnumValue": [
+      "0x5cb068",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext18TrackMovesBothWaysERK14CDataEnumValue": [
+      "0x5cb080",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext19ControlMovesForwardERK14CDataEnumValue": [
+      "0x5cb098",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext21ControlMovesInReverseERK14CDataEnumValue": [
+      "0x5cb0b0",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext21TrackChangedDirectionERK14CDataEnumValue": [
+      "0x5cb0c8",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext23ControlChangedDirectionERK14CDataEnumValue": [
+      "0x5cb0e0",
+      24
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext10TrackMovedERK14CDataEnumValuefffRKN4rstl15optional_objectIN15NScriptedMotion10EDirectionELb1EEE": [
+      "0x5cb0f8",
+      80
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext14TrackSetToTimeERK14CDataEnumValuef": [
+      "0x5cb148",
+      76
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext12ControlMovedERK14CDataEnumValuefffN15NScriptedMotion10EDirectionE": [
+      "0x5cb194",
+      92
+    ],
+    "_ZN12_GLOBAL__N_114CMotionContext16ControlSetToTimeERK14CDataEnumValuef": [
+      "0x5cb1f0",
+      76
+    ],
+    "_ZN12_GLOBAL__N_118COverallTimeEvents12ReachedStartEv": [
+      "0x5cbdc8",
+      20
+    ],
+    "_ZN12_GLOBAL__N_118COverallTimeEvents10ReachedEndEv": [
+      "0x5cbddc",
+      20
+    ],
+    "_ZNK12_GLOBAL__N_118COverallTimeEvents18GetTimeConnectionsEv": [
+      "0x5cbdf0",
+      24
+    ],
+    "_ZNK12_GLOBAL__N_118COverallTimeEvents7GetTimeERK11SConnectionRfR38ELdrScriptedMotionReachedTimeDirection": [
+      "0x5cbe08",
+      28
+    ],
+    "_ZN12_GLOBAL__N_118COverallTimeEvents10PassedTimeERK11SConnection": [
+      "0x5cbe24",
+      160
+    ],
+    "_ZN12_GLOBAL__N_118COverallTimeEvents9SetToTimeERK11SConnection": [
+      "0x5cbec4",
+      160
+    ],
+    "_ZN12_GLOBAL__N_114CTagTimeEvents12ReachedStartEv": [
+      "0x5cb954",
+      364
+    ],
+    "_ZN12_GLOBAL__N_114CTagTimeEvents10ReachedEndEv": [
+      "0x5cbac0",
+      364
+    ],
+    "_ZNK12_GLOBAL__N_114CTagTimeEvents18GetTimeConnectionsEv": [
+      "0x5cbc2c",
+      24
+    ],
+    "_ZNK12_GLOBAL__N_114CTagTimeEvents7GetTimeERK11SConnectionRfR38ELdrScriptedMotionReachedTimeDirection": [
+      "0x5cbc44",
+      64
+    ],
+    "_ZN12_GLOBAL__N_114CTagTimeEvents10PassedTimeERK11SConnection": [
+      "0x5cbc84",
+      160
+    ],
+    "_ZN12_GLOBAL__N_114CTagTimeEvents9SetToTimeERK11SConnection": [
+      "0x5cbd24",
+      160
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "_ZNK24CFluidSurfaceDynamicsSim29CDynamicsMaterialInstanceData7IsReadyEv": ["0x348f00", 68],
+    "_ZNK24CFluidSurfaceDynamicsSim29CDynamicsMaterialInstanceData14GetTextureDataE15EMaterialDataId": ["0x348f44", 68]
+  }
+}

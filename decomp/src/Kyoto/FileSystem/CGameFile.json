@@ -1,0 +1,73 @@
+{
+  "statics": {
+    "_ZTVN4rstl14rc_ptr_private30rc_ptr_allocator_control_blockI15CCommandRequestN9rstl_pool22TPooledThreadAllocatorILN10IAllocator9ECategoryE22EEEEE": "0x20630a8",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI15CCommandRequestEE": "0x2063120",
+    "_ZTV15CCommandRequest": "0x20630d8"
+  },
+  "functions": {
+    "_ZN4rstl14rc_ptr_private30rc_ptr_allocator_control_blockI15CCommandRequestN9rstl_pool22TPooledThreadAllocatorILN10IAllocator9ECategoryE22EEEE7releaseEv": [
+      "0xa008",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private30rc_ptr_allocator_control_blockI15CCommandRequestN9rstl_pool22TPooledThreadAllocatorILN10IAllocator9ECategoryE22EEEE7destroyEv": [
+      "0xa010",
+      44
+    ],
+    "_ZN4rstl14rc_ptr_private30rc_ptr_allocator_control_blockI15CCommandRequestN9rstl_pool22TPooledThreadAllocatorILN10IAllocator9ECategoryE22EEEED2Ev": [
+      "0xa03c",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private30rc_ptr_allocator_control_blockI15CCommandRequestN9rstl_pool22TPooledThreadAllocatorILN10IAllocator9ECategoryE22EEEED0Ev": [
+      "0xa054",
+      56
+    ],
+    "_ZN15CCommandRequest14StaticCallbackERKN9NGameFile7EResultEPv": [
+      "0xa08c",
+      92
+    ],
+    "_ZN15CCommandRequestD2Ev": [
+      "0xa0e8",
+      128
+    ],
+    "_ZN15CCommandRequestD0Ev": [
+      "0xa168",
+      124
+    ],
+    "_ZN15CCommandRequest17WaitUntilCompleteEv": [
+      "0xa1e4",
+      8
+    ],
+    "_ZNK15CCommandRequest10IsCompleteEv": [
+      "0xa1ec",
+      8
+    ],
+    "_ZNK15CCommandRequest12IsSuccessfulEv": [
+      "0xa1f4",
+      32
+    ],
+    "_ZN15CCommandRequest17PostCancelRequestEv": [
+      "0xa214",
+      24
+    ],
+    "_ZNK15CCommandRequest9GetResultEv": [
+      "0xa22c",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI15CCommandRequestE7releaseEv": [
+      "0xa244",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI15CCommandRequestE7destroyEv": [
+      "0xa24c",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI15CCommandRequestED2Ev": [
+      "0xa260",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI15CCommandRequestED0Ev": [
+      "0xa278",
+      56
+    ]
+  }
+}

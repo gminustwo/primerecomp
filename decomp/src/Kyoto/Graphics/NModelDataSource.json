@@ -1,0 +1,30 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZN16NModelDataSourceL14sEngineLoadersE": "0x4563700"
+  },
+  "functions": {
+    "_ZN16NModelDataSourceL4loadI23CCausticModelDataSourceEEP16CModelDataSourceR12CInputStreamPv": [
+      "0x231a08",
+      64
+    ],
+    "_ZN16NModelDataSourceL4loadI22CModelAnimUvDataSourceEEP16CModelDataSourceR12CInputStreamPv": [
+      "0x231a48",
+      64
+    ],
+    "_ZN16NModelDataSourceL4loadI29CSkinnedModelAnimUvDataSourceEEP16CModelDataSourceR12CInputStreamPv": [
+      "0x231a88",
+      64
+    ],
+    "_ZN16NModelDataSourceL4loadI24CVertAnimModelDataSourceEEP16CModelDataSourceR12CInputStreamPv": [
+      "0x231ac8",
+      64
+    ],
+    "_ZN16NModelDataSourceL4loadI20CWindModelDataSourceEEP16CModelDataSourceR12CInputStreamPv": [
+      "0x231b08",
+      64
+    ]
+  }
+}

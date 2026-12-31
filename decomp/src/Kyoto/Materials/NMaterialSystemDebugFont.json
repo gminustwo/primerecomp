@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN24NMaterialSystemDebugFont17get_function_descEvE6skDesc": "0x4562768",
+    "_ZGVZN24NMaterialSystemDebugFont17get_function_descEvE6skDesc": "0x4562720"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

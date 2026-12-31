@@ -1,0 +1,27 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL17skEvadeDirections": "0x4589720",
+    "_ZZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE14skStrengthBits": "0x45896dc",
+    "_ZGVZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE14skStrengthBits": "0x4589700",
+    "_ZZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE16skLocomotionBits": "0x45896e0",
+    "_ZGVZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE16skLocomotionBits": "0x4589708",
+    "_ZZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE16skDirectionShift": "0x45896e4",
+    "_ZGVZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE16skDirectionShift": "0x4589710",
+    "_ZZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE15skStrengthShift": "0x45896e8",
+    "_ZGVZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEiE15skStrengthShift": "0x4589718"
+  },
+  "functions": {
+    "_ZN4rstl4sortIP20SEvadeDirectionValueEEvT_S3_": ["0x627b30", 396],
+    "_ZL11GetEvadeKeyN16NCreaturePasDefs15EEvadeDirectionENS_14EEvadeStrengthEi": [
+      "0x626a30",
+      432
+    ],
+    "_ZL21GetProjectileVelocityRK13CStateManagerRK14IProjectileGOC": [
+      "0x627190",
+      432
+    ]
+  }
+}

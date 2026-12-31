@@ -1,0 +1,41 @@
+{
+  "flags": [
+    "-Xclang",
+    "-no-enable-noundef-analysis"
+  ],
+  "dead": {
+    "_ZN13CStringExtras19CreateHexFromUInt64Emb": [
+      ["0x4c", "0x6c", "the prefix is a literal without memory of its own, handed over to be read: nothing to give back"]
+    ],
+    "_ZN13CStringExtras24CreateHexFromUInt64ArrayERKSt16initializer_listImEb": [
+      ["0x4c", "0x6c", "the prefix is a literal without memory of its own, handed over to be read: nothing to give back"]
+    ],
+    "_ZN13CStringExtras24CreateHexFromUInt64ArrayEPKmmb": [
+      ["0x50", "0x70", "the prefix is a literal without memory of its own, handed over to be read: nothing to give back"]
+    ],
+    "_ZN13CStringExtras10ReplaceAllERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEES7_S7_": [
+      ["0x8c", "0xa8", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0xbc", "0x14c", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ],
+    "_ZN13CStringExtras17ConvertANSIToUTF8ERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEE": [
+      ["0xf0", "0x10c", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0x120", "0x1b0", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ],
+    "_ZN13CStringExtras23ConvertWideStringToUTF8ERKN4rstl12basic_stringIwNS0_11char_traitsIwEENS0_17rmemory_allocatorEEE": [
+      ["0xb8", "0xd4", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0xe8", "0x178", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ],
+    "_ZN13CStringExtras17ConvertUTF8ToANSIERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEE": [
+      ["0xe8", "0x104", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0x118", "0x1a8", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ],
+    "_ZN13CStringExtras10ReplaceAllERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEES7_S7_NS_17EReplaceWholeWordE": [
+      ["0x8c", "0xa8", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0xbc", "0x14c", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ],
+    "_ZN13CStringExtras23ConvertUTF8ToWideStringERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEE": [
+      ["0xbc", "0xd8", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0xec", "0x180", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ]
+  }
+}

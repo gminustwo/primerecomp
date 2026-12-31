@@ -1,0 +1,11 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_132CEngineParticleRenderNodeBuilderE": "0x208f6d8",
+    "_ZN12_GLOBAL__N_114sEngineBuilderE": "0x208f708"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_132CEngineParticleRenderNodeBuilderD0Ev": ["0x2af558", 4],
+    "_ZNK12_GLOBAL__N_132CEngineParticleRenderNodeBuilder9BuildNodeERK28CParticleSceneNodeCreateDataRKN4rstl8ncrc_ptrI11CSceneProxyEEb": ["0x2af55c", 20],
+    "_ZNK12_GLOBAL__N_132CEngineParticleRenderNodeBuilder14BuildGroupNodeERK33CParticleGroupSceneNodeCreateDataRKN4rstl8ncrc_ptrI11CSceneProxyEEb": ["0x2af570", 20]
+  }
+}

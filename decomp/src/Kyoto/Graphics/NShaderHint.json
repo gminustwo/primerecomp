@@ -1,0 +1,12 @@
+{
+  "statics": {
+    "_ZN11NShaderHintL12spShaderHintE": "0x4563458",
+    "_ZZN11NShaderHint23shader_hint_factory_defEvE10definition": "0x4563468",
+    "_ZGVZN11NShaderHint23shader_hint_factory_defEvE10definition": "0x4563460",
+    "_ZTV24TObjOwnerDerivedFromIObjIN11NShaderHint11CShaderHintEE": "0x20713b0"
+  },
+  "functions": {
+    "_ZN24TObjOwnerDerivedFromIObjIN11NShaderHint11CShaderHintEED2Ev": ["0x1ab0c4", 84],
+    "_ZN24TObjOwnerDerivedFromIObjIN11NShaderHint11CShaderHintEED0Ev": ["0x1ab118", 84]
+  }
+}

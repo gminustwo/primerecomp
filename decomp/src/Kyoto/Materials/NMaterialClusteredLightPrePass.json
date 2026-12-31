@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN30NMaterialClusteredLightPrePass17get_function_descEvE6skDesc": "0x4563360",
+    "_ZGVZN30NMaterialClusteredLightPrePass17get_function_descEvE6skDesc": "0x4563358"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

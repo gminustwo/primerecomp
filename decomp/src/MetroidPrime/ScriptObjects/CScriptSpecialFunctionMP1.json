@@ -1,0 +1,8 @@
+{
+  "functions": {"_ZN4rstl4sortINS_16pointer_iteratorIN25CScriptSpecialFunctionMP111SRingEffectENS_6vectorIS3_NS_17rmemory_allocatorEEES5_EEN12_GLOBAL__N_117SRingEffectSorterEEEvT_SA_RKT0_": ["0xd97f70", 1136], "_ZN4rstl4sortINS_16pointer_iteratorIN25CScriptSpecialFunctionMP115SRingControllerENS_6vectorIS3_NS_17rmemory_allocatorEEES5_EEN12_GLOBAL__N_111SRingSorterEEEvT_SA_RKT0_": ["0xd97ae0", 1168]},
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN25CScriptSpecialFunctionMP115AcceptScriptMsgE20EScriptObjectMessage15CValueVersionIdIjjtLj16ELj16EER13CStateManagerE9skRumbles": "0x4b28f70",
+    "_ZGVZN25CScriptSpecialFunctionMP115AcceptScriptMsgE20EScriptObjectMessage15CValueVersionIdIjjtLj16ELj16EER13CStateManagerE9skRumbles": "0x4b28f68"
+  }
+}

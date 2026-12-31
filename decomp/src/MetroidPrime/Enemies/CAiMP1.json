@@ -1,0 +1,13 @@
+{
+  "dead": {
+    "_ZN13CAiFuncMapMP1C2Ev": [
+      ["0x50", "0x7c", "both lists are made here (count 0) with room for all they get: nothing to move over, and they never have to grow"],
+      ["0xac", "0xc0", "both lists are made here (count 0) with room for all they get: nothing to move over, and they never have to grow"],
+      ["0x100", "0x168", "both lists are made here (count 0) with room for all they get: nothing to move over, and they never have to grow"],
+      ["0x198", "0x1c4", "both lists are made here (count 0) with room for all they get: nothing to move over, and they never have to grow"],
+      ["0x1d8", "0x1e0", "both lists are made here (count 0) with room for all they get: nothing to move over, and they never have to grow"],
+      ["0x200", "0x214", "both lists are made here (count 0) with room for all they get: nothing to move over, and they never have to grow"],
+      ["0x254", "0x2bc", "both lists are made here (count 0) with room for all they get: nothing to move over, and they never have to grow"]
+    ]
+  }
+}

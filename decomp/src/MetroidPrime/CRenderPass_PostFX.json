@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZZN18CRenderPass_PostFX6RenderER22CGraphicsDeviceContextRK11SPostFXDataRK17SScissorTestStateRKN4rstl8ncrc_ptrI25CGraphicsFrameBufferTokenEESD_E16skDefaultTonemap": "0x459aab8",
+    "_ZGVZN18CRenderPass_PostFX6RenderER22CGraphicsDeviceContextRK11SPostFXDataRK17SScissorTestStateRKN4rstl8ncrc_ptrI25CGraphicsFrameBufferTokenEESD_E16skDefaultTonemap": "0x459aab0"
+  },
+  "flags": [
+    "-mno-global-merge",
+    "-fdelete-null-pointer-checks"
+  ]
+}

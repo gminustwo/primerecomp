@@ -1,0 +1,8 @@
+{
+  "statics": {
+    "_ZN12NEffectUtilsL12sUpdateFlagsE": "0x459a1c0"
+  },
+  "functions": {
+    "_ZN12NEffectUtilsL9ConstructERK12TLockedTokenI20CParticleDescriptionER13CStateManagerRK20CGameObjectComponentRKN4rstl13intrusive_ptrI21CParticleExternalDataSC_EEPK18CModelLightingDataN10NRenderGOC18ERenderTargetSceneE": ["0xb1e120", 276]
+  }
+}

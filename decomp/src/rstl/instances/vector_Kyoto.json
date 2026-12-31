@@ -1,0 +1,9 @@
+{
+  "dead": {
+    "_ZN4rstl6vectorINS_10single_ptrI26CParticleEventKeyframeDataNS_18single_ptr_details14default_traitsEEENS_17rmemory_allocatorEE7reserveEm": [
+      ["0x60", "0x70", "n > room >= 0 here (24), so never 0 items"],
+      ["0x124", "0x138", "the old items were moved out: each is null"],
+      ["0x14c", "0x1a8", "the old items were moved out (str xzr at 9c, cc, d8, e4, f0): each is null"]
+    ]
+  }
+}

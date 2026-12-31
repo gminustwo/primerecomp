@@ -1,0 +1,10 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL22skPassEverythingFilter": "0x4b30e50",
+    "_ZL14skSummonFilter": "0x4b30ee0",
+    "_ZL17skSummonRayFilter": "0x4b30f70"
+  }
+}

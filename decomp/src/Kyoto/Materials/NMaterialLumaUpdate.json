@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN19NMaterialLumaUpdate17get_function_descEvE6skDesc": "0x4562ab8",
+    "_ZGVZN19NMaterialLumaUpdate17get_function_descEvE6skDesc": "0x4562ab0"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

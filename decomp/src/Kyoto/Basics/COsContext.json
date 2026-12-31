@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZL7sRegion": "0x2062030",
+    "_ZL9sLanguage": "0x2062034"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "functions": {
+    "_ZL10BuildTilesiiiiRiRN4rstl6vectorI13SUVElementSetNS0_17tracked_allocatorILN10IAllocator9ECategoryE15ELNS4_5EHintE0ELm8EEEEE": ["0x2cd510", 576]
+  },
+  "dead": {
+    "_ZN19CUVETextureFlipBookC2ERK6CTokenR16CElementTypeReal": [
+      ["0xf8", "0x128", "the list of the object under construction: count and room (+0x38) are set to 0 at 90, so there are no old items to move"],
+      ["0x174", "0x1f0", "the list got room for all its items before the loop (count items, count of rounds), so count < room at every push_back: it never grows there: the constructor asked for +0x30 items, the loop makes as many"]
+    ],
+    "_ZN23CUVEAnimFlipBookTextureC2ERK6CTokenR16CElementTypeRealb": [
+      ["0x100", "0x130", "the list of the object under construction: count and room are set to 0 before, so there are no old items to move"],
+      ["0x17c", "0x1f8", "the list got room for all its items before the loop (count items, count of rounds), so count < room at every push_back: it never grows there: the constructor asked for as many items as the loop makes"]
+    ]
+  }
+}

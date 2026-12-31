@@ -1,0 +1,17 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "types": {
+    "CAuxWeaponMP1::LaunchMissile": {
+      "currentBeam": [
+        0,
+        4
+      ]
+    }
+  },
+  "statics": {
+    "_ZZN13CAuxWeaponMP113LaunchMissileEfbbijRK12CTransform4f15CValueVersionIdIjjtLj16ELj16EER13CStateManagerRK10CEntityMP1RKN4rstl13intrusive_ptrI21CParticleExternalDataSC_EEE15skMissileRumble": "0x4b27770",
+    "_ZGVZN13CAuxWeaponMP113LaunchMissileEfbbijRK12CTransform4f15CValueVersionIdIjjtLj16ELj16EER13CStateManagerRK10CEntityMP1RKN4rstl13intrusive_ptrI21CParticleExternalDataSC_EEE15skMissileRumble": "0x4b27788"
+  }
+}

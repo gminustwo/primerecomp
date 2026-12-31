@@ -1,0 +1,6 @@
+{
+  "statics": {"_ZN21CSaveGameInterfaceMP116sActiveInterfaceE": "0x4b2bd38",
+    "_ZZN21CSaveGameInterfaceMP126UpdateBaseGameStateForSaveER13CStateManagerE8skNoName": "0x4b2bd88",
+    "_ZGVZN21CSaveGameInterfaceMP126UpdateBaseGameStateForSaveER13CStateManagerE8skNoName": "0x4b2bd80"},
+  "flags": ["-mno-global-merge"]
+}

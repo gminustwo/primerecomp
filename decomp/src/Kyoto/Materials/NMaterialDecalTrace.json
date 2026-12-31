@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN19NMaterialDecalTrace17get_function_descEvE6skDesc": "0x4562a70",
+    "_ZGVZN19NMaterialDecalTrace17get_function_descEvE6skDesc": "0x4562a40"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

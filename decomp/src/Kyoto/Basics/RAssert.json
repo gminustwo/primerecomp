@@ -1,0 +1,8 @@
+{
+  "statics": {
+    "_ZL11spPrintHook": "0x2129a88"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

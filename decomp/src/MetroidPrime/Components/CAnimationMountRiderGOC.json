@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN23CAnimationMountRiderGOC28CreateAnimationMountRiderGOCER13CStateManagerR10CEntityGOCE12skProperties": "0x458f008",
+    "_ZGVZN23CAnimationMountRiderGOC28CreateAnimationMountRiderGOCER13CStateManagerR10CEntityGOCE12skProperties": "0x458f010"
+  }
+}

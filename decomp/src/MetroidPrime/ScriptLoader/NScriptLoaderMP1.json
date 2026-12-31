@@ -1,0 +1,9 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZN16NScriptLoaderMP115GetLoadEntryLUTEvE3lut": "0x4b27d78",
+    "_ZGVZN16NScriptLoaderMP115GetLoadEntryLUTEvE3lut": "0x4b27d70"
+  }
+}

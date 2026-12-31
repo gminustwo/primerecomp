@@ -1,0 +1,13 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZN22NMultiGameSetupManagerL11sGameSetupsE": "0x4578b90",
+    "_ZN22NMultiGameSetupManagerL14sPreloadsSetUpE": "0x4578b50",
+    "_ZN22NMultiGameSetupManagerL15sRegisteredGameE.0": "0x209f590",
+    "_ZN22NMultiGameSetupManagerL11sLoadedGameE.0": "0x209f594"
+  },
+  "functions": {
+    "_ZN22NMultiGameSetupManager12_GLOBAL__N_110SGameSetupC2EOS1_": ["0x3d6520", 584],
+    "_ZN22NMultiGameSetupManager12_GLOBAL__N_110SGameSetupC2ERKS1_": ["0x3d6520", 584]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZN22NPlayerMovementHelpers31GetCosAngleThresholdToStickWallEvE11skThreshold": "0x458bfdc",
+    "_ZGVZN22NPlayerMovementHelpers31GetCosAngleThresholdToStickWallEvE11skThreshold": "0x458bff8",
+    "_ZZN22NPlayerMovementHelpers30GetCosAngleThresholdToFaceWallEvE11skThreshold": "0x458bfe0",
+    "_ZGVZN22NPlayerMovementHelpers30GetCosAngleThresholdToFaceWallEvE11skThreshold": "0x458c000",
+    "_ZZN22NPlayerMovementHelpers32GetCosAngleThresholdToStickLedgeEvE11skThreshold": "0x458bfe4",
+    "_ZGVZN22NPlayerMovementHelpers32GetCosAngleThresholdToStickLedgeEvE11skThreshold": "0x458c008",
+    "_ZZN22NPlayerMovementHelpers31GetCosAngleThresholdToFaceLedgeEvE11skThreshold": "0x458bfe8",
+    "_ZGVZN22NPlayerMovementHelpers31GetCosAngleThresholdToFaceLedgeEvE11skThreshold": "0x458c010",
+    "_ZZN22NPlayerMovementHelpers25PlayerSphereCastFindFloorERK13CStateManagerRK7CSphereRK13CUnitVector3fRK16ICollisionFilterRfE16skMaterialFilter": "0x458c048",
+    "_ZGVZN22NPlayerMovementHelpers25PlayerSphereCastFindFloorERK13CStateManagerRK7CSphereRK13CUnitVector3fRK16ICollisionFilterRfE16skMaterialFilter": "0x458c020",
+    "_ZZN22NPlayerMovementHelpers24PlayerSphereCastFindWallERK13CStateManagerRK7CSphereRK13CUnitVector3fRK16ICollisionFilterRfR9CVector3fSE_E16skMaterialFilter": "0x458c038",
+    "_ZGVZN22NPlayerMovementHelpers24PlayerSphereCastFindWallERK13CStateManagerRK7CSphereRK13CUnitVector3fRK16ICollisionFilterRfR9CVector3fSE_E16skMaterialFilter": "0x458c018",
+    "_ZZN22NPlayerMovementHelpers16PlayerSphereCastERK13CStateManagerRK7CSphereRK13CUnitVector3fRfE8skFilter": "0x458c058",
+    "_ZGVZN22NPlayerMovementHelpers16PlayerSphereCastERK13CStateManagerRK7CSphereRK13CUnitVector3fRfE8skFilter": "0x458c028",
+    "_ZZN22NPlayerMovementHelpers16PlayerSphereCastERK13CStateManagerRK7CSphereRK13CUnitVector3fRfE16skMaterialFilter": "0x458c068",
+    "_ZGVZN22NPlayerMovementHelpers16PlayerSphereCastERK13CStateManagerRK7CSphereRK13CUnitVector3fRfE16skMaterialFilter": "0x458c030"
+  }
+}

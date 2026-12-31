@@ -1,0 +1,48 @@
+{
+  "functions": {
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x164c2c",
+      96
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E0_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x164c8c",
+      148
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E1_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x164b48",
+      228
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E2_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x164e68",
+      244
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E3_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x164f5c",
+      288
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E4_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x164d20",
+      328
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E5_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x16507c",
+      180
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E6_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x165278",
+      244
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E7_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x16536c",
+      288
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E8_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x165130",
+      328
+    ],
+    "_ZZNK17NMaterialFeatures15CFeatureTexture19BuildOptionBindFuncIN13NMaterialUtil28CFeatureOptionVariableBinderEEEKPFbRT_jRK17CMaterialInstanceRKN4rstl15reserved_vectorI15EMaterialDataIdLi16EEERKNS2_16TBindingVarsTypeIS4_E4typeERKjEjSL_ENUlRS3_jS8_SE_RKNS9_12memory_arrayIK15CShaderVariableEESL_E9_8__invokeESP_jS8_SE_SV_SL_": [
+      "0x16548c",
+      180
+    ]
+  }
+}

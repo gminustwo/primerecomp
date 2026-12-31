@@ -1,0 +1,12 @@
+{
+  "dead": {
+    "_ZN9NHexUtils28build_hex_string_from_uint64ERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEEm": [
+      ["0x80", "0x9c", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0xb0", "0x140", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ],
+    "_ZN9NHexUtils34build_hex_string_from_uint64_arrayERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEEPKmm": [
+      ["0xac", "0xc8", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0xe0", "0x174", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ]
+  }
+}

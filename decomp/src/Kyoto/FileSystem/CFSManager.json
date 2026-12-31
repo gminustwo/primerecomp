@@ -1,0 +1,40 @@
+{
+  "functions": {
+    "_ZL14CancelInDeviceR9IFSDevicePv": [
+      "0x6680",
+      96
+    ],
+    "_ZL13WaitForDeviceR9IFSDevicePv": [
+      "0x6720",
+      96
+    ],
+    "_ZL12UpdateDeviceR9IFSDevicePv": [
+      "0x6790",
+      32
+    ],
+    "_ZL11FlushDeviceR9IFSDevicePv": [
+      "0x67c0",
+      32
+    ],
+    "_ZL11PrintDeviceR9IFSDevicePv": [
+      "0x67f0",
+      32
+    ],
+    "_ZL17IsPendingInDeviceR9IFSDevicePv": [
+      "0x6850",
+      68
+    ],
+    "_ZL11CleanDeviceR9IFSDevicePv": [
+      "0x68a0",
+      32
+    ],
+    "_ZL13SuspendDeviceR9IFSDevicePv": [
+      "0x68d0",
+      32
+    ],
+    "_ZL12ResumeDeviceR9IFSDevicePv": [
+      "0x6900",
+      32
+    ]
+  }
+}

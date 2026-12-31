@@ -1,0 +1,11 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZN19CInventoryScreenMP129InitializeFrameScreenSpecificER13CStateManagerE17skInventoryLights": "0x4b2bfa4",
+    "_ZGVZN19CInventoryScreenMP129InitializeFrameScreenSpecificER13CStateManagerE17skInventoryLights": "0x4b2bfb8",
+    "_ZZN19CInventoryScreenMP129InitializeFrameScreenSpecificER13CStateManagerE23skInventoryPhazonLights": "0x4b2bfa8",
+    "_ZGVZN19CInventoryScreenMP129InitializeFrameScreenSpecificER13CStateManagerE23skInventoryPhazonLights": "0x4b2bfc0"
+  }
+}

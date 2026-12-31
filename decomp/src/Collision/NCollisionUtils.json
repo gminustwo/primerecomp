@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "_ZN15NCollisionUtils12_GLOBAL__N_19BuildTreeERKN4rstl6vectorI9CVector3fNS1_17rmemory_allocatorEEERKNS2_I16CIndexedTriangleS4_EERS9_RNS2_IN19CAABoxCollisionTree9CTreeNodeES4_EE": ["0xbeeba0", 3616],
+    "_ZN4rstl4sortIPiN15NCollisionUtils12_GLOBAL__N_115SCompareCentersEEEvT_S5_RKT0_": ["0xbf5710", 1024],
+    "_ZN15NCollisionUtils12_GLOBAL__N_110SBuildNodeD2Ev": ["0xbf5b10", 100]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "statics": {
+    "_ZZN13NModelDataMP116is_null_model_idERK9CObjectIdE7skNull1": "0x4b324a8",
+    "_ZGVZN13NModelDataMP116is_null_model_idERK9CObjectIdE7skNull1": "0x4b32490",
+    "_ZZN13NModelDataMP116is_null_model_idERK9CObjectIdE7skNull2": "0x4b324b8",
+    "_ZGVZN13NModelDataMP116is_null_model_idERK9CObjectIdE7skNull2": "0x4b32498",
+    "_ZZN13NModelDataMP116is_null_model_idERK9CObjectIdE7skNull3": "0x4b324c8",
+    "_ZGVZN13NModelDataMP116is_null_model_idERK9CObjectIdE7skNull3": "0x4b324a0",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_126CCharRenderProxyBuilderMP1EEE": "0x2109080",
+    "_ZTVN12_GLOBAL__N_126CCharRenderProxyBuilderMP1E": "0x21090b0"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_112make_builderEPK20CGameObjectComponentPKcRK21CModelLightingDataMP1": [
+      "0xfa63a0",
+      288
+    ],
+    "_ZN12_GLOBAL__N_19make_nodeEPK20CGameObjectComponentRK9CObjectIdS5_RK12CTransform4fRKN4rstl8ncrc_ptrI11CSceneProxyEEP12IObjectStoreRK21CModelLightingDataMP1PKc": [
+      "0xfa64c0",
+      976
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_126CCharRenderProxyBuilderMP1EE7releaseEv": [
+      "0xfa9b98",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_126CCharRenderProxyBuilderMP1EE7destroyEv": [
+      "0xfa9ba0",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_126CCharRenderProxyBuilderMP1EED2Ev": [
+      "0xfa9bb4",
+      16
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_126CCharRenderProxyBuilderMP1EED0Ev": [
+      "0xfa9bc4",
+      48
+    ],
+    "_ZN12_GLOBAL__N_126CCharRenderProxyBuilderMP1D0Ev": [
+      "0xfa9bf4",
+      36
+    ],
+    "_ZNK12_GLOBAL__N_126CCharRenderProxyBuilderMP19BuildNodeERKN4rstl8ncrc_ptrI11CSceneProxyEERK25CModelSceneNodeCreateDataRK12CTransform4fb": [
+      "0xfa9c18",
+      184
+    ]
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

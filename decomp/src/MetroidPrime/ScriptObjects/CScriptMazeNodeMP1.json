@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZL10skGenerate": "0x4b2aca8",
+    "_ZL11skMazeSeeds": "0x1d28f98"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

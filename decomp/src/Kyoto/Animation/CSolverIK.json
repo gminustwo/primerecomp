@@ -1,0 +1,6 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL12skSolverName": "0x459b950"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "statics": {
+    "_ZL11skXferNames": "0x20e7d68",
+    "_ZL24skChargeMuzzleFlashNames": "0x20e7d90",
+    "_ZL19skBasePositionNames": "0x20e7db8",
+    "_ZL16skCharacterNames": "0x20e7de0",
+    "_ZL13skMuzzleNames": "0x20e7e08",
+    "_ZL13skFrozenNames": "0x20e7e58",
+    "_ZL14skSuitArmNames": "0x20e7ea8",
+    "_ZL18skSuitArmXRayNames": "0x20e7ee8",
+    "_ZL21skSuitArmThermalNames": "0x20e7f28"
+  },
+  "dead": {
+    "_ZN13CGunWeaponMP112FreeResPoolsEv": [
+      ["0xe4", "0x16c", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x174", "0x1b8", "a list made here (count 0) that nobody else gets: no items to destroy"]
+    ]
+  }
+}

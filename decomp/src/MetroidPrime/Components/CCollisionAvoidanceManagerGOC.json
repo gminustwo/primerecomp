@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZNK29CCollisionAvoidanceManagerGOC30GatherCollisionAvoidanceAgentsER13CStateManager": [
+      ["0x58", "0x98", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

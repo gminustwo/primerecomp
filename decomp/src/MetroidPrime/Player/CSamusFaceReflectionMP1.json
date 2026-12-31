@@ -1,0 +1,5 @@
+{
+  "statics": {"_ZN12_GLOBAL__N_116skFaceAnimationsE": "0x4b2c5b8", "_ZN12_GLOBAL__N_115skFaceCharacterE": "0x4b2c570",
+    "_ZN12_GLOBAL__N_121skFaceModelViewAdjustE": "0x4b2c588", "_ZN12_GLOBAL__N_119skMaxExplosionAngleE": "0x4b2c564"},
+  "flags": ["-mno-global-merge"]
+}

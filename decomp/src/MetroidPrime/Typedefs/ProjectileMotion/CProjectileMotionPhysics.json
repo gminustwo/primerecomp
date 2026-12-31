@@ -1,0 +1,5 @@
+{
+  "types": {
+    "SLdrProjectileMotionPhysics": { "mProjectileLaunchDirection": [0, 13], "mProjectileLaunchDirectionSpace": [0, 5] }
+  }
+}

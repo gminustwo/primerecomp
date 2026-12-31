@@ -1,0 +1,9 @@
+{
+  "functions": {"_ZL12create_proxyRN4rstl10single_ptrI26CShadowDecalSceneNodeProxyN15NSceneNodeProxy16graveyard_traitsEEERK20CGameObjectComponentj": ["0xfac670", 388]},
+  "statics": {
+    "_ZL15skGroundFilters": "0x4b325b8",
+    "_ZL17skNoGroundFilters": "0x4b325bc",
+    "_ZL18skInvalidMaterials": "0x4b325c8",
+    "_ZL13skSampleOrder": "0x1d0bba8"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "statics": {
+    "_ZZN12NRenderDecalL26get_plane_normal_thresholdEvE11skThreshold": "0x455c3f8",
+    "_ZGVZN12NRenderDecalL26get_plane_normal_thresholdEvE11skThreshold": "0x455c410",
+    "_ZZN12NRenderDecalL21get_height_fade_scaleEvE7skScale": "0x455c3f4",
+    "_ZGVZN12NRenderDecalL21get_height_fade_scaleEvE7skScale": "0x455c408"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

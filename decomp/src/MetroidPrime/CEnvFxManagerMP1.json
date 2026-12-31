@@ -1,0 +1,8 @@
+{
+  "flags": ["-mno-global-merge"],
+  "seconds": 20,
+  "statics": {
+    "_ZL12skRainFilter": "0x4b32148",
+    "_ZL21skRainCollisionFilter": "0x4b32160"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "types": {
+    "SLdrWaypointSpeedControl": { "mWaypointSpeedInterpolationMode": [0, 2] }
+  }
+}

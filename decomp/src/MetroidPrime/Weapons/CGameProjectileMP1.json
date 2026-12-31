@@ -1,0 +1,6 @@
+{"flags": ["-mno-global-merge"], "statics": {
+  "_ZZN18CGameProjectileMP130CanCollideWithComplexCollisionER9CActorMP1R13CStateManagerE5solid": "0x4b3c14c",
+  "_ZGVZN18CGameProjectileMP130CanCollideWithComplexCollisionER9CActorMP1R13CStateManagerE5solid": "0x4b3c158",
+  "_ZGVZN18CGameProjectileMP130CanCollideWithComplexCollisionER9CActorMP1R13CStateManagerE6filter": "0x4b3c160",
+  "_ZZN18CGameProjectileMP130CanCollideWithComplexCollisionER9CActorMP1R13CStateManagerE6filter": "0x4b3c168"
+}}

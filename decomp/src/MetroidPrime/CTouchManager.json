@@ -1,0 +1,11 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_119CTouchableCollectorE": "0x20d37b8"
+  },
+  "functions": {
+    "_ZL9DoTouchesR13CStateManagerR13ITouchableGOCRKN15NTouchableUtils13CGameNearListERN4rstl12reserved_setINS7_4pairI15CValueVersionIdIjjtLj16ELj16EESB_EELi8096ENS7_4lessISC_EEEERKNS7_6bitsetILi65534EEE": ["0xb0d800", 600],
+    "_ZN12_GLOBAL__N_119CTouchableCollectorD2Ev": ["0xb0da58", 16],
+    "_ZN12_GLOBAL__N_119CTouchableCollectorD0Ev": ["0xb0e16c", 48],
+    "_ZN12_GLOBAL__N_119CTouchableCollector5VisitER13CStateManagerR20CGameObjectComponent": ["0xb0e19c", 192]
+  }
+}

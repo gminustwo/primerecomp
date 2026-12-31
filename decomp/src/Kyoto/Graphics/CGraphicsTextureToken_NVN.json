@@ -1,0 +1,12 @@
+{
+  "statics": {
+    "_ZL9skFormats": "0x1d0d0f0",
+    "_ZZL12GetTargetNVN12ETextureTypeE9skTargets": "0x1d0d468"
+  },
+  "functions": {
+    "_ZL28FillNVNTextureFromLinearDataR16NVNcommandBufferR19CGraphicsDevice_NVNRK10NVNtexturejPKhmRK13NVNcopyRegion": ["0x113eb0", 676],
+    "_ZL10SetSamplerRN4rstl6rc_ptrI23CGraphicsTextureSamplerEER19CGraphicsDevice_NVNRK26SBuildTextureSamplerParams": ["0x114fb0", 312],
+    "_ZL15CopyTextureViewR14NVNtextureViewRKS_": ["0x116b20", 436],
+    "_ZL11GetRowPitch14ETextureFormatj": ["0x117430", 64]
+  }
+}

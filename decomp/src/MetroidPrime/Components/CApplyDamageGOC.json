@@ -1,0 +1,8 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL15skResultNumbers": "0x1d162bc"
+  }
+}

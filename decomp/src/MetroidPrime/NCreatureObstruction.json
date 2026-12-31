@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "_ZL13ObstructsPathRK13CStateManagerRKN20NCreatureObstruction27SObstructedPathQueryOptionsERK10CEntityGOCRK8CLineSegRK9CVector3ff": ["0x8a2790", 608],
+    "_ZL14ObstructsPointRK13CStateManagerRKN20NCreatureObstruction28SObstructedPointQueryOptionsERK10CEntityGOC": ["0x8a2b70", 444]
+  }
+}

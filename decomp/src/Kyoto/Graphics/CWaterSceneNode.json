@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZL15AddTextureTokenRN4rstl6vectorIP13CMaterialDataNS_17rmemory_allocatorEEE15EMaterialDataIdP12IObjectStoreRK9CObjectIdSB_RK17STextureUsageInfo": ["0x39beb0", 492],
+    "_ZN16TPODMaterialDataI19SWaterSurfaceParamsED0Ev": ["0x39cd90", 36],
+    "_ZNK16TPODMaterialDataI19SWaterSurfaceParamsE7GetDataEv": ["0x39cdb4", 8],
+    "_ZNK16TPODMaterialDataI19SWaterSurfaceParamsE13GetDataLengthEv": ["0x39cdbc", 8],
+    "_ZN16TPODMaterialDataI16SWaterWaveParamsED0Ev": ["0x39cdc4", 36],
+    "_ZNK16TPODMaterialDataI16SWaterWaveParamsE7GetDataEv": ["0x39cde8", 8],
+    "_ZNK16TPODMaterialDataI16SWaterWaveParamsE13GetDataLengthEv": ["0x39cdf0", 8],
+    "_ZN15CWaterSceneNode26CWaterMaterialInstanceDataD0Ev": ["0x39cccc", 36]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN29CCreatureNavigationLogic_Wall17DetachFromSurfaceER13CStateManagerRK14CFSMPropertiesfE6skTilt": "0x4596938",
+    "_ZGVZN29CCreatureNavigationLogic_Wall17DetachFromSurfaceER13CStateManagerRK14CFSMPropertiesfE6skTilt": "0x4596948"
+  }
+}

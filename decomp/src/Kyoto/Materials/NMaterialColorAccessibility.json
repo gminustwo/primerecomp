@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN27NMaterialColorAccessibility17get_function_descEvE6skDesc": "0x4562dd0",
+    "_ZGVZN27NMaterialColorAccessibility17get_function_descEvE6skDesc": "0x4562dc8"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

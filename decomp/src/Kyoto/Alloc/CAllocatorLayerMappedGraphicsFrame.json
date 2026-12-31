@@ -1,0 +1,12 @@
+{
+  "types": {
+    "CAllocatorLayerMappedGraphicsFrame::AllocMappedMemory": {"type": [0, 63]}
+  },
+  "statics": {
+    "_ZTVN34CAllocatorLayerMappedGraphicsFrame15CMappedSwizzledE": "0x209b2e0"
+  },
+  "functions": {
+    "_ZN34CAllocatorLayerMappedGraphicsFrame15CMappedSwizzledD0Ev": ["0x361248", 36],
+    "_ZNK34CAllocatorLayerMappedGraphicsFrame15CMappedSwizzled6IsTypeEN13IMappedMemory5ETypeE": ["0x36126c", 32]
+  }
+}

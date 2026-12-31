@@ -1,0 +1,16 @@
+{
+  "statics": {
+    "_ZL16sBlocksOfRelease": "0x2129a40",
+    "_ZL14sOperationMode.1": "0x2129a44",
+    "_ZL16sPerformanceMode.1": "0x2129a48",
+    "_ZL14sConfiguration.1": "0x2129a4c",
+    "_ZL14sOperationMode.0": "0x2129a50",
+    "_ZL16sPerformanceMode.0": "0x2129a54",
+    "_ZL14sConfiguration.0": "0x2129a58",
+    "_ZL19sBoostConfiguration": "0x2062028",
+    "_ZL20sNormalConfiguration": "0x206202c"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

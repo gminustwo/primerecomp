@@ -1,0 +1,72 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_116CClearScreenTaskE": "0x20d5790",
+    "_ZTVN12_GLOBAL__N_116CBlendScreenTaskE": "0x20d57b8",
+    "_ZTVN12_GLOBAL__N_116CColorScreenTaskE": "0x20d57e0",
+    "_ZTVN12_GLOBAL__N_117CSplashscreenTaskE": "0x20d5808",
+    "_ZTVN12_GLOBAL__N_111CTickerTaskE": "0x20d5830",
+    "_ZTVN12_GLOBAL__N_122CCopyContentToMainTaskE": "0x20d5858"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_116CClearScreenTaskD0Ev": [
+      "0xb2bf98",
+      4
+    ],
+    "_ZN12_GLOBAL__N_116CClearScreenTask4DrawER22CGraphicsDeviceContext": [
+      "0xb2bf9c",
+      92
+    ],
+    "_ZN12_GLOBAL__N_116CBlendScreenTaskD0Ev": [
+      "0xb2bff8",
+      4
+    ],
+    "_ZN12_GLOBAL__N_116CBlendScreenTask4DrawER22CGraphicsDeviceContext": [
+      "0xb2bffc",
+      252
+    ],
+    "_ZN12_GLOBAL__N_116CColorScreenTaskD2Ev": [
+      "0xb2c0f8",
+      16
+    ],
+    "_ZN12_GLOBAL__N_116CColorScreenTaskD0Ev": [
+      "0xb2c108",
+      4
+    ],
+    "_ZN12_GLOBAL__N_116CColorScreenTask4DrawER22CGraphicsDeviceContext": [
+      "0xb2c10c",
+      172
+    ],
+    "_ZN12_GLOBAL__N_117CSplashscreenTaskD2Ev": [
+      "0xb2c1b8",
+      44
+    ],
+    "_ZN12_GLOBAL__N_117CSplashscreenTaskD0Ev": [
+      "0xb2c1e4",
+      72
+    ],
+    "_ZN12_GLOBAL__N_117CSplashscreenTask4DrawER22CGraphicsDeviceContext": [
+      "0xb2c22c",
+      240
+    ],
+    "_ZN12_GLOBAL__N_111CTickerTaskD2Ev": [
+      "0xb2c31c",
+      44
+    ],
+    "_ZN12_GLOBAL__N_111CTickerTaskD0Ev": [
+      "0xb2c348",
+      68
+    ],
+    "_ZN12_GLOBAL__N_111CTickerTask4DrawER22CGraphicsDeviceContext": [
+      "0xb2c38c",
+      260
+    ],
+    "_ZN12_GLOBAL__N_122CCopyContentToMainTaskD0Ev": [
+      "0xb2c494",
+      4
+    ],
+    "_ZN12_GLOBAL__N_122CCopyContentToMainTask4DrawER22CGraphicsDeviceContext": [
+      "0xb2c498",
+      316
+    ]
+  }
+}

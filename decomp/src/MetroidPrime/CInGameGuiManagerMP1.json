@@ -1,0 +1,8 @@
+{
+  "statics": {
+    "_ZN12_GLOBAL__N_117sDeathStaticDrawnE": "0x4b2bb18",
+    "_ZN12_GLOBAL__N_114skInGameLightsE": "0x4b2bb58",
+    "_ZN12_GLOBAL__N_113skPauseLightsE": "0x4b2bb64"
+  },
+  "flags": ["-mno-global-merge"]
+}

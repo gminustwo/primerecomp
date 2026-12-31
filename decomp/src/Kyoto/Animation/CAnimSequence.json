@@ -1,0 +1,19 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL14sDurationFuncs": "0x20d9828",
+    "_ZL14sMovementFuncs": "0x20d9838",
+    "_ZL14sVelocityFuncs": "0x20d9848",
+    "_ZL13sAnimIdsFuncs": "0x20d9858"
+  },
+  "functions": {
+    "_ZL17GetDuration_FixedRK10CSeqMomentRK5CChar": ["0xbb3a60", 52],
+    "_ZL18GetDuration_RandomRK10CSeqMomentRK5CChar": ["0xbb3aa0", 204],
+    "_ZL17GetMovement_FixedRK10CSeqMomentP14CCoordsNoScaleRK5CChar": ["0xbb3b70", 60],
+    "_ZL18GetMovement_RandomRK10CSeqMomentP14CCoordsNoScaleRK5CChar": ["0xbb3bb0", 692],
+    "_ZL17GetVelocity_FixedRK10CSeqMomentRK5CChar": ["0xbb3e70", 52],
+    "_ZL18GetVelocity_RandomRK10CSeqMomentRK5CChar": ["0xbb3eb0", 212],
+    "_ZL19GatherAnimIds_FixedRK10CSeqMomentRN4rstl6vectorIiNS2_17rmemory_allocatorEEE": ["0xbb3f90", 516],
+    "_ZL20GatherAnimIds_RandomRK10CSeqMomentRN4rstl6vectorIiNS2_17rmemory_allocatorEEE": ["0xbb41a0", 664]
+  }
+}

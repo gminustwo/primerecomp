@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZN12_GLOBAL__N_19HasHandleERK7IFSNodePKv": [
+      "0x10220",
+      36
+    ],
+    "_ZN12_GLOBAL__N_18IsUnusedERK7IFSNodePKv": [
+      "0x10190",
+      8
+    ]
+  }
+}

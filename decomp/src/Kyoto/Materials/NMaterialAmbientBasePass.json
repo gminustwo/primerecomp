@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN24NMaterialAmbientBasePass17get_function_descEvE6skDesc": "0x4562d08",
+    "_ZGVZN24NMaterialAmbientBasePass17get_function_descEvE6skDesc": "0x4562ce0"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

@@ -580,7 +580,11 @@ def main():
                     default='asm' if platform.machine().lower() in ('arm64', 'aarch64') else 'c')
     # a mod's code patch (.ips / .pchtxt; any number, lowest priority first): applied if it is for this module
     ap.add_argument('--patch', action='append', default=[])
+    # a program built from decomp/ (tools/decomp_main.py): what tools/patches.py does by address, its source does itself
+    ap.add_argument('--decomp', action='store_true')
     args = ap.parse_args()
+    if args.decomp:
+        PATCHES.clear()
 
     t0 = time.time()
     m = Module(args.name, args.nso, args.base, args.simd, args.patch)

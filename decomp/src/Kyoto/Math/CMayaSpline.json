@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZN11CMayaSpline17BuildLinearSplineEffff": [
+      ["0x9c", "0x190", "one key, and room for two asked for: the list never has to grow"]
+    ]
+  }
+}

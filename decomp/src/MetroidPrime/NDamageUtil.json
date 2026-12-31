@@ -1,0 +1,26 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL14skDamageFilter": "0x4586f58"
+  },
+  "functions": {
+    "_ZN11NDamageUtilL17IsDamageTouchableERK13CStateManagerRK20CGameObjectComponentRK6CAABoxPv": ["0x546690", 120],
+    "_ZN11NDamageUtilL14BuildNearListsER13CStateManagerRK10CEntityGOCRK11CDamageInfoRK6CAABoxRN15NTouchableUtils13CGameNearListERN13NPhysicsTypes16CPhysicsNearListESG_": ["0x545280", 1680],
+    "_ZN11NDamageUtilL13ReachesShapesER13CStateManagerRK9CVector3fRK11CDamageInfoRK13ITouchableGOCRKN13NPhysicsTypes16CPhysicsNearListEf": ["0x546720", 896],
+    "_ZN11NDamageUtilL13ReachesObjectER13CStateManagerRK9CVector3fRK11CDamageInfoRK14CPhysicsObjectRKN13NPhysicsTypes16CPhysicsNearListE": ["0x546aa0", 368],
+    "_ZN11NDamageUtilL17ApplyDamageAroundER13CStateManager9CVector3f15CValueVersionIdIjjtLj16ELj16EERK11CDamageInfoRKN4rstl24growable_reserved_vectorIS4_Li32ENS8_17rmemory_allocatorEEERK9TFunctorRIvJS1_RK13CDamageResultEERKN15NTouchableUtils13CGameNearListERKN13NPhysicsTypes16CPhysicsNearListESS_RSB_": ["0x545910", 3456],
+    "_ZN11NDamageUtilL17ApplyRadiusDamageER13CStateManager15CValueVersionIdIjjtLj16ELj16EERK11CDamageInfoRKN4rstl24growable_reserved_vectorIS3_Li32ENS7_17rmemory_allocatorEEERK9TFunctorRIvJS1_RK13CDamageResultEE": ["0x543a70", 336],
+    "_ZN11NDamageUtilL19ApplyDamageInternalER13CStateManager15CValueVersionIdIjjtLj16ELj16EES3_RK11CDamageInfoS6_RK9TFunctorRIvJS1_RK13CDamageResultEERKN4rstl24growable_reserved_vectorIS3_Li32ENSE_17rmemory_allocatorEEE": ["0x5433b0", 1132]
+  },
+  "dead": {
+    "_ZN11NDamageUtil18ApplyDamageToWorldER13CStateManager15CValueVersionIdIjjtLj16ELj16EERKN4rstl24growable_reserved_vectorIS3_Li32ENS4_17rmemory_allocatorEEERK11CDamageInfoRK13CMotionSplineffRK9TFunctorRIvJS1_RK13CDamageResultEE": [
+      ["0xfc", "0x124", "the step is the radius with a sign (dc), and a radius below 1e-5 has returned at b0: |step| < 1e-5 (f8) is not possible"],
+      ["0x22c", "0x264", "the same test again (228)"],
+      ["0x370", "0x3fc", "the sign is 1 exactly when the distance is >= 0 (c8 to d4), and 2f8 let only such a distance through: the backward half of the loop (304) can't run"],
+      ["0x40c", "0x4b0", "the same in the second loop (400, 408)"],
+      ["0x614", "0x634", "only from 520: a distance below 0 with the sign 1"]
+    ]
+  }
+}

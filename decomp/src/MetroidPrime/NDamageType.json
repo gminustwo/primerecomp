@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZL9skGeneric": "0x4586e88",
+    "_ZL25skGenericNoDamageReaction": "0x4586e8c",
+    "_ZL16skCreatureRanged": "0x4586e90",
+    "_ZL24skCreatureChainLightning": "0x4586e94",
+    "_ZL19skCreatureShockLoop": "0x4586e98",
+    "_ZL12skZeroDamage": "0x1d154b0"
+  }
+}

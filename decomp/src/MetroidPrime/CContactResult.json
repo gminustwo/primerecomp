@@ -1,0 +1,15 @@
+{
+  "dead": {
+    "_ZN14CContactResult11FromIdFlagsE15CValueVersionIdIjjtLj16ELj16EEN4rstl14enum_bit_fieldI12EContactTypemLS4_35EEES1_": [
+      ["0x134", "0x1ac", "the optional spline of the local damage info: its flag at sp+0xbc is set to 0 at a4 and nobody gets its address"],
+      ["0x1e0", "0x20c", "the same for the flag at sp+0x12c, set to 0 at d0"],
+      ["0x288", "0x294", "the flag at sp+0xbc again"],
+      ["0x2b4", "0x2d0", "the shared empty control block rstl::rc_ptr_private::sNull starts with 0xffffff references, and this function has just added the one it takes away"]
+    ],
+    "_ZN14CContactResult4NoneEv": [
+      ["0x114", "0x18c", "the optional was made empty right before: nothing in it"],
+      ["0x1c0", "0x1ec", "the optional was made empty right before: nothing in it"],
+      ["0x26c", "0x278", "the optional was made empty right before: nothing in it"]
+    ]
+  }
+}

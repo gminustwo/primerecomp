@@ -1,0 +1,33 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL15kBallRollSounds": "0x4b24fb0",
+    "_ZL15kBallLandSounds": "0x4b250b8",
+    "_ZL22skSpringMaterialFilter": "0x4b24d00",
+    "_ZL20sSpiderTouchDistance": "0x4b24cb0",
+    "_ZL13skSolidFilter": "0x4b24e90",
+    "_ZL14skSpringFilter": "0x4b24f20",
+    "_ZZN13CMorphBallMP15TouchER9CActorMP1R13CStateManagerE13skBoostDamage": "0x4b24e60",
+    "_ZGVZN13CMorphBallMP15TouchER9CActorMP1R13CStateManagerE13skBoostDamage": "0x4b24cd8",
+    "_ZZN13CMorphBallMP114SpringBallJumpER13CStateManagerE12skJumpRumble": "0x4b24cb8",
+    "_ZGVZN13CMorphBallMP114SpringBallJumpER13CStateManagerE12skJumpRumble": "0x4b24ce0",
+    "_ZZN13CMorphBallMP115CollidedWithNewER13CStateManagerRK18CCollisionInfoListE17skSpiderWallAngle": "0x4b24cb4",
+    "_ZGVZN13CMorphBallMP115CollidedWithNewER13CStateManagerRK18CCollisionInfoListE17skSpiderWallAngle": "0x4b24cd0",
+    "_ZL18skTransitionShells": "0x4b24d98"
+  },
+  "types": {
+    "CMorphBallMP1": {
+      "mBallGlowColorIdx": [
+        0,
+        4
+      ],
+      "mWakeEffectIdx": [
+        -1,
+        7
+      ]
+    }
+  },
+  "seconds": 5
+}

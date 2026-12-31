@@ -1,0 +1,10 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "dead": {
+    "_ZNK12CDataListBag14CreateInstanceEPK17CStringHashedCase": [
+      ["0xa4", "0x12c", "a list of the object that is just being made (count 0): nothing to move over"]
+    ]
+  }
+}

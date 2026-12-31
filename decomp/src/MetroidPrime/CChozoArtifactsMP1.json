@@ -1,0 +1,15 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZL17GetArtifactScanIdiE16sArtifactScanIds": "0x4b2be98",
+    "_ZGVZL17GetArtifactScanIdiE16sArtifactScanIds": "0x4b2be90"
+  },
+  "functions": {
+    "_ZL17GetArtifactScanIdi": [
+      "0xe6d210",
+      348
+    ]
+  }
+}

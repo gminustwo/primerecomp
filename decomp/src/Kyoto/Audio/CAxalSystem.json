@@ -1,0 +1,25 @@
+{
+  "statics": {
+    "_ZL10sSysVoices": "0x45439c0",
+    "_ZL20sRetronomeFrameCount": "0x455b9c4",
+    "_ZL11sLastSerial": "0x455b9c8",
+    "_ZL18sDefaultSRCQuality": "0x2066338",
+    "_ZL12sSystemCount": "0x455b9d0",
+    "_ZL8spSystem": "0x455b9d8",
+    "_ZL14sDeviceStarted": "0x455b9e0",
+    "_ZL12sAudioThread": "0x455ba10",
+    "_ZL13kDeviceInputs": "0x1d0c734",
+    "_ZL19kOutputMixerIndices": "0x1d0c73a",
+    "_ZL18kWorldMixerIndices": "0x1d0c740",
+    "_ZL14kSampleFormats": "0x1d0c748",
+    "_ZL18kSpeakerDirections": "0x1d0c704",
+    "_ZL16kTurningChannels": "0x1d0b1b4"
+  },
+  "functions": {
+    "_ZL11AudioThreadPv": ["0x835b0", 340],
+    "_ZL15FindVoiceEffectRN4rstl5arrayINS_15optional_objectI16CAxalVoiceEffectLb0EEELm20EEEj": ["0x884b0", 544]
+  },
+  "flags": [
+    "-fno-finite-loops"
+  ]
+}

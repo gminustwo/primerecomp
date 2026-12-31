@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZNK25CDynamicActorCollisionGOC18GetCollisionFilterERK13CStateManagerE9skPassAll": "0x458dfd0",
+    "_ZGVZNK25CDynamicActorCollisionGOC18GetCollisionFilterERK13CStateManagerE9skPassAll": "0x458dfd8"
+  }
+}

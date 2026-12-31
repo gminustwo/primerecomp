@@ -1,0 +1,43 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL16sModelProjection": "0x459ab20",
+    "_ZZL11has_changesRK17SGuiMapRenderDataE5skAll": "0x459aad0",
+    "_ZGVZL11has_changesRK17SGuiMapRenderDataE5skAll": "0x459aaf8",
+    "_ZZNK20CGuiMapRenderManager16RenderMapTextureER22CGraphicsDeviceContextRK17SGuiMapRenderDataRK26CGraphicsVertexBufferTokenRKN4rstl8ncrc_ptrI21CGraphicsTextureTokenEEfE11skNoIndices": "0x459ab10",
+    "_ZGVZNK20CGuiMapRenderManager16RenderMapTextureER22CGraphicsDeviceContextRK17SGuiMapRenderDataRK26CGraphicsVertexBufferTokenRKN4rstl8ncrc_ptrI21CGraphicsTextureTokenEEfE11skNoIndices": "0x459aaf0"
+  },
+  "functions": {
+    "_ZN4rstl4sortINS_16pointer_iteratorIN20CGuiMapRenderManager10SDoorStateENS_6vectorIS3_NS_17rmemory_allocatorEEES5_EEZNS2_16UpdateDoorStatesERK17SGuiMapRenderDataE3$_0EEvT_SC_RKT0_": ["0xb54840", 552],
+    "_ZL12upload_doorsRN20CGuiMapRenderManager15SInstanceBufferERKN4rstl6vectorIN13NGuiMapFormat13SDoorInstanceENS2_17rmemory_allocatorEEE": [
+      "0xb54a70",
+      232
+    ],
+    "_ZL12upload_hexesRN20CGuiMapRenderManager15SInstanceBufferERKN4rstl6vectorI9CVector4fNS2_17tracked_allocatorILN10IAllocator9ECategoryE6ELNS6_5EHintE0ELm8EEEEE": [
+      "0xb526b0",
+      232
+    ],
+    "_ZL15init_hex_bufferRN20CGuiMapRenderManager15SInstanceBufferE": [
+      "0xb52080",
+      988
+    ],
+    "_ZL16begin_color_passR22CGraphicsDeviceContextR25CGraphicsFrameBufferToken": [
+      "0xb51360",
+      196
+    ],
+    "_ZL16init_door_bufferRN20CGuiMapRenderManager15SInstanceBufferE": [
+      "0xb4db00",
+      1040
+    ],
+    "_ZL9add_drawsN13NGuiMapFormat14EViewDirectionERKNS_15CAreaRenderDataERN20CGuiMapRenderManager23SWorldIndirectIndexDataE": [
+      "0xb53de0",
+      824
+    ],
+    "_ZL9build_hexRN4rstl8ncrc_ptrI25CGraphicsIndexBufferTokenEERNS0_I26CGraphicsVertexBufferTokenEEb": [
+      "0xb4df10",
+      2396
+    ]
+  }
+}

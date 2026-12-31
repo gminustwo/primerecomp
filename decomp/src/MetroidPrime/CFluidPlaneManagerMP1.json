@@ -1,0 +1,4 @@
+{
+  "blocks": 60000,
+  "flags": ["-mno-global-merge"]
+}

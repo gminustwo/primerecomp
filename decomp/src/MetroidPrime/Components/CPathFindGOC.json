@@ -1,0 +1,4 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {"_ZL13skFloorFilter": "0x458fb10"}
+}

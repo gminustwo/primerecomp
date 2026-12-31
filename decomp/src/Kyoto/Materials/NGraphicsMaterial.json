@@ -1,0 +1,14 @@
+{
+  "functions": {"_ZN4rstl4sortIP5SCodeI15EMaterialDataIdE9SCodeLessIS2_EEEvT_S7_RKT0_": ["0x155210", 368]},
+  "flags": ["-mllvm", "-global-merge-on-external=false"],
+  "statics": {
+    "_ZL13sDescriptions": "0x455ecd8",
+    "_ZL10sTypeCodes": "0x455ed00",
+    "_ZL10sFlagCodes": "0x455ed40",
+    "_ZL8sIdCodes": "0x455ee18",
+    "_ZZL10GetIdCodesvE7skCodes": "0x455ecb8",
+    "_ZGVZL10GetIdCodesvE7skCodes": "0x455eca8",
+    "_ZZL12GetFlagCodesvE7skCodes": "0x455ecc8",
+    "_ZGVZL12GetFlagCodesvE7skCodes": "0x455ecb0"
+  }
+}

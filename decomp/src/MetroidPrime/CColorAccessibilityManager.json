@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZN26CColorAccessibilityManager16sDataInitializedE": "0x4578b08",
+    "_ZN26CColorAccessibilityManager11sQueuedTypeE": "0x4578b44"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL17skRotationOutputs": "0x1d1f396"
+  },
+  "functions": {
+    "_ZL11QuatGeneric14ERotationOrderfff": ["0xb9b5e0", 616]
+  }
+}

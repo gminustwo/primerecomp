@@ -1,0 +1,5 @@
+{
+  "looked": {
+    "_ZN20CCreatureMovementGOC15AcceptScriptMsgER13CStateManagerRK10CScriptMsg": "false: a made-up bool that is neither 0 nor 1; the game compares the byte with 0, ours tests its lowest bit"
+  }
+}

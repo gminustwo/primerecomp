@@ -1,0 +1,13 @@
+{
+  "statics": {
+    "_ZZN18CParticleElectric244_HACK_Beam_SetEndLocationForStartPointSystemERKNS_24CParticleElectricManagerERK9CVector3fE12sEndLocation": "0x459aba0",
+    "_ZGVZN18CParticleElectric244_HACK_Beam_SetEndLocationForStartPointSystemERKNS_24CParticleElectricManagerERK9CVector3fE12sEndLocation": "0x459ab98",
+    "_ZL14skIsRegistered": "0x459ab94"
+  },
+  "functions": {
+    "_ZL18ConstructElectric2RKN4rstl8ncrc_ptrI11CSceneProxyEERK12TLockedTokenI20CParticleDescriptionERK20CParticleSystemParms": [
+      "0xb78e90",
+      92
+    ]
+  }
+}

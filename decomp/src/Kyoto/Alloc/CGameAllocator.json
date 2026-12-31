@@ -1,0 +1,15 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL15sFrameAllocator": "0x4530718",
+    "_ZL7sMemory": "0x4530720",
+    "_ZL11sMemorySize": "0x4530728",
+    "_ZL15sNumFrameAllocs": "0x4530730"
+  },
+  "functions": {
+    "_ZN16SHeapEnumeration8CallbackEiRKN19IAllocatorEnumerate10SAllocInfoEPKv": ["0x54170", 12],
+    "_ZN10SHeapPrint8CallbackEiN20IAllocatorStatistics5EFlagEPKvPKcz": ["0x54450", 168]
+  }
+}

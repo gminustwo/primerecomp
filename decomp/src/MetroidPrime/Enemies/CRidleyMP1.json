@@ -1,0 +1,19 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL15skNoEnergyModel": "0x4b2e7a8",
+    "_ZL13skWingEffects": "0x4b2e9e0",
+    "_ZL11skWingBones": "0x4b2ec20",
+    "_ZL15skStage2Attacks": "0x4b2eef0",
+    "_ZL15skStage3Attacks": "0x4b2e88c",
+    "_ZL13skBombingRuns": "0x1d2ac78",
+    "_ZL15skNoDamageColor": "0x1d2aca0",
+    "_ZL17skLandEffectColor": "0x1d2acb0",
+    "_ZZN10CRidleyMP19PreRenderER13CStateManagerRK14CFrustumPlanesE10sNoFrustum": "0x4b2e7c0",
+    "_ZZL16GetWingMaterialsvE5sHash": "0x4b2e76c",
+    "_ZZL19GetIncandescenceKeyvE4sKey": "0x4b2e780",
+    "_ZZL14GetDissolveKeyvE4sKey": "0x4b2e798"
+  }
+}

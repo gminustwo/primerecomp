@@ -1,0 +1,10 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL7skNodes": "0x459ba60",
+    "_ZZN19CSpacePirateHeadAim4InitEPK5CCharE11skNeckPrime": "0x459ba20",
+    "_ZZN19CSpacePirateHeadAim4InitEPK5CCharE19skHeadTrackingPrime": "0x459ba30",
+    "_ZZN19CSpacePirateHeadAim4InitEPK5CCharE11skHeadPrime": "0x459ba40",
+    "_ZZN19CSpacePirateHeadAim4InitEPK5CCharE12skNeckOffset": "0x459ba50"
+  }
+}

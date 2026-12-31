@@ -1,0 +1,19 @@
+{
+  "statics": {
+    "_ZL17sCameraTransforms": "0x4576580",
+    "_ZL24sDominantLightDirections": "0x45766d4",
+    "_ZL17sInverseExposures": "0x4576728",
+    "_ZL16sGPUAvailability": "0x4576730",
+    "_ZL11sAliveCount": "0x4576734",
+    "_ZL10sDrawFlags": "0x4576738",
+    "_ZL9sDrawMask": "0x457673c",
+    "_ZL19sConstructElectric2": "0x4576570",
+    "_ZL13sHardwareMode": "0x20789b8"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "skip": {
+    "_ZL19sConstructElectric2": "filled by the startup of another unit (the same after the whole start: build/scratch/blind/deep.py)"
+  }
+}

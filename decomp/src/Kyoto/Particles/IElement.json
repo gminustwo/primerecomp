@@ -1,0 +1,9 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL10sNextDepId": "0x4575ad0",
+    "_ZL9sDepCount": "0x4575ad4",
+    "_ZL13sElementCount": "0x4575ad8",
+    "_ZL11sTypeCounts": "0x4575adc"
+  }
+}

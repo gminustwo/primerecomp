@@ -1,0 +1,12 @@
+{
+  "statics": {
+    "_ZL13skSolidFilter": "0x4b2fd50",
+    "_ZZN10CBeetleMP1C1ERK14CEntityInfoMP1RK12CTransform4fRK13CModelDataMP1RK17CPatternedInfoMP1N13CPatternedMP111EFlavorTypeENS_13EEntranceTypeEffRK14CDamageInfoMP1RK23CDamageVulnerabilityMP1RK9CVector3ffSK_bRK19CActorParametersMP1RKN4rstl15optional_objectI13CStaticResMPTLb0EEEE14skShadowBounds": "0x4b2fd20",
+    "_ZGVZN10CBeetleMP1C1ERK14CEntityInfoMP1RK12CTransform4fRK13CModelDataMP1RK17CPatternedInfoMP1N13CPatternedMP111EFlavorTypeENS_13EEntranceTypeEffRK14CDamageInfoMP1RK23CDamageVulnerabilityMP1RK9CVector3ffSK_bRK19CActorParametersMP1RKN4rstl15optional_objectI13CStaticResMPTLb0EEEE14skShadowBounds": "0x4b2fd08",
+    "_ZZN10CBeetleMP112CollidedWithERK15CValueVersionIdIjjtLj16ELj16EERK21CCollisionInfoListMP1R13CStateManagerE9skEnvList": "0x4b2fd10",
+    "_ZGVZN10CBeetleMP112CollidedWithERK15CValueVersionIdIjjtLj16ELj16EERK21CCollisionInfoListMP1R13CStateManagerE9skEnvList": "0x4b2fd18"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

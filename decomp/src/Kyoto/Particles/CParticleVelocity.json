@@ -1,0 +1,91 @@
+{
+  "functions": {
+    "_ZN12_GLOBAL__N_14MoveERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x2921b0",
+      48
+    ],
+    "_ZN12_GLOBAL__N_110StartAliveERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292230",
+      12
+    ],
+    "_ZN12_GLOBAL__N_17FindAgeERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292240",
+      24
+    ],
+    "_ZN12_GLOBAL__N_19ApplyDragERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292258",
+      56
+    ],
+    "_ZN12_GLOBAL__N_121UseEmitterForPositionERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x2926d0",
+      16
+    ],
+    "_ZN12_GLOBAL__N_120UseGlobalForPositionERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x2926e0",
+      16
+    ],
+    "_ZN12_GLOBAL__N_121UseEmitterForVelocityERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x2926f0",
+      16
+    ],
+    "_ZN12_GLOBAL__N_120UseGlobalForVelocityERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292700",
+      16
+    ],
+    "_ZN12_GLOBAL__N_115PositionOutwardERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292710",
+      248
+    ],
+    "_ZN12_GLOBAL__N_115VelocityOutwardERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292810",
+      224
+    ],
+    "_ZN12_GLOBAL__N_114PositionInwardERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x2928f0",
+      248
+    ],
+    "_ZN12_GLOBAL__N_114VelocityInwardERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x2929f0",
+      224
+    ],
+    "_ZN12_GLOBAL__N_111AddVelocityERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292ad0",
+      52
+    ],
+    "_ZN12_GLOBAL__N_118RunVelocityElementERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292b48",
+      64
+    ],
+    "_ZN12_GLOBAL__N_110RunElementERKN10NEvaluator11CVarContextEPKN9NParticle11CVelocityOpEPNS4_20CVelocityDataContextEPNS4_9CParticleE": [
+      "0x292b88",
+      100
+    ],
+    "_ZN12_GLOBAL__N_111TVelocityOpIfED0Ev": [
+      "0x2922d4",
+      68
+    ],
+    "_ZN12_GLOBAL__N_111TVelocityOpI9CVector3fED0Ev": [
+      "0x292b04",
+      68
+    ],
+    "_ZN12_GLOBAL__N_111TVelocityOpIPK8IElementED0Ev": [
+      "0x292bec",
+      68
+    ],
+    "_ZN12_GLOBAL__N_118CVelocityOpBuilder11ChangeSpaceEPKPKNS_10SSpaceStepEbb": [
+      "0x292318",
+      948
+    ]
+  },
+  "statics": {
+    "_ZTVN12_GLOBAL__N_111TVelocityOpIfEE": "0x207a0d0",
+    "_ZTVN12_GLOBAL__N_111TVelocityOpI9CVector3fEE": "0x207a0f0",
+    "_ZTVN12_GLOBAL__N_111TVelocityOpIPK8IElementEE": "0x207a110",
+    "_ZN12_GLOBAL__N_114skSpaceChangesE": "0x2079fe8",
+    "_ZN12_GLOBAL__N_115skEmitterSystemE": "0x207a078",
+    "_ZN12_GLOBAL__N_113skSystemWorldE": "0x207a088",
+    "_ZN12_GLOBAL__N_114skEmitterWorldE": "0x207a098",
+    "_ZN12_GLOBAL__N_117skEmitterToSystemE": "0x2079fd0",
+    "_ZN12_GLOBAL__N_115skSystemToWorldE": "0x2079fdc"
+  }
+}

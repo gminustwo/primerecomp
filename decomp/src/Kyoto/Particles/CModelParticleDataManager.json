@@ -1,0 +1,12 @@
+{
+  "seconds": 25,
+  "functions": {
+    "_ZN18NParticleSceneNodeL26bind_custom_material_stateER22CGraphicsDeviceContextR26CModelRenderableDrawHelperR27CModelRenderableDrawContextRK18CParticleSceneNodeiRK16CModelRenderable": ["0x2bed10", 404],
+    "_ZN18NParticleSceneNodeL10write_baseERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2c0454", 16],
+    "_ZN18NParticleSceneNodeL14write_particleERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2c0464", 196],
+    "_ZN18NParticleSceneNodeL16write_model_dataERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2c0528", 216],
+    "_ZN18NParticleSceneNodeL17write_base_customERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2c0600", 16],
+    "_ZN18NParticleSceneNodeL21write_custom_materialERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2c0610", 16],
+    "_ZN4rstl24growable_reserved_vectorIN18NParticleSceneNode12_GLOBAL__N_115SInstanceWriterELi4ENS_17tracked_allocatorILN10IAllocator9ECategoryE15ELNS5_5EHintE0ELm8EEEE14check_overflowEm": ["0x2c0d84", 536]
+  }
+}

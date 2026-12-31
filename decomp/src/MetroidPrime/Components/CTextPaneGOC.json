@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZN12CTextPaneGOC7SetTextER13CStateManagerRKN4rstl12basic_stringIcNS2_11char_traitsIcEENS2_17rmemory_allocatorEEE": [
+      ["0xc0", "0x11c", "the list of parameters was made empty here and is only read by the call: nothing in it to destroy"]
+    ]
+  }
+}

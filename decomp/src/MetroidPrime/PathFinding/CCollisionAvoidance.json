@@ -1,0 +1,7 @@
+{
+  "functions": {"_ZN4rstl4sortINS_16pointer_iteratorI29CCollisionAvoidanceConstraintNS_24growable_reserved_vectorIS2_Li64ENS_17rmemory_allocatorEEES4_EEN12_GLOBAL__N_112SComesBeforeEEEvT_S9_RKT0_": ["0x55c230", 468]},
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL17skStaticObstacles": "0x4587148"
+  }
+}

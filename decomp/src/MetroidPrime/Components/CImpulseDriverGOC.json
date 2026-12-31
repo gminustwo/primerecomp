@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZN12_GLOBAL__N_115CSetRateVisitor5VisitER13CStateManagerR13IRenderMethod": [
+      "0x782f5c",
+      64
+    ],
+    "_ZN12_GLOBAL__N_115CSetGridVisitor5VisitER13CStateManagerR13IRenderMethod": [
+      "0x782fa0",
+      88
+    ]
+  }
+}

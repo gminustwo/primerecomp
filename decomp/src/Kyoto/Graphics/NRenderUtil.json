@@ -1,0 +1,7 @@
+{
+  "statics": { "_ZTVN12_GLOBAL__N_116COpaqueColorCopyE": "0x2067b10" },
+  "functions": {
+    "_ZN12_GLOBAL__N_116COpaqueColorCopyD2Ev": ["0xf5534", 1124],
+    "_ZN12_GLOBAL__N_116COpaqueColorCopyD0Ev": ["0xf5998", 36]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "dead": {
+    "_ZNK10CEntityGOC31GetAllComponentsByComponentTypeE16EGOComponentTypeRN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS1_17rmemory_allocatorEEE": [
+      ["0xbc", "0xfc", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x104", "0x148", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

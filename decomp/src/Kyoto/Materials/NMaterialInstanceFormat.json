@@ -1,0 +1,15 @@
+{
+  "statics": {
+    "_ZZN23NMaterialInstanceFormat29material_instance_factory_defEvE10definition": "0x4563610",
+    "_ZGVZN23NMaterialInstanceFormat29material_instance_factory_defEvE10definition": "0x4563608"
+  },
+  "functions": {
+    "_ZN23NMaterialInstanceFormatL24FMaterialInstanceFactoryERK10CObjectTagRKN4rstl8auto_ptrIhEEiP12IObjectStore": [
+      "0x1fdd20",
+      2268
+    ]
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "seconds": 45,
+  "functions": {
+    "_ZNK12_GLOBAL__N_121CShadowReceiverFilter6PassesERK17CCollidableObjectRK18CCollisionMaterial": [
+      "0x829c18",
+      20
+    ],
+    "_ZNK12_GLOBAL__N_121CShadowReceiverFilter22SurfaceCollisionPassesERK17CCollidableObjectRK18CCollisionMaterialRK13CUnitVector3f": [
+      "0x829c2c",
+      72
+    ],
+    "_ZNK12_GLOBAL__N_121CShadowReceiverFilter5PutToER13COutputStream": [
+      "0x829c74",
+      4
+    ],
+    "_ZNK12_GLOBAL__N_118CShadowFloorFilter6PassesERK17CCollidableObjectRK18CCollisionMaterial": [
+      "0x829c18",
+      20
+    ],
+    "_ZNK12_GLOBAL__N_118CShadowFloorFilter22SurfaceCollisionPassesERK17CCollidableObjectRK18CCollisionMaterialRK13CUnitVector3f": [
+      "0x829c2c",
+      72
+    ],
+    "_ZNK12_GLOBAL__N_118CShadowFloorFilter5PutToER13COutputStream": [
+      "0x829c74",
+      4
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN29NMaterialDeferredDecalGBuffer17get_function_descEvE6skDesc": "0x4562c70",
+    "_ZGVZN29NMaterialDeferredDecalGBuffer17get_function_descEvE6skDesc": "0x4562c48"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

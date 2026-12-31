@@ -1,0 +1,20 @@
+{
+  "functions": {
+    "_ZL12CompressMonoR16SCompressorStatePii": [
+      "0xab4f0",
+      508
+    ],
+    "_ZL14CompressStereoR16SCompressorStatePii": [
+      "0xaace0",
+      572
+    ],
+    "_ZL12CompressQuadR16SCompressorStatePii": [
+      "0xaaf20",
+      684
+    ],
+    "_ZL16CompressSurroundR16SCompressorStatePii": [
+      "0xab1d0",
+      800
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "seconds": 20,
+  "statics": {
+    "_ZL8skRumble": "0x4b3c824",
+    "_ZL14skSwooshColors": "0x4b3c830",
+    "_ZL7sSpiral": "0x4b3c870",
+    "_ZL23skSwoosh1LengthVariable": "0x1d2e034",
+    "_ZL23skSwoosh2LengthVariable": "0x1d2e044"
+  },
+  "functions": {
+    "_Z12DrawLineListR31CStreamedGeometrySceneNodeProxyRK12CTransform4fRK8CColor4fif": ["0x1027630", 384]
+  }
+}

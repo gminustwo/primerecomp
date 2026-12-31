@@ -1,0 +1,244 @@
+{
+  "statics": {
+    "_ZL8sBuffers": "0x2129ac0",
+    "_ZL16sDataEntryMemory": "0x412e2c0",
+    "_ZL16sSaveEntryMemory": "0x422e2c0",
+    "_ZL17sDataSystemMemory": "0x432e2c0",
+    "_ZL17sSaveSystemMemory": "0x442e2c0",
+    "_ZL12sDataMounted": "0x452e2c0",
+    "_ZL12sSaveMounted": "0x452e2c4",
+    "_ZL12sDataEntries": "0x452e2c8",
+    "_ZL12sSaveEntries": "0x452e2d0",
+    "_ZL12spDataDevice": "0x452e2d8",
+    "_ZL12spSaveDevice": "0x452e2e0",
+    "_ZL14spOverrideRoot": "0x452e2e8",
+    "_ZL10spSaveRoot": "0x452e2f0",
+    "_ZL10spDataRoot": "0x452e2f8",
+    "_ZL14sDataCacheSize": "0x452e300",
+    "_ZL11spDataCache": "0x452e308",
+    "_ZL5sUser": "0x452e310",
+    "_ZL12sBufferCache": "0x452e530",
+    "_ZL11sDataSystem": "0x452e550",
+    "_ZL11sSaveSystem": "0x452e578",
+    "_ZL16sDataDirectories": "0x452e5a0",
+    "_ZL10sDataFiles": "0x452e5f0",
+    "_ZL16sSaveDirectories": "0x452e640",
+    "_ZL10sSaveFiles": "0x452e690",
+    "_ZL7sNoRoot": "0x452e320",
+    "_ZL14sDataMountName": "0x452e338",
+    "_ZL9sDataRoot": "0x452e350",
+    "_ZL14sSaveMountName": "0x452e368",
+    "_ZL9sSaveRoot": "0x452e380",
+    "_ZL17sCurrentDirectory": "0x452e398",
+    "_ZL14sHostMountName": "0x452e3b0",
+    "_ZL13sHostDataRoot": "0x452e3c8",
+    "_ZL13sHostSaveRoot": "0x452e3e0",
+    "_ZL14sHostDebugRoot": "0x452e3f8",
+    "_ZL14sCardMountName": "0x452e410",
+    "_ZL13sCardSaveRoot": "0x452e428",
+    "_ZL14sCardDebugRoot": "0x452e440",
+    "_ZL16sSystemMountName": "0x452e458",
+    "_ZL15sSystemSaveRoot": "0x452e470",
+    "_ZL16sSystemDebugRoot": "0x452e488",
+    "_ZL11sDataPrefix": "0x452e4a0",
+    "_ZL18sHostDataDirectory": "0x452e4b8",
+    "_ZL11sSavePrefix": "0x452e4d0",
+    "_ZL18sHostSaveDirectory": "0x452e4e8",
+    "_ZL12sDebugPrefix": "0x452e500",
+    "_ZL19sHostDebugDirectory": "0x452e518",
+    "_ZTVN12_GLOBAL__N_111CReadBufferE": "0x2063198",
+    "_ZTVN12_GLOBAL__N_16TEntryI20CFSDirectoryReadOnlyN2nn2fs15DirectoryHandleEEE": "0x2063208",
+    "_ZTVN12_GLOBAL__N_16TEntryI15CFSFileReadOnlyN2nn2fs10FileHandleEEE": "0x2063298",
+    "_ZTVN12_GLOBAL__N_16TEntryI20CFSDirectoryWritableN2nn2fs15DirectoryHandleEEE": "0x2063358",
+    "_ZTVN12_GLOBAL__N_16TEntryI15CFSFileWritableN2nn2fs10FileHandleEEE": "0x20633e8"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_111CReadBufferD2Ev": [
+      "0xd270",
+      24
+    ],
+    "_ZN12_GLOBAL__N_111CReadBufferD0Ev": [
+      "0xee94",
+      56
+    ],
+    "_ZNK12_GLOBAL__N_111CReadBuffer9GetMemoryEv": [
+      "0xeecc",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_111CReadBuffer10GetMaxSizeEv": [
+      "0xeed4",
+      8
+    ],
+    "_ZN12_GLOBAL__N_111CReadBuffer4HookEv": [
+      "0xeedc",
+      16
+    ],
+    "_ZNK12_GLOBAL__N_111CReadBuffer4HookEv": [
+      "0xeeec",
+      16
+    ],
+    "_ZThn48_N12_GLOBAL__N_111CReadBufferD1Ev": [
+      "0xeefc",
+      32
+    ],
+    "_ZThn48_N12_GLOBAL__N_111CReadBufferD0Ev": [
+      "0xef1c",
+      60
+    ],
+    "_ZThn48_N12_GLOBAL__N_111CReadBuffer4HookEv": [
+      "0xef58",
+      16
+    ],
+    "_ZThn48_NK12_GLOBAL__N_111CReadBuffer4HookEv": [
+      "0xef68",
+      16
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryReadOnlyN2nn2fs15DirectoryHandleEED2Ev": [
+      "0xef78",
+      92
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryReadOnlyN2nn2fs15DirectoryHandleEED0Ev": [
+      "0xefd4",
+      100
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryReadOnlyN2nn2fs15DirectoryHandleEE7GetPathEv": [
+      "0xf048",
+      8
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryReadOnlyN2nn2fs15DirectoryHandleEE15GetSystemHandleEv": [
+      "0xf050",
+      8
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI20CFSDirectoryReadOnlyN2nn2fs15DirectoryHandleEED1Ev": [
+      "0xf058",
+      92
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI20CFSDirectoryReadOnlyN2nn2fs15DirectoryHandleEED0Ev": [
+      "0xf0b4",
+      100
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileReadOnlyN2nn2fs10FileHandleEED2Ev": [
+      "0xf118",
+      92
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileReadOnlyN2nn2fs10FileHandleEED0Ev": [
+      "0xf174",
+      100
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileReadOnlyN2nn2fs10FileHandleEE7GetPathEv": [
+      "0xf1d8",
+      8
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileReadOnlyN2nn2fs10FileHandleEE15GetSystemHandleEv": [
+      "0xf1e0",
+      8
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI15CFSFileReadOnlyN2nn2fs10FileHandleEED1Ev": [
+      "0xf1e8",
+      92
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI15CFSFileReadOnlyN2nn2fs10FileHandleEED0Ev": [
+      "0xf244",
+      100
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryWritableN2nn2fs15DirectoryHandleEED2Ev": [
+      "0xf2a8",
+      92
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryWritableN2nn2fs15DirectoryHandleEED0Ev": [
+      "0xf304",
+      100
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryWritableN2nn2fs15DirectoryHandleEE7GetPathEv": [
+      "0xf368",
+      8
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI20CFSDirectoryWritableN2nn2fs15DirectoryHandleEE15GetSystemHandleEv": [
+      "0xf370",
+      8
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI20CFSDirectoryWritableN2nn2fs15DirectoryHandleEED1Ev": [
+      "0xf378",
+      92
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI20CFSDirectoryWritableN2nn2fs15DirectoryHandleEED0Ev": [
+      "0xf3d4",
+      100
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileWritableN2nn2fs10FileHandleEED2Ev": [
+      "0xf438",
+      92
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileWritableN2nn2fs10FileHandleEED0Ev": [
+      "0xf494",
+      100
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileWritableN2nn2fs10FileHandleEE7GetPathEv": [
+      "0xf4f8",
+      8
+    ],
+    "_ZN12_GLOBAL__N_16TEntryI15CFSFileWritableN2nn2fs10FileHandleEE15GetSystemHandleEv": [
+      "0xf500",
+      8
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI15CFSFileWritableN2nn2fs10FileHandleEED1Ev": [
+      "0xf508",
+      92
+    ],
+    "_ZThn40_N12_GLOBAL__N_16TEntryI15CFSFileWritableN2nn2fs10FileHandleEED0Ev": [
+      "0xf564",
+      100
+    ],
+    "_ZL19CreateDataDirectoryRKmRKN4rstl12basic_stringIcNS1_11char_traitsIcEENS1_17rmemory_allocatorEEE": [
+      "0xd290",
+      184
+    ],
+    "_ZL20DestroyDataDirectoryP8CFSEntry": [
+      "0xd350",
+      100
+    ],
+    "_ZL14CreateDataFileRKmRKN4rstl12basic_stringIcNS1_11char_traitsIcEENS1_17rmemory_allocatorEEE": [
+      "0xd3c0",
+      184
+    ],
+    "_ZL15DestroyDataFileP8CFSEntry": [
+      "0xd480",
+      100
+    ],
+    "_ZL19CreateSaveDirectoryRKmRKN4rstl12basic_stringIcNS1_11char_traitsIcEENS1_17rmemory_allocatorEEE": [
+      "0xd4f0",
+      184
+    ],
+    "_ZL20DestroySaveDirectoryP8CFSEntry": [
+      "0xd5b0",
+      100
+    ],
+    "_ZL14CreateSaveFileRKmRKN4rstl12basic_stringIcNS1_11char_traitsIcEENS1_17rmemory_allocatorEEE": [
+      "0xd620",
+      184
+    ],
+    "_ZL15DestroySaveFileP8CFSEntry": [
+      "0xd6e0",
+      100
+    ],
+    "_ZL17AllocateForSystemm": [
+      "0xd7c0",
+      208
+    ],
+    "_ZL13FreeForSystemPvm": [
+      "0xd890",
+      84
+    ],
+    "_ZN10NFSUtilityL7HasSomeERK7IFSNodePKv": [
+      "0xee40",
+      76
+    ],
+    "_GLOBAL__sub_I_NFSUtility.cpp": [
+      "0xccf0",
+      1408
+    ]
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "dead": {
+    "_ZN32CActorVertexAnimationPlayListGOC19UpdateActiveTargetsER13CStateManager": [
+      ["0xa4", "0x12c", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x178", "0x200", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_117CHealthDamageHookE": "0x20b5318"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_117CHealthDamageHook11ApplyDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersERK11CDamageInfoR13CDamageResult": ["0x77d0f0", 136],
+    "_ZN12_GLOBAL__N_117CHealthDamageHookD0Ev": ["0x77d0ec", 4],
+    "_ZN12_GLOBAL__N_117CHealthDamageHook4HealER13CStateManageri": ["0x77d178", 12],
+    "_ZN12_GLOBAL__N_117CHealthDamageHook13DeflectDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersERK11CDamageInfo": ["0x77d184", 92],
+    "_ZNK12_GLOBAL__N_117CHealthDamageHook8IsHurtByERK13CStateManagerRK17CDamageDescriptor": ["0x77d1e0", 16],
+    "_ZNK12_GLOBAL__N_117CHealthDamageHook10CanReflectERK13CStateManagerRK17CDamageDescriptor": ["0x77d1f0", 40],
+    "_ZNK12_GLOBAL__N_117CHealthDamageHook14GetRemainingHPERK13CStateManager": ["0x77d218", 32],
+    "_ZNK12_GLOBAL__N_117CHealthDamageHook8GetMaxHPERK13CStateManager": ["0x77d238", 36],
+    "_ZNK12_GLOBAL__N_117CHealthDamageHook7IsAliveERK13CStateManager": ["0x77d25c", 40]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZN10CEventData8AddEventERK8CEventIdi": [
+      ["0x13c", "0x214", "two ways lead there: count >= room although count + 8 <= room (64), and count >= count + 8 right after it grew to count + 8 (138): neither is possible"]
+    ]
+  }
+}

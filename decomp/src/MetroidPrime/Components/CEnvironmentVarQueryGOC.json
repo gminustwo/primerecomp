@@ -1,0 +1,7 @@
+{
+  "statics": {
+    "_ZZL10ValueEventiE8skEvents": "0x458e1b8",
+    "_ZGVZL10ValueEventiE8skEvents": "0x458e1b0"
+  },
+  "flags": ["-mno-global-merge"]
+}

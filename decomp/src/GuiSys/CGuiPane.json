@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZNK8CGuiPane4DrawERK9CGuiFrameR22CGuiRenderCommandStateRK19CGuiWidgetDrawParms": [
+      ["0x144", "0x1c0", "a blend state has at most two targets: the copy of four at a time never runs"]
+    ]
+  }
+}

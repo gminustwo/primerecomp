@@ -1,0 +1,17 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_112CAudioPlayerE": "0x2099230"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_112CAudioPlayerD2Ev": ["0x32a384", 1140],
+    "_ZN12_GLOBAL__N_112CAudioPlayerD0Ev": ["0x32a7f8", 36],
+    "_ZN12_GLOBAL__N_112CAudioPlayer9GetBufferEv": ["0x32a81c", 204],
+    "_ZN12_GLOBAL__N_112CAudioPlayer11QueueBufferEPN6NMovie7SBufferE": ["0x32a8e8", 188],
+    "_ZN12_GLOBAL__N_112CAudioPlayer4PlayElRl": ["0x32a9a4", 72],
+    "_ZN12_GLOBAL__N_112CAudioPlayer5PauseEv": ["0x32a9ec", 52],
+    "_ZN12_GLOBAL__N_112CAudioPlayer6RenderEv": ["0x32aa20", 4],
+    "_ZNK12_GLOBAL__N_112CAudioPlayer10IsFinishedEv": ["0x32aa24", 32],
+    "_ZN12_GLOBAL__N_112CAudioPlayer6UpdateENS0_6EFlushERl": ["0x32aa44", 1164],
+    "_ZN12_GLOBAL__N_15CWave6AppendEPKvmb": ["0x32aed0", 424]
+  }
+}

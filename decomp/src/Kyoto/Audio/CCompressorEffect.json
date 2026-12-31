@@ -1,0 +1,24 @@
+{
+  "functions": {
+    "_ZL15ApplyParametersRN17CCompressorEffect11SCompressorE": [
+      "0xafc00",
+      448
+    ],
+    "_ZL12CompressMonoPN17CCompressorEffect11SCompressorEPii": [
+      "0xb0740",
+      536
+    ],
+    "_ZL14CompressStereoPN17CCompressorEffect11SCompressorEPii": [
+      "0xafee0",
+      600
+    ],
+    "_ZL12CompressQuadPN17CCompressorEffect11SCompressorEPii": [
+      "0xb0140",
+      712
+    ],
+    "_ZL16CompressSurroundPN17CCompressorEffect11SCompressorEPii": [
+      "0xb0410",
+      816
+    ]
+  }
+}

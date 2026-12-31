@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "_ZZN15CModelSceneNode28SetupInstanceDataDescriptionEvEN3$_08__invokeERN16NRenderInstanced18CSerializationInfoEPKv": ["0x22566c", 136],
+    "_ZZN15CModelSceneNode28SetupInstanceDataDescriptionEvEN3$_18__invokeERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2256f4", 72],
+    "_ZZN15CModelSceneNode28SetupInstanceDataDescriptionEvEN3$_28__invokeERN16NRenderInstanced18CSerializationInfoEPKv": ["0x22573c", 68]
+  }
+}

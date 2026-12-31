@@ -1,0 +1,33 @@
+{
+  "functions": {
+    "_ZN4rstl6detail15control_emplaceIN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJobEED2Ev": [
+      "0x2c677c",
+      80
+    ],
+    "_ZN4rstl6detail15control_emplaceIN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJobEED0Ev": [
+      "0x2c67cc",
+      88
+    ],
+    "_ZN4rstl6detail15control_emplaceIN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJobEE12destroy_dataEv": [
+      "0x2c6824",
+      24
+    ],
+    "_ZN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJobD0Ev": [
+      "0x2c683c",
+      36
+    ],
+    "_ZN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJob10PerformJobEv": [
+      "0x2c6860",
+      72
+    ],
+    "_ZN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJob14PostPerformJobERN10NJobSystem11CJobManagerE": [
+      "0x2c68a8",
+      40
+    ]
+  },
+  "statics": {
+    "_ZN15NSceneNodeProxyL10sGraveyardE": "0x4577470",
+    "_ZTVN4rstl6detail15control_emplaceIN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJobEEE": "0x208fb58",
+    "_ZTVN15NSceneNodeProxy12_GLOBAL__N_120CProcessGraveyardJobE": "0x208fb80"
+  }
+}

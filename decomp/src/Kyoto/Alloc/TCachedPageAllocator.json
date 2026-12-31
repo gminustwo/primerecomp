@@ -1,0 +1,12 @@
+{
+  "dead": {
+    "_ZN20TCachedPageAllocatorIN9rstl_pool22TPooledThreadAllocatorILN10IAllocator9ECategoryE7EEEE8allocateIhEEvRPT_m": [
+      ["0xa4", "0x12c", "there were no pages when it began (seen under the lock) and only memory was asked for since: nothing to move over"],
+      ["0x184", "0x20c", "there were no pages when it began (seen under the lock) and only memory was asked for since: nothing to move over"]
+    ],
+    "_ZN20TCachedPageAllocatorIN4rstl17tracked_allocatorILN10IAllocator9ECategoryE16ELNS2_5EHintE0ELm8EEEE8allocateIhEEvRPT_m": [
+      ["0xf0", "0x178", "there were no pages when it began (seen under the lock) and only memory was asked for since: nothing to move over"],
+      ["0x1e0", "0x268", "there were no pages when it began (seen under the lock) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

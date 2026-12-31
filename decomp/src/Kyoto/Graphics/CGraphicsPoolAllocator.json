@@ -1,0 +1,244 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_110CAllocBaseE": "0x2067e68",
+    "_ZTVN12_GLOBAL__N_112CScopedAllocE": "0x2067dd8",
+    "_ZTVN12_GLOBAL__N_110CPoolAllocE": "0x2067fb8",
+    "_ZTVN12_GLOBAL__N_15CPoolE": "0x2067f58",
+    "_ZTVN12_GLOBAL__N_111CSinglePoolE": "0x2067f28",
+    "_ZTVN12_GLOBAL__N_110CBlockPoolE": "0x2068078",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_16SStatsEEE": "0x2067d78",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CPoolAllocEEE": "0x2067f88",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_111CSinglePoolEEE": "0x2067ef8",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CBlockPoolEEE": "0x2068048",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_112CScopedAllocEEE": "0x2067da8",
+    "_ZL9sInstance": "0x455d5b0",
+    "_ZL5sRefs": "0x455d5a8"
+  },
+  "functions": {
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_16SStatsEE7releaseEv": [
+      "0x101dfc",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_16SStatsEE7destroyEv": [
+      "0x101e04",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_16SStatsEED2Ev": [
+      "0x101e18",
+      16
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_16SStatsEED0Ev": [
+      "0x101e28",
+      4
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_112CScopedAllocEE7releaseEv": [
+      "0x101e2c",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_112CScopedAllocEE7destroyEv": [
+      "0x101e34",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_112CScopedAllocEED2Ev": [
+      "0x101e48",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_112CScopedAllocEED0Ev": [
+      "0x101e60",
+      56
+    ],
+    "_ZN12_GLOBAL__N_112CScopedAllocD2Ev": [
+      "0x101e98",
+      364
+    ],
+    "_ZN12_GLOBAL__N_112CScopedAllocD0Ev": [
+      "0x102004",
+      36
+    ],
+    "_ZN12_GLOBAL__N_112CScopedAlloc13GetMemoryPoolEv": [
+      "0x102028",
+      12
+    ],
+    "_ZNK12_GLOBAL__N_112CScopedAlloc13GetMemoryPoolEv": [
+      "0x102034",
+      12
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBase8CopyFromEPKvmmb": [
+      "0x102040",
+      128
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBase8ReadFromER12CInputStreammmb": [
+      "0x1020c0",
+      132
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBase4ZeroEmmb": [
+      "0x102144",
+      120
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBase4FillEmmhb": [
+      "0x1021bc",
+      140
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBase5FlushEmm": [
+      "0x102248",
+      136
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBase10InvalidateEmm": [
+      "0x1022d0",
+      96
+    ],
+    "_ZNK12_GLOBAL__N_112CScopedAlloc9GetOffsetEv": [
+      "0x102330",
+      12
+    ],
+    "_ZNK12_GLOBAL__N_112CScopedAlloc7GetSizeEv": [
+      "0x10233c",
+      16
+    ],
+    "_ZNK12_GLOBAL__N_112CScopedAlloc8GetAttrsEv": [
+      "0x10234c",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_110CAllocBase10GetContextEv": [
+      "0x102354",
+      8
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBase10GetPointerEv": [
+      "0x10235c",
+      12
+    ],
+    "_ZNK12_GLOBAL__N_112CScopedAlloc10GetPointerEv": [
+      "0x102368",
+      24
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBaseD2Ev": [
+      "0x102380",
+      56
+    ],
+    "_ZN12_GLOBAL__N_110CAllocBaseD0Ev": [
+      "0x1023b8",
+      4
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_111CSinglePoolEE7releaseEv": [
+      "0x1023bc",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_111CSinglePoolEE7destroyEv": [
+      "0x1023c4",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_111CSinglePoolEED2Ev": [
+      "0x1023d8",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_111CSinglePoolEED0Ev": [
+      "0x1023f0",
+      56
+    ],
+    "_ZN12_GLOBAL__N_111CSinglePoolD2Ev": [
+      "0x102428",
+      104
+    ],
+    "_ZN12_GLOBAL__N_111CSinglePoolD0Ev": [
+      "0x102490",
+      112
+    ],
+    "_ZN12_GLOBAL__N_111CSinglePool5AllocEmmRK17SGraphicsAllocCtxRK18SGraphicsPoolAttrs": [
+      "0x102500",
+      108
+    ],
+    "_ZN12_GLOBAL__N_111CSinglePool4FreeEmRK17SGraphicsAllocCtx": [
+      "0x10256c",
+      100
+    ],
+    "_ZN12_GLOBAL__N_15CPoolD2Ev": [
+      "0x1025d0",
+      16
+    ],
+    "_ZN12_GLOBAL__N_15CPoolD0Ev": [
+      "0x1025e0",
+      4
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CPoolAllocEE7releaseEv": [
+      "0x1025e4",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CPoolAllocEE7destroyEv": [
+      "0x1025ec",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CPoolAllocEED2Ev": [
+      "0x102600",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CPoolAllocEED0Ev": [
+      "0x102618",
+      56
+    ],
+    "_ZN12_GLOBAL__N_110CPoolAllocD2Ev": [
+      "0x102650",
+      284
+    ],
+    "_ZN12_GLOBAL__N_110CPoolAllocD0Ev": [
+      "0x10276c",
+      36
+    ],
+    "_ZN12_GLOBAL__N_110CPoolAlloc13GetMemoryPoolEv": [
+      "0x102790",
+      12
+    ],
+    "_ZNK12_GLOBAL__N_110CPoolAlloc13GetMemoryPoolEv": [
+      "0x10279c",
+      12
+    ],
+    "_ZNK12_GLOBAL__N_110CPoolAlloc9GetOffsetEv": [
+      "0x1027a8",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_110CPoolAlloc7GetSizeEv": [
+      "0x1027b0",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_110CPoolAlloc8GetAttrsEv": [
+      "0x1027b8",
+      12
+    ],
+    "_ZNK12_GLOBAL__N_110CPoolAlloc10GetPointerEv": [
+      "0x1027c4",
+      84
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CBlockPoolEE7releaseEv": [
+      "0x102818",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CBlockPoolEE7destroyEv": [
+      "0x102820",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CBlockPoolEED2Ev": [
+      "0x102834",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_110CBlockPoolEED0Ev": [
+      "0x10284c",
+      56
+    ],
+    "_ZN12_GLOBAL__N_110CBlockPoolD2Ev": [
+      "0x102884",
+      112
+    ],
+    "_ZN12_GLOBAL__N_110CBlockPoolD0Ev": [
+      "0x1028f4",
+      120
+    ],
+    "_ZN12_GLOBAL__N_110CBlockPool5AllocEmmRK17SGraphicsAllocCtxRK18SGraphicsPoolAttrs": [
+      "0x10296c",
+      248
+    ],
+    "_ZN12_GLOBAL__N_110CBlockPool4FreeEmRK17SGraphicsAllocCtx": [
+      "0x102a64",
+      132
+    ]
+  },
+  "seconds": 25
+}

@@ -1,0 +1,9 @@
+{
+  "functions": {"_ZN14NMP1AudioUtilsL19FindResourceForFileERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEE": ["0xd7b8d0", 840]},
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZN14NMP1AudioUtilsL8sStreamsE": "0x4b288e8",
+    "_ZN14NMP1AudioUtilsL14sQueuedStreamsE": "0x4b289b8",
+    "_ZN14NMP1AudioUtilsL14sStreamedFilesE": "0x20eec08"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "seconds": 20,
+  "types": {"SSwooshData": {"mActive": [0, 1]}},
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL8skRumble": "0x4b3c4b8",
+    "_ZL14skDamageFilter": "0x4b3c4d8",
+    "_ZL13skWorldFilter": "0x4b3c508",
+    "_ZL14skObjectFilter": "0x4b3c598",
+    "_ZZN19CNewFlameThrowerMP116DoCollisionCheckER13CStateManagerRN4rstl15reserved_vectorI7CSphereLi32EEEfE16skNonSolidFilter": "0x4b3c4f0",
+    "_ZGVZN19CNewFlameThrowerMP116DoCollisionCheckER13CStateManagerRN4rstl15reserved_vectorI7CSphereLi32EEEfE16skNonSolidFilter": "0x4b3c4d0"
+  }
+}

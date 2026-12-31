@@ -1,0 +1,54 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "functions": {
+    "_ZL18GetDefaultControlsv": [
+      "0x4503d0",
+      11304
+    ],
+    "_ZN12_GLOBAL__N_116SPhysicalMappingC2EiN16NControlCommands8ECommandE": [
+      "0x4567e0",
+      280
+    ],
+    "_ZN12_GLOBAL__N_118SInvertibleMappingC2ERKN4rstl12basic_stringIcNS1_11char_traitsIcEENS1_17rmemory_allocatorEEEiN16NControlCommands8ECommandE": [
+      "0x456900",
+      1184
+    ],
+    "_ZN12_GLOBAL__N_112SBothMappingC2EiiN16NControlCommands8ECommandE": [
+      "0x456da0",
+      676
+    ],
+    "_ZN12_GLOBAL__N_114SEitherMappingC2EiiN16NControlCommands8ECommandE": [
+      "0x457050",
+      676
+    ]
+  },
+  "statics": {
+    "_ZGVZN15CPlayerControls33GetPlayerControlsForControlSchemeERK14CDataEnumValueE12skNoControls": "0x457a278",
+    "_ZL10sNoControl": "0x457a280",
+    "_ZL9sControls": "0x457a290",
+    "_ZL15sCurrentSchemes": "0x457a2a0",
+    "_ZL12sNextSchemes": "0x457a2b0",
+    "_ZL15sPendingSchemes": "0x457a2c0",
+    "_ZL15sMappingSchemes": "0x457a2d0",
+    "_ZL11sContainers": "0x457a2e0",
+    "_ZL14sScriptedReals": "0x457a308",
+    "_ZL22sPreviousScriptedReals": "0x457a330",
+    "_ZL20sScriptedRealChanges": "0x457a358",
+    "_ZL16sCommandMappings": "0x457a380",
+    "_ZL9sNoSpline": "0x457a3a8",
+    "_ZZN15CPlayerControls33GetPlayerControlsForControlSchemeERK14CDataEnumValueE12skNoControls": "0x457a3e0",
+    "_ZL16sDefaultControls": "0x457a660"
+  },
+  "dead": {
+    "_ZN15CPlayerControls19SyncScriptedChangesEv": [
+      ["0x68", "0xa8", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0xd4", "0x120", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x204", "0x244", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x284", "0x2d0", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x4ec", "0x52c", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x558", "0x5a4", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

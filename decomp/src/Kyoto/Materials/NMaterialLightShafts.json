@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN20NMaterialLightShafts17get_function_descEvE6skDesc": "0x4562b30",
+    "_ZGVZN20NMaterialLightShafts17get_function_descEvE6skDesc": "0x4562b28"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

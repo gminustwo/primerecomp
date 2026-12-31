@@ -1,0 +1,11 @@
+{
+  "statics": {
+    "_ZL14skIsRegistered": "0x459ab88"
+  },
+  "functions": {
+    "_ZL13LoadElectric2R13CBuildContextR12CInputStream": [
+      "0xb71a90",
+      132
+    ]
+  }
+}

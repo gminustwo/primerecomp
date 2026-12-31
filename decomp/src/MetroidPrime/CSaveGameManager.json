@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZL9sInstance": "0x457acb8",
+    "_ZZN16CSaveGameManager12GetSignatureEvE10sSignature": "0x457acc0",
+    "_ZGVZN16CSaveGameManager12GetSignatureEvE10sSignature": "0x457acc8",
+    "_ZL12skStateNames": "0x20a31f8",
+    "_ZL16skErrorCodeNames": "0x20a3270"
+  },
+  "flags": ["-mno-global-merge"]
+}

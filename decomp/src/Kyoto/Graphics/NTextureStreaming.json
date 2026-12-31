@@ -1,0 +1,62 @@
+{
+  "statics": {
+    "_ZN17NTextureStreamingL9spManagerE": "0x455d868"
+  },
+  "functions": {
+    "_ZN17NTextureStreaming8CManagerC2Ev": [
+      "0x118ec8",
+      168
+    ],
+    "_ZN17NTextureStreaming8CManager8ShutdownEv": [
+      "0x118fd4",
+      604
+    ],
+    "_ZN17NTextureStreaming8CManagerD2Ev": [
+      "0x119230",
+      80
+    ],
+    "_ZN17NTextureStreaming8CManager4TickER19CGraphicsDevice_NVNf": [
+      "0x1192c8",
+      184
+    ],
+    "_ZN17NTextureStreaming8CManager8RegisterEP25CGraphicsTextureToken_NVNON4rstl8ncrc_ptrI18CFileSystemRequestEEONS3_10single_ptrIhNS3_18single_ptr_details14default_traitsEEEjRKNS4_I18IGraphicsPoolAllocEEjj": [
+      "0x119434",
+      476
+    ],
+    "_ZN17NTextureStreaming8CManager4FreeENS_7THandleE": [
+      "0x119670",
+      416
+    ],
+    "_ZN17NTextureStreaming8CManager13UpdateReadingEv": [
+      "0x11b104",
+      340
+    ],
+    "_ZN17NTextureStreaming8CManager21UpdateReadingCanceledEv": [
+      "0x11b258",
+      260
+    ],
+    "_ZN17NTextureStreaming8CManager19UpdateDecompressingER19CGraphicsDevice_NVN": [
+      "0x11b35c",
+      492
+    ],
+    "_ZN17NTextureStreaming8CManager27UpdateDecompressingCanceledEv": [
+      "0x11b548",
+      280
+    ],
+    "_ZN17NTextureStreaming8CManager14UpdateBlendingER19CGraphicsDevice_NVNf": [
+      "0x11b660",
+      516
+    ],
+    "_ZN17NTextureStreaming8CManager7RecycleERNS_6SEntryE": [
+      "0x11bb78",
+      136
+    ],
+    "_ZN17NTextureStreaming13SDecompressor3RunEPv": [
+      "0x119950",
+      636
+    ]
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

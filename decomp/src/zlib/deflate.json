@@ -1,0 +1,12 @@
+{
+  "statics": {
+    "configuration_table": "0x20d6b68"
+  },
+  "functions": {
+    "deflate_stored": ["0xb62cf0", 832],
+    "deflate_fast": ["0xb63030", 1628],
+    "deflate_slow": ["0xb63690", 2060],
+    "fill_window": ["0xb63ea0", 704],
+    "longest_match": ["0xb64160", 616]
+  }
+}

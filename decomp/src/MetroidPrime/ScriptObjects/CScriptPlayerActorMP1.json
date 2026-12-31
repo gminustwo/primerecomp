@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZNK21CScriptPlayerActorMP113GetRenderSuitERK13CStateManagerN15CPlayerStateMP111EPlayerSuitE": [
+      ["0x28", "0x48", "only with the Fusion Suit, and IsRenderFusionSuit always says false in this game: take this entry out when that changes"]
+    ]
+  }
+}

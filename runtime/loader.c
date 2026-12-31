@@ -203,7 +203,11 @@ void loader_load(const char *exefs) {
     for (unsigned i = 0; i < GAME_NMODULES; i++) {
         Module *m = &g_modules[g_nmodules++];
         m->name = mods[i].name;
-        snprintf(path, sizeof path, "%s/%s", exefs, m->name);
+        // the game built from its decompiled source (decomp/, tools/decomp_main.py) stands next to the player's own main
+        snprintf(path, sizeof path, "%s/%s.decomp", exefs, m->name);
+        FILE *f = i == 0 ? fopen(path, "rb") : NULL;
+        if (f) fclose(f), LOG("[decomp] the game runs its decompiled code\n");
+        else snprintf(path, sizeof path, "%s/%s", exefs, m->name);
         load_nso(m, path, mods[i].base);
     }
     const char *patch[64];

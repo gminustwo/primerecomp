@@ -1,0 +1,33 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "types": {
+    "CPlayerStateMP1": {
+      "mCurrentBeam": [
+        0,
+        3
+      ]
+    }
+  },
+  "statics": {
+    "_ZL12kChargeShake": "0x1d20ac0",
+    "_ZL12skFluidColor": "0x1d20b30",
+    "_ZL14kChargeRumbles": "0x4b23558",
+    "_ZL12kEmptySounds": "0x4b23598",
+    "_ZL13skSolidFilter": "0x4b235d8",
+    "_ZL11skAimFilter": "0x4b235f0",
+    "_ZL20skAimCollisionFilter": "0x4b237c8",
+    "_ZL14kDefaultTiming": "0x4b23608",
+    "_ZL16kPowerBeamTiming": "0x4b23648",
+    "_ZL15kWaveBeamTiming": "0x4b23688",
+    "_ZL14kIceBeamTiming": "0x4b236c8",
+    "_ZL17kPlasmaBeamTiming": "0x4b23708",
+    "_ZL13kThermalFlags": "0x4b23728",
+    "_ZL10kHandFlags": "0x4b23768",
+    "_ZL13kToBeamSounds": "0x4b23788",
+    "_ZL15kFromBeamSounds": "0x4b237a8",
+    "_ZL26skCharacterCollisionFilter": "0x4b23858",
+    "_ZL22skSolidCollisionFilter": "0x4b238e8"
+  }
+}

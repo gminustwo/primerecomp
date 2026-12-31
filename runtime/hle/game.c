@@ -42,58 +42,6 @@ uint32_t rt_sim_step_bits(int negative) {
     return negative ? b | 0x80000000u : b;
 }
 
-// CExplosionMP1::Think's step for an effect made for a 60 Hz clock (tools/patches.py, 0x7000d0e494 `fmov d1, x9`): with
-// its weapon's FC60 flag (of the player's shots only Ice, Missile and Super Missile: SamGunFxMP1.pak) the explosion's
-// effect advances by a fixed (double)(float)1/60 a tick instead of the tick's dt - at 240 ticks a second it played out
-// 4 times too fast (issue #187: Ice Beam and missile impacts gone at once). d1 = the tick's step, as a double: bit for
-// bit the game's 1/60 at 60 and 30 fps.
-uint64_t rt_explosion_step(void) {
-    uint32_t sb = rt_sim_step_bits(0);
-    float s;
-    memcpy(&s, &sb, 4);
-    double d = s;
-    uint64_t r;
-    memcpy(&r, &d, 8);
-    return r;
-}
-
-// CPlayerMP1::GetDampedClampedVelocityWR's air drag (tools/patches.py, 0x7000cee3ec `fmul s8, s0, s1`): s0 = Samus'
-// horizontal speed / her mass, s1 = 3.5 - the speed she loses this tick in the air after a jump, which the game takes
-// per tick. Times the tick's share of 1/60 s, as the function's other friction is (dt * 60): at 120 she slowed twice
-// as fast as at 60 and running jumps fell short - 9.8 units instead of 12.2 (issue #12). Exactly the game's at 60.
-void rt_air_drag(Cpu *c) {
-    float a, b, r;
-    uint32_t ab = (uint32_t)c->v[0], bb = (uint32_t)c->v[1], sb = rt_sim_step_bits(0);
-    memcpy(&a, &ab, 4);
-    memcpy(&b, &bb, 4);
-    r = a * b;
-    if (sb != 0x3c888889u) {  // (not 1/60: the 90 to 240 fps step)
-        float step;
-        memcpy(&step, &sb, 4);
-        r *= step * 60.0f;
-    }
-    uint32_t rb;
-    memcpy(&rb, &r, 4);
-    c->v[8] = (__uint128_t)rb;
-}
-
-// CPlayerMP1::GetActualBallMaxVelocity(mgr, dt) (tools/patches.py, 0x7000cf1a10 `fmul s3, s2, s8`): the ball camera's
-// estimate of the Morph Ball's top speed (CBallCameraMP1::UpdatePlayerMovement), max + friction - friction * mass *
-// max / (acceleration * dt) - a formula for the game's 1/60 s tick. The ball's own physics scale their friction by
-// dt * 60, so its real top speed is the same at any frame rate, but the estimate fell with dt: underwater
-// (acceleration 8000, friction 0.25, max 15, mass 200) from 9.625 at 60 to 4.000001 at 120, and the camera divides the
-// ball's speed above 4 by (estimate - 4) - its distance and spring jumped every tick (issue #105: the camera shaking in
-// Morph Ball underwater, only at 120). s3 = acceleration (s2) times 1/60: bit for bit the game's at 60 (its dt is
-// 0x3c888889 there), the same estimate at any frame rate.
-void rt_ball_top_speed(Cpu *c) {
-    float a, r;
-    uint32_t ab = (uint32_t)c->v[2], rb;
-    memcpy(&a, &ab, 4);
-    r = a * (1.0f / 60.0f);
-    memcpy(&rb, &r, 4);
-    c->v[3] = (__uint128_t)rb;
-}
-
 // Model detail (Video tab "Model detail", LARECOMP_MODEL_DETAIL=0/1/2; issue #126). The game draws each model at one
 // of up to four levels of detail, 0 the most detailed, picked as it's drawn (CRenderModel::PickLodLevel / -Levels and
 // their callers) from the NModelLod::CPickParams of the render pass's CSceneRenderContext (+0x91c) - the main view, the
@@ -114,8 +62,7 @@ int rt_model_detail(void) {
     return d < DETAIL_ORIGINAL || d >= DETAIL_COUNT ? DETAIL_ORIGINAL : d;
 }
 
-void rt_lod_params(Cpu *c) {
-    uint64_t p = c->x[19] + 0x91c;
+void rt_lod_params(uint64_t p) {
     int d = rt_model_detail();
     uint32_t n = LD32(p + 0x30);
     float was[4] = {ldf(p + 0x34), ldf(p + 0x38), ldf(p + 0x3c), ldf(p + 0x48)}, f;
@@ -146,13 +93,10 @@ void rt_tick_body(void) {
     float step;
     memcpy(&step, &b, 4);
     g_sim_ns += (uint64_t)(step * 1e9f);
+    g_tick_passes++;
 }
 uint64_t game_ticks_total(void) { return g_ticks_total; }
 uint64_t game_sim_ns(void) { return g_sim_ns; }  // the game time the simulation has advanced
-unsigned rt_tick_pass(void) {
-    g_tick_passes++;
-    return rt_sim_step_bits(1);
-}
 
 // CGameArchitectureSupport::Update adds the time its frame took, but at most what this returns, then runs one tick
 // per whole tick of time it has (0x70003c8234). The game's own limit is one tick: a frame slower than 1/60 s put the
@@ -162,7 +106,7 @@ unsigned rt_tick_pass(void) {
 // takes off or adds is carried to the next frame, so a frame rate a little under the one picked (200 at 240) still
 // runs at full speed - before, each frame lost its extra time (200 at 240: 83% speed). (s8 is the time measured; set
 // to the result too, as the game takes the smaller of the two.) LARECOMP_MAX_TICKS=1: the game's own limit.
-static unsigned frame_time(Cpu *c) {
+static float frame_time(float el) {
     static int env_max = -1;
     static float carry;  // the time snapping left out (or put in) so far
     if (env_max < 0) {
@@ -170,8 +114,7 @@ static unsigned frame_time(Cpu *c) {
         env_max = e && atoi(e) >= 1 ? atoi(e) : 0;
     }
     int fps = game_frame_rate(), max_ticks = env_max ? env_max : fps > 60 ? 3 * fps / 60 : 3;
-    float tick, el, t;
-    memcpy(&el, &c->v[8], 4);
+    float tick, t;
     uint32_t tb = rt_sim_step_bits(0);
     memcpy(&tick, &tb, 4);
     if (!(el >= 0)) el = tick, carry = 0;  // (NaN, a clock going back)
@@ -179,10 +122,7 @@ static unsigned frame_time(Cpu *c) {
     t = n >= 1 && fabsf(x - n * tick) < 0.25f * tick ? n * tick : x > 0 ? x : 0;
     carry = x - t;
     if (t > max_ticks * tick) t = max_ticks * tick, carry = 0;
-    uint32_t b;
-    memcpy(&b, &t, 4);
-    c->v[8] = (__uint128_t)b;
-    return b;
+    return t;
 }
 
 // The update thread's work per frame (the FPS overlay: runtime/nvn/vulkan/exec.c vk_pace_frame): its time between
@@ -190,7 +130,7 @@ static unsigned frame_time(Cpu *c) {
 static _Atomic uint64_t g_update_busy_ns;
 uint64_t game_update_busy_ns(void) { return g_update_busy_ns; }
 
-unsigned rt_frame_step(Cpu *c) {
+float rt_frame_step(float el) {
     static __thread bool perf_core;  // (the game's update runs on this thread: on a performance core, platform.h)
     if (!perf_core) perf_core = true, plat_thread_perf_core(PLAT_PERF_GAME);
     {
@@ -211,9 +151,7 @@ unsigned rt_frame_step(Cpu *c) {
         KThread *t = kernel_current_thread();
         LOG("[pace] the game's update runs on thread %x\n", t ? t->handle : 0);
     }
-    float el;
-    memcpy(&el, &c->v[8], 4);
-    unsigned r = frame_time(c);
+    float r = frame_time(el);
     extern uint64_t renderer_present_count(void);
     if (from >= 0 && left > 0 && (long)renderer_present_count() >= from) {
         left--;
@@ -293,7 +231,7 @@ int rt_skip_cinematics(void) {  // (CCameraManager::CheckForCinematicSkip: tools
 // handing back. The camera already made keeps its own (CGameCameraMP1: +0x25c the FOV now, +0x280 / +0x284 an
 // interpolation's start / target, +0x278 its time left, +0x270 bit 0 "changed"): that one is set as well while it's
 // the current camera and not interpolating, unless the game aimed it somewhere of its own.
-#define FP_FOV_DEFAULT (MAIN_BASE + 0x20e7a70)
+#define FP_FOV_DEFAULT guest_sym("_ZN17CCameraManagerMP115sFirstPersonFOVE")
 static uint64_t g_player_seen;  // the frame the player last updated (rt_player_frame; 0: not yet)
 
 int rt_fov(void) {  // (LARECOMP_FOV: test override)
@@ -451,45 +389,7 @@ static GuestFn g_inventory_draw;
 static void rt_inventory_draw(Cpu *c);
 static void rt_camera_behavior(Cpu *c);
 
-// Shots in water at 90 and 120 fps. CGameProjectileMP1::UpdateProjectileMovement(dt) moves a projectile - Samus' beams
-// and missiles, enemies' shots - by advancing its weapon (CProjectileWeapon::Update, a virtual call: 0x7001018ad8) by
-// dt, or while it's in water (+0x3f8 bit 2) by 37.5 * dt * dt: Metroid Prime's slowdown under water, 0.625 * dt at
-// the 1/60 s step it was made for. At 1/120 that's 0.3125 * dt - half the speed again - and at 1/90 0.42 * dt, so
-// shots crawled under water (a player's report, 2026-11-07: "beam shots / enemy shots travelled incredibly slowly").
-// That call gets 37.5 * dt / 60 instead: 0.625 * dt at every rate. At 60 it's left alone (the game's own).
-// (debug) LARECOMP_SHOT_LOG=1: each shot's position and the game time, as it moves ("[shot]"); 2: every shot moves as
-// in water (the speed checked at any rate without water); 3: as 2 with the game's own 37.5 * dt * dt.
 static float ldf(uint64_t a) { float f; memcpy(&f, (const void *)(uintptr_t)a, 4); return f; }
-static GuestFn g_weapon_update;
-static void rt_weapon_update(Cpu *c) {
-    static int dbg = -1;
-    if (dbg < 0) dbg = getenv("LARECOMP_SHOT_LOG") ? atoi(getenv("LARECOMP_SHOT_LOG")) : 0;
-    uint64_t proj = c->x[20];
-    bool moving = c->x[30] == MAIN_BASE + 0x1018adc && GUEST_PTR_OK(proj);  // (from UpdateProjectileMovement)
-    if (moving && ((LD8(proj + 0x3f8) & 4) || dbg >= 2) && (rt_sim_step_bits(0) != 0x3c888889u || dbg >= 2)) {
-        float dt;
-        uint32_t b = (uint32_t)c->v[8];  // (its dt, kept in s8 across the call)
-        memcpy(&dt, &b, 4);
-        double use = (double)(dbg == 3 ? 37.5f * dt * dt : 37.5f * dt / 60.0f);
-        uint64_t u;
-        memcpy(&u, &use, 8);
-        c->v[0] = (__uint128_t)u;
-    }
-    g_weapon_update(c);
-    static int nlog;
-    if (dbg && moving && nlog < 400) {
-        nlog++;
-        Cpu *saved = malloc(sizeof *saved);
-        *saved = *c;
-        c->x[0] = proj;
-        guest_call(c, guest_sym("_ZNK9CActorMP112GetTransformEv"));
-        uint64_t m = c->x[0];
-        LOG("[shot] %llx t %.4f s at %.3f %.3f %.3f water %d\n", (unsigned long long)proj, game_sim_ns() / 1e9,
-            ldf(m + 0xc), ldf(m + 0x1c), ldf(m + 0x2c), (LD8(proj + 0x3f8) >> 2) & 1);
-        *c = *saved;
-        free(saved);
-    }
-}
 
 // ---- Impulse triggers at 90 and 120 fps (Hall of the Elders: the statue's throw falls short at 90)
 // A trigger with an impulse force (+0x24c > 0, +0x250 bit 13: the "kick" boxes that carry the Morph Ball along the
@@ -945,8 +845,8 @@ static void rt_gen_update(Cpu *c) {
 }
 
 static void rt_muzzle_start(Cpu *c) {
-    bool ours = c->x[30] == MAIN_BASE + 0xca2ff4;  // (from CGunWeaponMP1::Fire, a normal shot: the weapon in x20)
-    if (ours) g_muzzle_mod = c->x[0], g_muzzle_weapon = c->x[20];
+    bool ours = true;
+    g_muzzle_mod = c->x[0];
     g_muzzle_start(c);
     if (ours) muzzle_log("flash started");
 }
@@ -978,7 +878,8 @@ static void rt_beam_fire(Cpu *c) {
 // frame, the draws on the render thread too, gets the smooth value). At 60 nothing changes. (Fl4sh's "FPS Dynamic"
 // Switch mods do the same.) LARECOMP_RENDER_CLOCK=0: the game's own; (debug) LARECOMP_RENDER_CLOCK_LOG=1: that clock
 // and the time since the first frame, every 2 s ("[clock]").
-#define RENDER_TIMINGS (MAIN_BASE + 0x459cc10)
+extern uint64_t guest_table(const char *name);  // (runtime/hle/decomp.c)
+#define RENDER_TIMINGS guest_table("reprimed_render_timings")
 static GuestFn g_update_render_state;
 static void render_clock_log(void) {
     static int log = -1;
@@ -1068,12 +969,6 @@ void game_hooks_init(void) {  // (each boot, after dispatch_init)
         }
         CROSSHAIRS(CROSSHAIR_HOOK)
         chooked = true;
-    }
-    {
-        uint64_t w = guest_sym("_ZN17CProjectileWeapon6UpdateEd");
-        static bool whooked;
-        g_weapon_update = dispatch_lookup(w);
-        if (g_weapon_update && !whooked) hle_override(w, rt_weapon_update, "CProjectileWeapon::Update"), whooked = true;
     }
     uint64_t a = guest_sym("_ZN13CGameIOWinMP110FrameBeginER18CArchitectureQueue");
     static bool hooked;
@@ -1457,10 +1352,10 @@ void rt_debug_autosave(Cpu *c) {
 uint64_t g_world_state;  // (the running world's CWorldStateMP1)
 // (each gameplay frame: the world state in x0, the current area's id in x1 / x2 - the play log's room,
 // runtime/hle/playlog.c)
-void rt_world_state(Cpu *c) {
-    g_world_state = c->x[0];
+void rt_world_state(uint64_t state, uint64_t lo, uint64_t hi) {
+    g_world_state = state;
     extern void playlog_area(uint64_t lo, uint64_t hi);
-    playlog_area(c->x[1], c->x[2]);
+    playlog_area(lo, hi);
 }
 
 // ---- (debug) areas

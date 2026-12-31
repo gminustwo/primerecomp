@@ -1,0 +1,7 @@
+{
+  "statics": {
+    "_ZZN18NGameInstanceState11CBuddyState10BuddyStateE15CValueVersionIdIjjtLj16ELj16EEE5sNone": "0x457a000",
+    "_ZGVZN18NGameInstanceState11CBuddyState10BuddyStateE15CValueVersionIdIjjtLj16ELj16EEE5sNone": "0x4579fb8"
+  },
+  "flags": ["-mno-global-merge"]
+}

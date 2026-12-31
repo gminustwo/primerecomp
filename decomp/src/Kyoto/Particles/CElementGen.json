@@ -1,0 +1,18 @@
+{
+  "statics": {
+    "_ZL12sInitialized": "0x4575aa8"
+  },
+  "functions": {
+    "_ZL14SpawnKeyframedRN10NEvaluator11CVarContextEPKN4rstl6vectorI24CSpawnSystemKeyframeInfoNS2_17tracked_allocatorILN10IAllocator9ECategoryE15ELNS6_5EHintE0ELm8EEEEEPv": [
+      "0x24dd5c",
+      192
+    ]
+  },
+  "dead": {
+    "_ZN11CElementGen24TrimParticleChildSystemsEv": [
+      ["0xc0", "0xd0", "items only move to places that are empty or were moved from before: nothing there to destroy"],
+      ["0x100", "0x114", "items only move to places that are empty or were moved from before: nothing there to destroy"],
+      ["0x178", "0x18c", "items only move to places that are empty or were moved from before: nothing there to destroy"]
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "dead": {
+    "_ZN20NCameraInterpolation18SInterpolationData21CreateNoInterpolationEv": [
+      ["0x258", "0x260", "the optional was made empty right before: nothing in it"],
+      ["0x27c", "0x2d4", "the optional was made empty right before: nothing in it"],
+      ["0x2dc", "0x3b8", "the optional was made empty right before: nothing in it"],
+      ["0x3c4", "0x410", "the optional was made empty right before: nothing in it"],
+      ["0x41c", "0x428", "the optional was made empty right before: nothing in it"]
+    ],
+    "_ZN20NCameraInterpolation18SInterpolationData27CreateStandardInterpolationEv": [
+      ["0x2e0", "0x2e8", "the optional was made empty right before: nothing in it"],
+      ["0x304", "0x30c", "the optional was made empty right before: nothing in it"],
+      ["0x30c", "0x35c", "the optional was made empty right before: nothing in it"],
+      ["0x364", "0x440", "the optional was made empty right before: nothing in it"],
+      ["0x44c", "0x498", "the optional was made empty right before: nothing in it"],
+      ["0x4a4", "0x4b0", "the optional was made empty right before: nothing in it"]
+    ],
+    "_ZN20NCameraInterpolation18SInterpolationData28CreateResetSelfInterpolationEv": [
+      ["0x2e4", "0x2ec", "the optional was made empty right before: nothing in it"],
+      ["0x308", "0x310", "the optional was made empty right before: nothing in it"],
+      ["0x310", "0x360", "the optional was made empty right before: nothing in it"],
+      ["0x368", "0x444", "the optional was made empty right before: nothing in it"],
+      ["0x450", "0x49c", "the optional was made empty right before: nothing in it"],
+      ["0x4a8", "0x4b4", "the optional was made empty right before: nothing in it"]
+    ]
+  }
+}

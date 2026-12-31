@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN20NMaterialMorphSprite17get_function_descEvE6skDesc": "0x4562b58",
+    "_ZGVZN20NMaterialMorphSprite17get_function_descEvE6skDesc": "0x4562b50"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

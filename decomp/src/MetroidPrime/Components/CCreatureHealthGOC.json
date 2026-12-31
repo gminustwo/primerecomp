@@ -1,0 +1,6 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL19skDamageTypeEffects": "0x458ab58"
+  }
+}

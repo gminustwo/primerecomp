@@ -1,0 +1,8 @@
+{
+  "statics": {
+    "_ZL12sInitialized": "0x2129a5c"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

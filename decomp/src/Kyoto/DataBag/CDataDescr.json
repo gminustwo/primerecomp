@@ -1,0 +1,11 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "dead": {
+    "_ZNK20CDataListDescription12LoadInstanceEPK17CStringHashedCaseR11CDataStream": [
+      ["0x164", "0x1a4", "a list of the object that is just being made (count 0): nothing to move over"],
+      ["0x1b4", "0x1fc", "a list of the object that is just being made (count 0): nothing to move over"]
+    ]
+  }
+}

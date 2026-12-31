@@ -1,0 +1,15 @@
+{
+  "statics": {
+    "_ZL11skNoLocator": "0x4b2aaf8",
+    "_ZZN9NParticleL18DefaultUpdateFlagsEvE7skFlags": "0x459cf4c",
+    "_ZGVZN9NParticleL18DefaultUpdateFlagsEvE7skFlags": "0x459cf88"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "dead": {
+    "_ZN12CAnimDataMP124ConnectUserEventCallbackERK9TFunctorRIvJR13CStateManagerRK16CInt32POINodeMP114EUserEventTypeKfEES2_": [
+      ["0xb8", "0x114", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ]
+  }
+}

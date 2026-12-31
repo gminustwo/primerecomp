@@ -1,0 +1,3 @@
+#include "MetroidPrime/Components/ISaveSlot_GameTypeSpecificGOC.hpp"
+
+COMPONENT_INTERFACE_SOURCE(ISaveSlot_GameTypeSpecificGOC, 0x257a5c9a)

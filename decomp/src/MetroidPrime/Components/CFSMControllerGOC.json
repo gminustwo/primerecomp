@@ -1,0 +1,11 @@
+{
+  "dead": {
+    "_ZN17CFSMControllerGOC18ResetForGenerationER13CStateManagerRKN11NGeneration16SGenerateOptionsE": [
+      ["0x28", "0x70", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ],
+    "_ZN17CFSMControllerGOC5ResetER13CStateManagerRKN12NResetObject13SResetContextE": [
+      ["0x28", "0x64", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0x74", "0x8c", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ]
+  }
+}

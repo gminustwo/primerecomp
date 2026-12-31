@@ -1,0 +1,39 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_110CExtractorE": "0x20990a0",
+    "_ZTVN12_GLOBAL__N_113CStreamReaderE": "0x2099148",
+    "_ZN12_GLOBAL__N_115skDummyFileNameE": "0x45776f8",
+    "_ZN12_GLOBAL__N_19skNoTrackE": "0x4577710"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_110CExtractorD2Ev": ["0x327dec", 316],
+    "_ZN12_GLOBAL__N_110CExtractorD0Ev": ["0x327f28", 36],
+    "_ZNK12_GLOBAL__N_110CExtractor13IsInitializedEv": ["0x327f4c", 8],
+    "_ZNK12_GLOBAL__N_110CExtractor13GetTrackCountEv": ["0x327f54", 8],
+    "_ZNK12_GLOBAL__N_110CExtractor14GetTrackConfigEi": ["0x327f5c", 12],
+    "_ZNK12_GLOBAL__N_110CExtractor12GetTrackTypeEi": ["0x327f68", 48],
+    "_ZNK12_GLOBAL__N_110CExtractor12GetTrackNameEi": ["0x327f98", 44],
+    "_ZNK12_GLOBAL__N_110CExtractor16GetTrackDurationEi": ["0x327fc4", 48],
+    "_ZNK12_GLOBAL__N_110CExtractor15GetTrackBitRateEi": ["0x327ff4", 48],
+    "_ZNK12_GLOBAL__N_110CExtractor13GetTrackWidthEi": ["0x328024", 48],
+    "_ZNK12_GLOBAL__N_110CExtractor14GetTrackHeightEi": ["0x328054", 48],
+    "_ZNK12_GLOBAL__N_110CExtractor17GetTrackFrameRateEi": ["0x328084", 48],
+    "_ZNK12_GLOBAL__N_110CExtractor20GetTrackChannelCountEi": ["0x3280b4", 48],
+    "_ZNK12_GLOBAL__N_110CExtractor18GetTrackSampleRateEi": ["0x3280e4", 48],
+    "_ZN12_GLOBAL__N_110CExtractor14GetSampleTrackEv": ["0x328114", 64],
+    "_ZN12_GLOBAL__N_110CExtractor11IsSampleDueEl": ["0x328154", 152],
+    "_ZN12_GLOBAL__N_110CExtractor10ReadSampleEPN6NMovie7SBufferE": ["0x3281ec", 136],
+    "_ZN12_GLOBAL__N_110CExtractor7AdvanceEN6NMovie5ELoopE": ["0x328274", 108],
+    "_ZN12_GLOBAL__N_110CExtractor7IsAtEndEv": ["0x3282e0", 48],
+    "_ZN12_GLOBAL__N_113CStreamReaderD2Ev": ["0x328310", 56],
+    "_ZN12_GLOBAL__N_113CStreamReaderD0Ev": ["0x328348", 84],
+    "_ZN12_GLOBAL__N_113CStreamReader4OpenEPKcPPv": ["0x32839c", 172],
+    "_ZN12_GLOBAL__N_113CStreamReader6ReadAtEPvlS1_m": ["0x328448", 116],
+    "_ZN12_GLOBAL__N_113CStreamReader5CloseEPv": ["0x3284bc", 68],
+    "_ZN12_GLOBAL__N_113CStreamReader7GetSizeEPvPl": ["0x328500", 44],
+    "_ZN12_GLOBAL__N_110CExtractor10InitializeEPv": ["0x327690", 1884]
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

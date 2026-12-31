@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZN14NRenderTargetsL10sAllocatorE": "0x455d870"
+  },
+  "functions": {
+    "_ZN14NRenderTargets16CTargetAllocator5AllocEPKNS_13SAllocRequestEjPN4rstl8ncrc_ptrI21CGraphicsTextureTokenEE": ["0x11e28c", 1584],
+    "_ZN14NRenderTargets16CTargetAllocatorD1Ev": ["0x11ee00", 524],
+    "_ZN14NRenderTargets16CTargetAllocatorD2Ev": ["0x11ee00", 524]
+  }
+}

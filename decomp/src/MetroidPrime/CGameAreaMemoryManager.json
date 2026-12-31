@@ -1,0 +1,36 @@
+{
+  "statics": {
+    "_ZTVN22CGameAreaMemoryManager20CDeleteAllocatorsJobE": "0x209f5f0",
+    "_ZTVN4rstl6detail15control_emplaceIN22CGameAreaMemoryManager20CDeleteAllocatorsJobEEE": "0x209f5c8"
+  },
+  "functions": {
+    "_ZN22CGameAreaMemoryManager20CDeleteAllocatorsJob10PerformJobEv": [
+      "0x3d9fb0",
+      496
+    ],
+    "_ZN22CGameAreaMemoryManager20CDeleteAllocatorsJob14PostPerformJobERN10NJobSystem11CJobManagerE": [
+      "0x3da1a0",
+      40
+    ],
+    "_ZN22CGameAreaMemoryManager20CDeleteAllocatorsJobD2Ev": [
+      "0x3d9f30",
+      60
+    ],
+    "_ZN22CGameAreaMemoryManager20CDeleteAllocatorsJobD0Ev": [
+      "0x3d9f6c",
+      68
+    ],
+    "_ZN4rstl6detail15control_emplaceIN22CGameAreaMemoryManager20CDeleteAllocatorsJobEED2Ev": [
+      "0x3d9df4",
+      112
+    ],
+    "_ZN4rstl6detail15control_emplaceIN22CGameAreaMemoryManager20CDeleteAllocatorsJobEED0Ev": [
+      "0x3d9e64",
+      120
+    ],
+    "_ZN4rstl6detail15control_emplaceIN22CGameAreaMemoryManager20CDeleteAllocatorsJobEE12destroy_dataEv": [
+      "0x3d9edc",
+      84
+    ]
+  }
+}

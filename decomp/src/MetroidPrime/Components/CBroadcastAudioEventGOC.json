@@ -1,0 +1,22 @@
+{
+  "functions": {
+    "_ZN12_GLOBAL__N_115CCollectVisitor5VisitE15CValueVersionIdIjjtLj16ELj16EE": [
+      "0x5f122c",
+      360
+    ]
+  },
+  "dead": {
+    "_ZN23CBroadcastAudioEventGOC23ConnectListenerCallbackEv": [
+      ["0x68", "0x7c", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"],
+      ["0x7c", "0x9c", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ],
+    "_ZN23CBroadcastAudioEventGOC26OnAction_StartBroadcastingER13CStateManagerRK10CScriptMsg": [
+      ["0x80", "0x94", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"],
+      ["0x94", "0xb4", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ],
+    "_ZN23CBroadcastAudioEventGOC27ConnectAreaFunctorsInternalER13CStateManager": [
+      ["0x80", "0x94", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"],
+      ["0x94", "0xb4", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ]
+  }
+}

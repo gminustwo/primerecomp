@@ -38,38 +38,33 @@ static void refill(uint64_t ps, int item) {
 }
 
 // ---- Infinite energy
-// Damage takes the energy off in CStateManagerGameLogicMP1::ApplyLocalDamage: the damagee's CHealthInfo from its
-// virtual HealthInfo (for Samus CPlayerMP1::HealthInfo: the player state's +0x0c), less the damage; Samus dies when it
-// reaches 0. A virtual call goes through dispatch, so the runtime steps in there (hle_override): called from
-// ApplyLocalDamage (its return address) with the cheat on, HealthInfo hands over a stand-in with plenty of energy
-// instead of Samus' own. The hit still lands - the flash, the sound, the knockback - and her energy stays where it was,
-// even for a hit bigger than it. Everything else that asks (the HUD, ApplyDamage before and after) gets her own.
-// cheats_frame also keeps the energy full, for anything that takes it off some other way.
-#define APPLY_LOCAL_DAMAGE_RET (MAIN_BASE + 0xc62dd4)  // (ApplyLocalDamage, just after its call to the damagee's HealthInfo)
-static GuestFn g_health_info;
+// Damage takes the energy off in CStateManagerGameLogicMP1::ApplyLocalDamage: the damagee's CHealthInfo, less the
+// damage; Samus dies when it reaches 0. With the cheat on, that function gets a stand-in with plenty of energy instead
+// of Samus' own (reprimed_player_hit in decomp/include/Reprimed.hpp). The hit still lands - the flash, the sound, the
+// knockback - and her energy stays where it was, even for a hit bigger than it. Everything else that asks (the HUD,
+// ApplyDamage before and after) gets her own. cheats_frame also keeps the energy full, for anything that takes it off
+// some other way.
 static float *g_stand_in;  // (guest memory: the game writes the reduced energy there)
 
 RT_ON_RESET(cheats_reset) { g_stand_in = NULL; }
 
 _Atomic unsigned g_player_hits;  // hits on Samus (runtime/hle/achievements.c: Meta Ridley's challenge), the cheat on or off
 
-static void rt_player_health_info(Cpu *c) {
-    uint64_t from = c->x[30];
-    g_health_info(c);
-    if (from == APPLY_LOCAL_DAMAGE_RET) atomic_fetch_add(&g_player_hits, 1);
-    if (!g_settings.inf_energy || from != APPLY_LOCAL_DAMAGE_RET || !GUEST_PTR_OK(c->x[0] & ~7ull)) return;  // (+0xc)
+uint64_t cheats_player_hit(uint64_t health) {  // (Samus' CHealthInfoMP1; the one to take the damage from)
+    atomic_fetch_add(&g_player_hits, 1);
+    if (!g_settings.inf_energy) return health;
     if (!g_stand_in) g_stand_in = hle_alloc(16);
-    const float *own = (const float *)(uintptr_t)c->x[0];
+    const float *own = (const float *)(uintptr_t)health;
     g_stand_in[0] = 10000.0f;  // (small enough that a 0.01 tick of heat damage still counts as a hit: float steps)
     g_stand_in[1] = own[1];
-    c->x[0] = (uint64_t)(uintptr_t)g_stand_in;
+    return (uint64_t)(uintptr_t)g_stand_in;
 }
 
 // ---- Unlock Hard difficulty (issue #64)
 // The new-game Difficulty screen lists Hard once the game has been finished. The ending (CScriptSpecialFunctionMP1)
 // makes gallery item 60 selectable (NGalleryItemsMP1 0x3c, "Metroid Prime completed": CSystemStateMP1::
 // IsMetroidPrimeCompleted); the game copies its gallery items into the shared option store (CGameOptions, an enum
-// option each: CGameOptionsMP1::PushToBaseGameOptions, whose table at MAIN + 0x4b22fd8 has their keys at +0x1a8 and
+// option each: CGameOptionsMP1::PushToBaseGameOptions, whose table (skGalleryItems) has their keys and
 // the state values at +0x14c: 0 locked, 1 new, 2 seen) and saves the store; the title menus' scripts read item 60 there.
 // With the cheat on, on the title menus (CFrontEndManagerGOC::Think, called through a pointer: hle_override) item 60
 // still locked in the store becomes "seen": Hard is listed, without the game's "Hard Mode Unlocked!" message (that's
@@ -77,7 +72,7 @@ static void rt_player_health_info(Cpu *c) {
 // (on the save slot screen), as after a real finish: Hard stays once the cheat is off, and the game counts as finished
 // once - finishing it on Normal later takes the ending's already-finished branch (no item 59, the first finish's Extras
 // unlock). Checked with a 100% save that never finished: no Hard before; Hard listed with it, and after it was off.
-#define GALLERY_TABLE (MAIN_BASE + 0x4b22fd8)
+uint64_t guest_table(const char *name);  // (runtime/hle/decomp.c)
 enum { GALLERY_COMPLETED = 60, GALLERY_LOCKED = 0, GALLERY_SEEN = 2 };
 static GuestFn g_frontend_think;
 
@@ -88,10 +83,10 @@ static void rt_frontend_think(Cpu *c) {  // CFrontEndManagerGOC::Think(this, CSt
     // (CStateManager::GameState: the CGameState; its +0xffb18 the option store, as CGameOptionsAccessorGOC reads it)
     uint64_t p = GUEST_PTR_OK(sm) ? LD64(sm + 8) : 0, gs = GUEST_PTR_OK(p) ? LD64(p + 8) : 0;
     uint64_t opts = GUEST_PTR_OK(gs) ? LD64(gs + 0xffb18) : 0;
-    uint64_t key = GALLERY_TABLE + 0x1a8 + 4 * GALLERY_COMPLETED, locked = GALLERY_TABLE + 0x14c + 4 * GALLERY_LOCKED,
-             seen = GALLERY_TABLE + 0x14c + 4 * GALLERY_SEEN;
+    uint64_t items = guest_table("reprimed_gallery_items"), states = guest_table("reprimed_gallery_states");
+    uint64_t key = items + 4 * GALLERY_COMPLETED, locked = states + 4 * GALLERY_LOCKED, seen = states + 4 * GALLERY_SEEN;
     static int said;
-    if (!GUEST_PTR_OK(opts)) return;
+    if (!GUEST_PTR_OK(opts) || !items || !states) return;
     if (!LD32(key) || !LD32(locked) || LD32(locked) == LD32(seen)) {  // (the table isn't filled in as expected)
         if (!said++) LOG("[cheat] Hard difficulty: the game's gallery table isn't as expected, nothing changed\n");
         return;
@@ -111,10 +106,6 @@ static void rt_frontend_think(Cpu *c) {  // CFrontEndManagerGOC::Think(this, CSt
 }
 
 void cheats_hooks_init(void) {  // (each boot, from game_hooks_init)
-    uint64_t a = guest_sym("_ZN10CPlayerMP110HealthInfoER13CStateManager");
-    static bool hooked;
-    g_health_info = dispatch_lookup(a);
-    if (g_health_info && !hooked) hle_override(a, rt_player_health_info, "CPlayerMP1::HealthInfo"), hooked = true;
     uint64_t t = guest_sym("_ZN19CFrontEndManagerGOC5ThinkER13CStateManagerf");
     static bool thooked;
     g_frontend_think = dispatch_lookup(t);
@@ -267,7 +258,7 @@ static void hint_frame(uint64_t gs) {
 // suit, 21 gravity, 22 varia, 23 phazon, 24 energy tanks, 26 an energy refill, 28 wavebuster, 29..40 the artifacts.
 // LARECOMP_SET_ITEMS=<frame>:<item>=<capacity>[,<item>=<capacity>...] (test): those asked for at that frame.
 enum { ITEMS = 41 };
-#define ITEM_MAX_TABLE (MAIN_BASE + 0x1d208ac)  // (CPlayerStateMP1::GetItemMax: the most of each item, 250 missiles ...)
+#define ITEM_MAX_TABLE guest_table("reprimed_item_most")  // (CPlayerStateMP1::GetItemMax: the most of each item, 250 missiles ...)
 #define COUNTED_ITEMS 0x1ffe1008490ull  // (IncrPickUp's: missiles, power bombs, charge beam, space jump, tanks, artifacts)
 static _Atomic int g_item_want[ITEMS];  // a capacity asked for, + 1 (0: none)
 static bool g_items_seen;               // a game has been in play since this boot (the menu may show its items)
@@ -351,7 +342,6 @@ static const uint64_t temple_units[11][2] = {
     {0x4f8afe473a671c55ull, 0xc9b1cdcdb96d3aa3ull},  // Newborn
 };
 #define ITEM_TRUTH 29
-#define EMPTY_STRING_PTR (MAIN_BASE + 0x2112a70)  // (where that special function takes the unit's name from: none)
 
 static void temple_artifact(Cpu *c, int artifact, bool on) {  // (artifact 1 to 11; the state manager in x0)
     Cpu *saved = malloc(sizeof *saved);
@@ -363,7 +353,7 @@ static void temple_artifact(Cpu *c, int artifact, bool on) {  // (artifact 1 to 
     memcpy((void *)(uintptr_t)(c->sp + 16), temple_room, 16);
     memcpy((void *)(uintptr_t)(c->sp + 32), temple_units[artifact - 1], 16);
     c->x[0] = states, c->x[1] = c->sp + 16, c->x[2] = c->sp + 32, c->x[3] = on;
-    c->x[4] = LD64(EMPTY_STRING_PTR), c->x[5] = 0, c->x[6] = 1, c->x[7] = 0;
+    c->x[4] = guest_sym("_ZN15CScriptLoadUnit20skLoadUnitEnvVarNameE"), c->x[5] = 0, c->x[6] = 1, c->x[7] = 0;
     guest_call(c, guest_sym("_ZN21CUniverseStateManager17SetEnvironmentVarERK9CObjectIdRK5CGuidiRKN4rstl12basic_stringIcNS6_11char_traitsIcEENS6_17rmemory_allocatorEEEiiii"));
     *c = *saved;
     free(saved);

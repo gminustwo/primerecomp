@@ -1,0 +1,10 @@
+{
+  "types": {
+    "CSpinLock": {
+      "mLocked": [
+        0,
+        1
+      ]
+    }
+  }
+}
