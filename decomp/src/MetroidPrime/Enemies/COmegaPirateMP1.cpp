@@ -1652,6 +1652,13 @@ void COmegaPirateMP1::WallDetach(CStateManager& mgr, EStateMsg msg, float p3) {
     const uint count = mScriptPlatforms.size();
     for (uint i = 0; i < count; ++i) {
       CActorMP1* platform = static_cast< CActorMP1* >(logic.ObjectById(mScriptPlatforms[i]));
+#ifdef REPRIMED
+      // The game crashes here when the room goes while this state is on (left during his first scene): the platforms
+      // are deleted before him.
+      if (platform == nullptr) {
+        continue;
+      }
+#endif
       if ((mCodeTrigger || mBossPhaseActive) && !mHeartVisible) {
         platform->AddMaterial(kMT_Target, kMT_Orbit, mgr);
       }
