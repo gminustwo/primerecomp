@@ -230,10 +230,13 @@ class Folder:
         inside = [os.path.join(path, *p) for p in (('files',), ('DATA', 'files'), ())]
         root = next((p for p in inside if os.path.isdir(p)), path)
         self.files = {}
-        for d, _, names in os.walk(root):
-            for n in names:
-                p = os.path.join(d, n)
-                self.files[os.path.relpath(p, root).replace(os.sep, '/')] = p
+        # (only where the games have their packages: a folder picked by mistake may hold a whole drive)
+        for part in ('', 'MP1/', 'MP2/', 'MP3/'):
+            d = os.path.join(root, part)
+            if os.path.isdir(d):
+                self.files.update((part + e.name, e.path) for e in os.scandir(d) if e.is_file())
+        if not any(n.lower().endswith('.pak') for n in self.files):
+            raise DiscError("There's no Metroid Prime game in this folder. Pick the one with the disc's extracted files.")
 
     def names(self):
         return list(self.files)
