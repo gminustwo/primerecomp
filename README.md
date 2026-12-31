@@ -101,6 +101,8 @@ screen).
 - Save here (F1 menu, Quit tab, or F5 on a keyboard): saves the game in the room you're in, not only at a save
   station; loading it puts you back where you stood (Back to the same spot, on by default) or at the room's
   start point. Not during a cutscene or the frigate's self-destruct countdown
+- Charge at once (F1 menu, Gameplay tab): with the Charge Beam, holding fire charges right away, as in the GameCube
+  game, without the burst of shots the remaster fires first.
 - Scan speed (F1 menu, Gameplay tab): the Scan Visor at 2x or 4x the game's own speed, or instant; and scan dashing,
   as in the GameCube game's first version, as an option
 - Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, moon jump (hold jump to keep rising),
@@ -136,8 +138,7 @@ screen).
   mod's file is used when two have the same one). Atmosphere cheat files in a mod's `cheats` folder
   (`67C9CA1428222752.txt`) are switched one by one in the Cheats tab; cheats that change memory work, those that
   change the game's code (compiled ahead of time here) can't. Code patches (`.ips`, `.pchtxt`, in a mod's `exefs`
-  folder, made for version 1.0.0: `67C9CA1428222752F951021464A7B3597EB98FEC.ips`) are built into the game code:
-  switching such a mod on or off builds it again the next time PrimeRecomp starts (a few minutes, as at setup)
+  folder) don't work: they change the console's own program, and the game here is built from its decompiled source
 - Game memory (F1 menu, Graphics tab): the 6 GB or 8 GB memory layout emulators offer, for mods that load large files
   into the game (it otherwise plays the same with the Switch's 4 GB)
 - Texture mods (F1 menu, Mods tab): image files in the `mods` folder drawn in place of the game's textures -

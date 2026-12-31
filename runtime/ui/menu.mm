@@ -1030,6 +1030,9 @@ static void tab_gameplay(void) {
                        "the game's own.", false))
             g_settings.scan_speed = speeds[i];
     }
+    opt_toggle("Charge at once", &g_settings.charge_at_once, false,  // (decomp/ CPlayerGunMP1::UpdateChargeState)
+               "With the Charge Beam, holding fire charges a shot right away, as in the GameCube game. The remaster fires a "
+               "short burst first. Tapping fire works as always.");
     opt_toggle("Scan dash", &g_settings.scan_dash, false,  // (runtime/hle/cheats.c scan_dash_frame; discussion #174)
                "Dash sideways off what you've locked on to with the Scan Visor, as in the GameCube game's first version: "
                "lock on, hold left or right and jump. Let go of the lock-on during the dash to fly on.");

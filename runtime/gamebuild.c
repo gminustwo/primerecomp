@@ -1,4 +1,5 @@
 // Builds the game code library on the player's machine (runtime/gamebuild.h).
+#include "codepatch.h"
 #include "gamebuild.h"
 
 #include <pthread.h>
@@ -267,7 +268,12 @@ int gamebuild_x86_level(void) {
 // of the game code's id (gamebuild_expected_id), so switching such a mod on or off has the start screen build the
 // game code again, as after an update. The game code can't take a code patch any other way: it is compiled ahead of
 // time from the game's code, and a patch changes that code. Once a run: a change counts from the next start.
+//
+// Only the system library (exefs/sdk) can take one: the game itself is built from decomp/, so a patch for the console's
+// own main has no place here - its instructions aren't this program's. Those are left out, and don't have it built again.
 #define MAX_PATCHES 64
+static const uint8_t CONSOLE_MAIN[32] = {0x67, 0xc9, 0xca, 0x14, 0x28, 0x22, 0x27, 0x52, 0xf9, 0x51,
+                                         0x02, 0x14, 0x64, 0xa7, 0xb3, 0x59, 0x7e, 0xb9, 0x8f, 0xec};  // (v1.0.0)
 static char g_patch[MAX_PATCHES][1100];
 static int g_npatch = -1;
 static uint64_t g_patch_hash;
@@ -276,7 +282,21 @@ static void code_patches(void) {
 #ifdef __ANDROID__
     g_npatch = 0;
 #else
-    g_npatch = mods_code_patches(g_patch, MAX_PATCHES);
+    int found = mods_code_patches(g_patch, MAX_PATCHES);
+    g_npatch = 0;
+    for (int i = 0; i < found; i++) {
+        uint8_t none[1];
+        int changes;
+        size_t bytes;
+        char msg[160];
+        if (codepatch_apply(g_patch[i], CONSOLE_MAIN, none, 0, &changes, &bytes, msg, sizeof msg)) {  // (asks: for it?)
+            LOG("[mods] code patch not used: %s changes the console's own program, and this version runs the decompiled "
+                "game\n", g_patch[i]);
+            continue;
+        }
+        if (g_npatch != i) memcpy(g_patch[g_npatch], g_patch[i], sizeof g_patch[i]);
+        g_npatch++;
+    }
 #endif
     uint64_t h = 0xcbf29ce484222325ull;  // (FNV-1a)
     for (int i = 0; i < g_npatch; i++) {

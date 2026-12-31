@@ -510,6 +510,16 @@
       "defaults": {"skippable_cutscenes": "0"}
     },
     {
+      "id": "charge_at_once",
+      "label": "Charge at once",
+      "group": "Gameplay",
+      "choices": [
+        {"label": "Off", "set": {"charge_at_once": "0"}},
+        {"label": "On", "set": {"charge_at_once": "1"}}
+      ],
+      "defaults": {"charge_at_once": "0"}
+    },
+    {
       "id": "discord_status",
       "label": "Discord status",
       "group": "Gameplay",

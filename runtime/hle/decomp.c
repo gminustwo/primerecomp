@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "hle.h"
+#include "settings.h"
 
 uint32_t rt_sim_step_bits(int negative);
 
@@ -63,6 +64,8 @@ HLE_FUNC("reprimed_skip_cinematics", port_skip_cinematics) {
     extern int rt_skip_cinematics(void);
     c->x[0] = rt_skip_cinematics() != 0;
 }
+
+HLE_FUNC("reprimed_charge_at_once", port_charge_at_once) { c->x[0] = g_settings.charge_at_once; }
 
 HLE_FUNC("reprimed_movie_time", port_movie_time) {
     extern void rt_movie_dt(Cpu *c);

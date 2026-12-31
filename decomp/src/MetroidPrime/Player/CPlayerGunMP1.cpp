@@ -1,4 +1,5 @@
 #include "MetroidPrime/Player/CPlayerGunMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Collision/CMaterialFilterMP1.hpp"
 #include "Collision/CMaterialListMP1.hpp"
@@ -1968,6 +1969,12 @@ void CPlayerGunMP1::UpdateChargeState(float dt, CStateManager& mgr, CEntityMP1& 
     mChargeAnimStarted = false;
     mCharging = true;
     mFirstChargePhase = IsRapidFireEnabled() ? kCP_RapidFire : kCP_AnimAndSfx;
+#ifdef REPRIMED
+    if (reprimed_charge_at_once() &&
+        GameLogicMP1(mgr).GetPlayerState()->ItemEnabled(CPlayerStateMP1::kIT_ChargeBeam)) {
+      mFirstChargePhase = kCP_AnimAndSfx;
+    }
+#endif
     mChargePhase = mFirstChargePhase;
     x64_ = dt;
     mRapidFireStep = 1;

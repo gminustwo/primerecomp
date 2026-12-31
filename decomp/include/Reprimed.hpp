@@ -29,6 +29,8 @@ void reprimed_current_area(void* worldState, const CObjectId* area);
 void reprimed_area_load(void* areaManager, const CObjectId* area, int type);
 // Is every cutscene to be skipped at once?
 bool reprimed_skip_cinematics();
+// The "Charge at once" setting: with the Charge Beam, fire held down charges without the burst of shots before it.
+bool reprimed_charge_at_once();
 // The movies' clock advances; the player whose decoder is fed next.
 void reprimed_movie_time(float dt);
 void reprimed_movie_player(CMoviePlayer* player);
