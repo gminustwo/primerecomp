@@ -1007,7 +1007,7 @@ DOORS = 'doors'
 
 def matches(disc):
     names = {n.split('/')[-1].lower() for n in disc.names() if n.startswith('MP1/') or '/' not in n}
-    return {'noaram.pak', 'samusgun.pak', 'metroid1.pak', 'metroid8.pak'} <= names
+    return {'noaram.pak', 'samusgun.pak', 'metroid1.pak', 'metroid8.pak'} <= names and 'universearea.pak' not in names  # (Prime 3's)
 
 
 def make(id, disc, progress):
