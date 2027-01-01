@@ -1654,6 +1654,12 @@ void ui_window_init(void) {
     // whenever text input starts - on a Deck, each time a menu opened (menu.mm starts text input while it's up)
     SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) FATAL("SDL_Init: %s\n", SDL_GetError());
+#ifdef __ANDROID__
+    // SDL 3.4's SDL_WaitEventTimeout never sleeps on Android: it queues its own "polled" event at each look, and any event
+    // queued wakes the wait it goes into next, so the event loop (ui_run) kept a whole core busy - more than half of the
+    // processor time in play (Galaxy S23+, 2026-12-31: 4.6 billion cycles a second, 2.2 without). Nothing here needs it.
+    SDL_SetEventEnabled(SDL_EVENT_POLL_SENTINEL, false);
+#endif
 #ifdef VKGL
     choose_api();
 #endif

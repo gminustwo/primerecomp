@@ -175,7 +175,7 @@ Prelaunch tab).
 
 |  | Minimum | Recommended |
 | --- | --- | --- |
-| **CPU** (Windows, Linux) | 64-bit x86 with SSE4.2 (2008 or newer), 4 cores / 8 threads | AVX2 (Intel Haswell / 2013, AMD Zen or newer): the game code is built for it and runs faster (without it, for older CPUs) |
+| **CPU** (Windows, Linux) | 64-bit x86 with SSE4.2 (2008 or newer), 4 cores / 8 threads | AVX2 (Intel Haswell / 2013, AMD Zen or newer): the game runs as the processor's own code, which takes about half the time (without AVX2 it is recompiled, for older CPUs) |
 | **GPU** (Windows, Linux) | A Vulkan 1.1 driver or newer (any current NVIDIA, AMD or Intel driver; on Linux, Mesa's RADV / ANV or NVIDIA's). GPUs whose last driver stops at Vulkan 1.1 or 1.2, such as the GeForce GTX 600 / 700 series and Radeon HD 7000 to R9 300, use a compatibility path. On Windows, a GPU without Vulkan runs on OpenGL 4.5 instead (64-bit integers in shaders needed: GL_ARB_gpu_shader_int64). 2 GB of video memory. Integrated graphics work | 4 GB of video memory or more, for 1440p, 4K and texture packs |
 | **RAM** | 8 GB | 16 GB |
 | **Mac** | Apple Silicon, 8 GB of memory | 16 GB of memory |

@@ -16,6 +16,7 @@ a dynamic symbol table with every public name, relocations, and a table of funct
 index would be (.eh_frame_hdr: gen.py takes the starts from there).
 """
 import argparse
+import hashlib
 import os
 import shutil
 import struct
@@ -264,6 +265,8 @@ def main():
     struct.pack_into('<I', head, 0x3C, (seg[2][2] - len(seg[2][1]) + 0xFFF) & ~0xFFF)
     head[0x40:0x48] = b'REPRIMED'
     head[0x48:0x50] = a.arch.encode().ljust(8, b'\0')
+    if a.arch == 'x86_64':  # each build's own id: the start puts a new version's program in place of the old one by it
+        head[0x50:0x60] = hashlib.sha256(bytes(head) + body).digest()[:16]
     program = head + body
     where_in_file = []
     for to, at, size in tables:
