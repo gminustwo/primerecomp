@@ -481,6 +481,12 @@ static void create_device(void) {
         } else if (ndl) LOG("[dlss] the GPU lacks Vulkan extensions NGX needs: DLSS stays off\n");
     }
     free(ep);
+#ifdef __ANDROID__
+    g_vk.address = v13 && have12.bufferDeviceAddress;  // (the guest heap by its device address: exec.c vk_heap_share)
+#endif
+    g_vk.no_int64 = !have.features.shaderInt64 || getenv("LARECOMP_VK_NO_INT64");  // (the variable: a test on a GPU that has it)
+    g_vk.lean_pipes = g_vk.props.vendorID == 0x5143 || getenv("LARECOMP_VK_LEAN_PIPES");
+    g_vk.flat_stacks = g_vk.props.vendorID == 0x5143 || getenv("LARECOMP_VK_FLAT_STACKS");  // (Qualcomm; the variable: a test elsewhere)
     // gl_Layer from vertex shaders (exec.c: passthrough geometry shaders that only pick the layer)
     g_vk.output_layer = v12 ? have12.shaderOutputLayer && have12.shaderOutputViewportIndex : x_layer;
     g_vk.tex_nonuniform = v12 ? have12.shaderSampledImageArrayNonUniformIndexing : x_di && h_di.shaderSampledImageArrayNonUniformIndexing;
@@ -557,12 +563,15 @@ static void create_device(void) {
 #endif
     }
     VkPhysicalDeviceVulkan12Features f12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-                                            .timelineSemaphore = VK_TRUE, .shaderInt8 = VK_TRUE, .samplerMirrorClampToEdge = VK_TRUE,
-                                            .uniformAndStorageBuffer8BitAccess = VK_TRUE, .storageBuffer8BitAccess = VK_TRUE,
-                                            .scalarBlockLayout = VK_TRUE, .shaderOutputLayer = g_vk.output_layer,
+                                            .timelineSemaphore = VK_TRUE, .shaderInt8 = have12.shaderInt8, .samplerMirrorClampToEdge = VK_TRUE,
+                                            // (no shader needs them: asked for where offered - Adreno has no
+                                            // uniformAndStorageBuffer8BitAccess, and vkCreateDevice failed there)
+                                            .uniformAndStorageBuffer8BitAccess = have12.uniformAndStorageBuffer8BitAccess,
+                                            .storageBuffer8BitAccess = have12.storageBuffer8BitAccess,
+                                            .scalarBlockLayout = have12.scalarBlockLayout, .shaderOutputLayer = g_vk.output_layer,
                                             .shaderOutputViewportIndex = g_vk.output_layer,
                                             .shaderSampledImageArrayNonUniformIndexing = g_vk.tex_nonuniform,
-                                            .bufferDeviceAddress = dlss_exts && have12.bufferDeviceAddress, .pNext = &f13};
+                                            .bufferDeviceAddress = (dlss_exts || g_vk.address) && have12.bufferDeviceAddress, .pNext = &f13};
     VkPhysicalDeviceVulkan11Features f11 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
                                             .storageBuffer16BitAccess = VK_TRUE, .pNext = &f12};
     if (fsr_feat) {  // (AMD FSR 3 / 4)
@@ -650,7 +659,7 @@ static void create_device(void) {
         b->shaderInt16 = h->shaderInt16;
         b->shaderStorageImageReadWithoutFormat = h->shaderStorageImageReadWithoutFormat;
     }
-    if (!h->shaderInt64) LOG("[vk] warning: no shaderInt64 (64-bit address math in shaders)\n");
+    if (g_vk.no_int64) LOG("[vk] no shaderInt64: 64-bit address math in shaders in pairs of 32-bit words\n");
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qi = {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = g_vk.qfam,
                                   .queueCount = 1, .pQueuePriorities = &prio};
@@ -682,13 +691,18 @@ static void create_device(void) {
         ai.pHeapSizeLimit = heap_limit;
         LOG("[vk] LARECOMP_VK_VRAM_MB: device-local heaps limited to %s MB\n", getenv("LARECOMP_VK_VRAM_MB"));
     }
+#ifdef __ANDROID__
+#define SPARE_BLOCKS 0  // (a phone's memory is short)
+#else
+#define SPARE_BLOCKS 3
+#endif
     // On a GPU that shares the system's memory the driver clears what it hands out: a block of the allocator's usual
     // 256 MB took 30 to 50 ms of a Steam Deck's render thread, at a door or in the middle of a room (issue #160).
     // 32 MB blocks come eight times as often, some of them ahead (spare_thread). LARECOMP_VMA_BLOCK_MB=<n>: that size.
     bool shared = g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
     if (shared) ai.preferredLargeHeapBlockSize = 32ull << 20;
     if (getenv("LARECOMP_VMA_BLOCK_MB")) ai.preferredLargeHeapBlockSize = (VkDeviceSize)atoi(getenv("LARECOMP_VMA_BLOCK_MB")) << 20;
-    spare.keep = getenv("LARECOMP_SPARE_BLOCKS") ? SDL_clamp(atoi(getenv("LARECOMP_SPARE_BLOCKS")), 0, 8) : shared ? 3 : 0;
+    spare.keep = getenv("LARECOMP_SPARE_BLOCKS") ? SDL_clamp(atoi(getenv("LARECOMP_SPARE_BLOCKS")), 0, 8) : shared ? SPARE_BLOCKS : 0;
     spare.size = ai.preferredLargeHeapBlockSize;
     bool spares = spare.keep && spare.size && !g_vk.gl;
     if (spares) vf.vkAllocateMemory = spare_allocate, ai.pVulkanFunctions = &vf;
@@ -914,11 +928,17 @@ static void create_swapchain(void) {
     if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
     if (count > 8) count = 8;
     VkSwapchainKHR old = g_vk.swapchain;
+    VkSurfaceTransformFlagBitsKHR pre = caps.currentTransform;
+#ifdef __ANDROID__
+    // A phone's panel is upright and the game lies across it: the surface's transform is that quarter turn, which the
+    // system makes as it shows an image drawn the game's way up (saying it was made already turned the picture)
+    if (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) pre = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+#endif
     VkSwapchainCreateInfoKHR ci = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = g_vk.surface, .minImageCount = count,
         .imageFormat = sf.format, .imageColorSpace = sf.colorSpace, .imageExtent = ext, .imageArrayLayers = 1,
         .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = caps.currentTransform,
+        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = pre,
         .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, .presentMode = present_mode(), .clipped = VK_TRUE,
         .oldSwapchain = old};
     VK_CHECK(vkCreateSwapchainKHR(g_vk.dev, &ci, NULL, &g_vk.swapchain));
@@ -1112,6 +1132,9 @@ void vk_frame_end(const char *shot_path) {
     uint64_t t_present = SDL_GetTicksNS();
     VkResult r = vkQueuePresentKHR(g_vk.queue, &pi);
     g_blocked_ns += SDL_GetTicksNS() - t_present;
+#ifdef __ANDROID__
+    if (r == VK_SUBOPTIMAL_KHR) r = VK_SUCCESS;  // (every frame, for that quarter turn; a new size: vk_frame_begin)
+#endif
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) recreate_swapchain();
     cur_frame.ok = false;
     if (shot_path && hdr) {

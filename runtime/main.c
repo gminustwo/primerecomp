@@ -292,6 +292,13 @@ int main(int argc, char **argv) {
     // save sync (runtime/save_sync.c: only with save_server.json in the data root): the server's newer save comes
     // down while the start screen shows, before the game reads it
     save_sync_start();
+#ifdef __ANDROID__
+    {   // (the GPU's memory is to be the game's heap: the window and the device first, before anything is in it)
+        extern void ui_window_init(void), vk_heap_share(void);
+        ui_window_init();
+        vk_heap_share();
+    }
+#endif
     for (bool title = !skip_launcher;;) {
         if (title) {  // start screen (runtime/ui/launcher.mm): game files setup, seed choice, settings
             extern void launcher_run(const char *root);

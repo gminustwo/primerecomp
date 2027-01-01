@@ -31,7 +31,16 @@ android {
             minifyEnabled = false
             signingConfig = signingConfigs.debug  // (sideloaded test builds: the SDK's debug key)
         }
+        // tools/android/apk.sh --test: the same program as an app of its own, next to the released one, that takes the
+        // runtime's test switches from a file (PrimeActivity) and lets a profiler in (src/playtest/AndroidManifest.xml)
+        playtest {
+            initWith release
+            applicationIdSuffix = ".playtest" + (project.findProperty('testName') ?: '')
+            versionNameSuffix = "-test"
+            matchingFallbacks = ['release']
+        }
     }
+    buildFeatures { buildConfig = true }
     packaging {
         jniLibs { keepDebugSymbols += ['**/*.so'] }  // (stripped by apk.sh already: keep Gradle from doing it again)
     }

@@ -48,6 +48,10 @@ typedef struct {
     VkCommandPool pool;        // render thread only
     bool custom_border, divisor, host_import;
     bool qsparse;       // the queue binds sparse memory (VK_QUEUE_SPARSE_BINDING_BIT)
+    bool address;  // shaders may read a buffer by its device address (bufferDeviceAddress)
+    bool lean_pipes;  // pipelines hold much memory: those out of use are freed (exec.c pipes_retire)
+    bool flat_stacks;  // no local arrays in shaders (translate.c maxwell_flat_stacks)
+    bool no_int64;  // no 64-bit integers in shaders (translate.c maxwell_no_int64)
     bool dmabuf_import;  // the guest heap as dma-bufs in a sparse buffer (exec.c gmem_import_dmabuf)
     uint64_t max_alloc;  // largest single allocation / buffer / storage buffer range (maxMemoryAllocationSize,
                          // maxBufferSize, maxStorageBufferRange): the heap window's most (exec.c gmem_want)
