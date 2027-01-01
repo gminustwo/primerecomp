@@ -68,10 +68,10 @@ static const uint8_t BUILD_ID[8] = {0x67, 0xc9, 0xca, 0x14, 0x28, 0x22, 0x27, 0x
 #define LARECOMP_VERSION "v0.2.4"
 extern "C" const char *rt_version(void) { return LARECOMP_VERSION; }  // (the log's first line: runtime/main.c)
 extern "C" void input_gamecube_update(void);  // runtime/hle/input.c
-// The project's Discord server (the README's invite): the start screen's DISCORD. Chat and news only - bug reports go
-// on GitHub Issues (Settings: Report bugs)
+// The project's Discord server (the README's invite): Settings > Prelaunch, "Links" (on the start screen itself until
+// 2026-12-31). Chat and news only - bug reports go on GitHub Issues (Settings: Report bugs)
 #define DISCORD_INVITE "https://discord.gg/CdwFjGCEGf"
-// Where players can support the project (the README's Buy Me a Coffee badge): the start screen's BUY ME A COFFEE
+// Where players can support the project (the README's Buy Me a Coffee badge): next to it
 #define SUPPORT_URL "https://buymeacoffee.com/rengar"
 
 // "Alpha 1" / "Beta 2" / "Version 1.0.0"
@@ -1605,6 +1605,16 @@ static void prelaunch_tab(float sc) {
             }
         }
     }
+    opt_section("Links");
+    if (opt_action("Discord", "", "Opens the project's Discord server in your browser: chat and news.\n\nBug reports go on GitHub: "
+                                  "the Report bugs tab.")) {
+        fprintf(stderr, "[launcher] opening the Discord invite\n");
+        SDL_OpenURL(DISCORD_INVITE);
+    }
+    if (opt_action("Buy Me a Coffee", "", "Opens the project's Buy Me a Coffee page in your browser, to support it.")) {
+        fprintf(stderr, "[launcher] opening Buy Me a Coffee\n");
+        SDL_OpenURL(SUPPORT_URL);
+    }
     opt_section("About");
     opt_action("PrimeRecomp", tag_label(LARECOMP_VERSION).c_str(),
                "Metroid Prime Remastered, running natively on this computer.\n\nBuilt from your own copy of the game (Nintendo "
@@ -2291,8 +2301,6 @@ extern "C" void launcher_run(const char *root) {
                     if (upd_item) labels.push_back(upd_label.c_str());
                     labels.push_back("SETTINGS");
                     if (setup_item) labels.push_back("SET UP GAME FILES");
-                    labels.push_back("DISCORD");
-                    labels.push_back("BUY ME A COFFEE");
                     labels.push_back("QUIT");
                     float bh = 0.062f * mh, gap = bh * 0.32f, total = gap * (labels.size() - 1);
                     std::vector<float> w;
@@ -2303,16 +2311,17 @@ extern "C" void launcher_run(const char *root) {
                     for (float wi : w)
                         slots.push_back({ImVec2(x, y), ImVec2(x + wi * fit, y + bh * fit)}), x += (wi + gap) * fit;
                 } else {  // the items close together, the block anchored where QUIT always was (the gap to the status
-                          // line stays). Above QUIT: PLAY, SETTINGS, DISCORD, BUY ME A COFFEE, and UPDATE / SET UP GAME
-                          // FILES when they're shown - closer together then, rather than the block up into the title
+                          // line stays). Above QUIT: PLAY, SETTINGS, and UPDATE / SET UP GAME FILES when they're shown -
+                          // closer together then, rather than the block up into the title
                     ImGui::PushFont(g_font_menu);
                     float h = ImGui::CalcTextSize("A").y, sp = ImGui::GetStyle().ItemSpacing.y;
                     ImGui::PopFont();
                     auto pitch = [&](float gap) { return h + 6 + gap * h + (gap >= 0 ? 2 : 1) * sp; };
-                    int above = 4 + upd_item + setup_item;
+                    int above = 2 + upd_item + setup_item;
                     // (the room under the title: four and a half items)
-                    float room = 4.5f * pitch(-0.18f), step = fminf(pitch(-0.18f), room / above);
-                    g_menu_gap = (step - h - 6 - sp) / h;  // (pitch() solved for the gap)
+                    float room = 4.5f * pitch(-0.18f), step = fminf(pitch(0.35f), room / above);
+                    g_menu_gap = (step - h - 6 - 2 * sp) / h;  // (pitch() solved for the gap)
+                    if (g_menu_gap < 0) g_menu_gap = fminf((step - h - 6 - sp) / h, -0.001f);
                     ImGui::SetCursorPosY(285 * s + 3 * pitch(0.35f) - above * step);
                 }
                 size_t slot = 0;
@@ -2383,14 +2392,6 @@ extern "C" void launcher_run(const char *root) {
                 if (setup_item) {  // (once set up, the game files are kept up in Settings > Prelaunch)
                     if (g_refocus == SETUP) ImGui::SetKeyboardFocusHere(), g_refocus = MAIN;
                     if (item("SET UP GAME FILES", !busy)) page = SETUP;
-                }
-                if (item("DISCORD", true)) {  // (the project's server, as the README links it: chat and news)
-                    fprintf(stderr, "[launcher] opening the Discord invite\n");
-                    SDL_OpenURL(DISCORD_INVITE);
-                }
-                if (item("BUY ME A COFFEE", true)) {  // (supporting the project, as the README's badge links it)
-                    fprintf(stderr, "[launcher] opening Buy Me a Coffee\n");
-                    SDL_OpenURL(SUPPORT_URL);
                 }
                 if (item("QUIT", true)) pick_save(), exit(0);
                 g_menu_gap = 0.35f;

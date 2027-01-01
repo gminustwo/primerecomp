@@ -8,11 +8,11 @@
 **PrimeRecomp** runs *Metroid Prime Remastered* (Nintendo Switch, 2023) natively on Windows, macOS (Apple Silicon) and
 Linux, including the Steam Deck. The game's code is statically recompiled.
 
-Chat and news: the project's Discord server, https://discord.gg/CdwFjGCEGf (also **DISCORD** on the start screen; bug
-reports go on [Issues](https://github.com/gminustwo/primerecomp/issues), below, and feature requests on
+Chat and news: the project's Discord server, https://discord.gg/CdwFjGCEGf (also in the start screen's Settings,
+Prelaunch tab; bug reports go on [Issues](https://github.com/gminustwo/primerecomp/issues), below, and feature requests on
 [Discussions](https://github.com/gminustwo/primerecomp/discussions/categories/feature-requests)).
-To support the project: [Buy Me a Coffee](https://buymeacoffee.com/rengar) (also **BUY ME A COFFEE** on the start
-screen).
+To support the project: [Buy Me a Coffee](https://buymeacoffee.com/rengar) (also in Settings,
+Prelaunch tab).
 
 > [!NOTE]
 > **No game files are included.** You need your own copy of Metroid Prime Remastered for Nintendo Switch,
