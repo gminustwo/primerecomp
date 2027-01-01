@@ -207,7 +207,7 @@ graphics and 16 GB (60 fps with FSR 1), GeForce GTX 1080 Ti, RTX 4060 Ti and RTX
 
 ### Windows
 
-1. Download `Reprimed-v1.0.0-windows-x64.zip` from [Releases](https://github.com/gminustwo/reprimed/releases) and
+1. Download `Reprimed-v1.0.1-windows-x64.zip` from [Releases](https://github.com/gminustwo/reprimed/releases) and
    extract it somewhere you can write to (e.g. Documents or a games folder - not Program Files).
 2. Run `reprimed.exe`. The start screen asks for your game files: choose the folder that holds `exefs` and
    `romfs` (or your `.nup` package, the row below it), then **Set up**. It copies what it needs and builds the
@@ -223,7 +223,7 @@ from a short note of where that folder is (`%LOCALAPPDATA%\Reprimed\copies.txt`)
 
 ### macOS (Apple Silicon)
 
-1. Download `Reprimed-v1.0.0-macOS.dmg` from [Releases](https://github.com/gminustwo/reprimed/releases), open
+1. Download `Reprimed-v1.0.1-macOS.dmg` from [Releases](https://github.com/gminustwo/reprimed/releases), open
    it and drag **Reprimed** onto **Applications**.
 2. Reprimed isn't notarized by Apple, so macOS won't open it as downloaded. Open Terminal once and run:
 
@@ -242,7 +242,7 @@ appears, MoltenVK compiles its shader for Metal, which can show as a brief hitch
 
 ### Linux
 
-1. Download `Reprimed-v1.0.0-linux-x86_64.AppImage` from
+1. Download `Reprimed-v1.0.1-linux-x86_64.AppImage` from
    [Releases](https://github.com/gminustwo/reprimed/releases) and make it executable (`chmod +x`, or in your file
    manager: Properties -> Permissions -> executable).
 2. Run it. The start screen works as on Windows: choose the folder that holds `exefs` and `romfs`, **Set up**,
@@ -272,7 +272,7 @@ keep it on the SD card instead.
 
 ### Android (experimental)
 
-1. Install `Reprimed-v1.0.0-android.apk` from [Releases](https://github.com/gminustwo/reprimed/releases), and copy your
+1. Install `Reprimed-v1.0.1-android.apk` from [Releases](https://github.com/gminustwo/reprimed/releases), and copy your
    game files to the phone: the `exefs` and `romfs` folders together in a folder of their own (not loose in
    Download), or your `.nup` package.
 2. Open Reprimed, choose that folder or package, **Set up game files** (about 3 minutes on a Galaxy S23+; it goes on
@@ -342,7 +342,7 @@ Or open an issue on the [Issues](https://github.com/gminustwo/reprimed/issues/ne
 the form asks for what helps. Please check the open issues first, and report one problem per issue. What to have at
 hand:
 
-- **The version**: in the lower right corner of the start screen, e.g. "Version 1.0.0". A newer version may already
+- **The version**: in the lower right corner of the start screen, e.g. "Version 1.0.1". A newer version may already
   fix it: the start screen offers it (**UPDATE TO ...**).
 - **What happened and where**: the room (the map names it) or the menu, cutscene or start screen, and the moment,
   whether it happens every time, and how to get there.
