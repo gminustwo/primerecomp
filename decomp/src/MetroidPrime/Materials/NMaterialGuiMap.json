@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN15NMaterialGuiMap17get_function_descEvE6skDesc": "0x459a940",
+    "_ZGVZN15NMaterialGuiMap17get_function_descEvE6skDesc": "0x459a938"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

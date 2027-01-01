@@ -1,0 +1,49 @@
+{
+  "seconds": 25,
+  "functions": {
+    "_ZNK18CParticleSceneNode20WriteElectric2CustomILi0EN12_GLOBAL__N_116SElectric2VertexEEEvR13CDataStreamerRK20SElectric2RenderDataRKT0_jf": [
+      "0x2b8e88",
+      328
+    ],
+    "_ZNK18CParticleSceneNode20WriteElectric2CustomILi1EN12_GLOBAL__N_116SElectric2VertexEEEvR13CDataStreamerRK20SElectric2RenderDataRKT0_jf": [
+      "0x2b8fd0",
+      440
+    ],
+    "_ZNK18CParticleSceneNode14WriteElectric2ILi0EN12_GLOBAL__N_116SElectric2VertexEEEvR13CDataStreamerRK20SElectric2RenderDataRKT0_jf": [
+      "0x2b9188",
+      316
+    ],
+    "_ZNK18CParticleSceneNode14WriteElectric2ILi1EN12_GLOBAL__N_116SElectric2VertexEEEvR13CDataStreamerRK20SElectric2RenderDataRKT0_jf": [
+      "0x2b92c4",
+      424
+    ],
+    "_ZNK18CParticleSceneNode20WriteElectric2CustomILi2EN12_GLOBAL__N_116SElectric2VertexEEEvR13CDataStreamerRK20SElectric2RenderDataRKT0_jf": [
+      "0x2b946c",
+      328
+    ],
+    "_ZNK18CParticleSceneNode14WriteElectric2ILi2EN12_GLOBAL__N_116SElectric2VertexEEEvR13CDataStreamerRK20SElectric2RenderDataRKT0_jf": [
+      "0x2b95b4",
+      332
+    ],
+    "_ZN12_GLOBAL__N_123gather_system_intensityERNS_16SElectric2VertexERK20SElectric2RenderDataii": [
+      "0x2b9700",
+      24
+    ],
+    "_ZN12_GLOBAL__N_121gather_bolt_intensityERNS_16SElectric2VertexERK20SElectric2RenderDataii": [
+      "0x2b9720",
+      24
+    ],
+    "_ZN12_GLOBAL__N_121gather_node_intensityERNS_16SElectric2VertexERK20SElectric2RenderDataii": [
+      "0x2b9740",
+      36
+    ],
+    "_ZN12_GLOBAL__N_119gather_no_intensityERNS_16SElectric2VertexERK20SElectric2RenderDataii": [
+      "0x2b9770",
+      16
+    ],
+    "_ZNK18CParticleSceneNode18WriteElectric2BoltIN12_GLOBAL__N_116SElectric2VertexEEEvRKNS_24SUpdateRenderDataContextERKN4rstl10single_ptrI20SElectric2RenderDataNS6_18single_ptr_details14default_traitsEEERKNS6_6vectorI18SElectric2NodeDataNS6_17rmemory_allocatorEEEiiiRA2_KP9CVector3fffiPKfRT_R13CDataStreamer": [
+      "0x2b9868",
+      2604
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL12skModelScale": "0x1d2a5b0",
+    "_ZL11skSuitParts": "0x1d2a5bc",
+    "_ZL15skInitialOffset": "0x4b2c050",
+    "_ZL14skIntoBallAnim": "0x4b2c060",
+    "_ZL15skOutOfBallAnim": "0x4b2c078",
+    "_ZL11skReadyAnim": "0x4b2c090",
+    "_ZL16skSuitCharacters": "0x4b2c0a8",
+    "_ZL17skBootsCharacters": "0x4b2c168",
+    "_ZL12skCharacters": "0x4b2c228",
+    "_ZL12skBeamModels": "0x20f7800",
+    "_ZL13skVisorModels": "0x20f7828",
+    "_ZL11skFinModels": "0x20f7868",
+    "_ZL17skSpiderBallGlows": "0x20f78a8",
+    "_ZL11skBallGlows": "0x20f78c8",
+    "_ZZL12GetBallScalevE11skBallScale": "0x4b2c01c",
+    "_ZGVZL12GetBallScalevE11skBallScale": "0x4b2c030",
+    "_ZZN13CSamusDollMP15TouchERK13CStateManagerRKN4rstl8ncrc_ptrI11CSceneProxyEEE14skVisorFadeSet": "0x4b2c020",
+    "_ZGVZN13CSamusDollMP15TouchERK13CStateManagerRKN4rstl8ncrc_ptrI11CSceneProxyEEE14skVisorFadeSet": "0x4b2c038",
+    "_ZZN13CSamusDollMP15TouchERK13CStateManagerRKN4rstl8ncrc_ptrI11CSceneProxyEEE11skVisorFade": "0x4b2c040",
+    "_ZGVZN13CSamusDollMP15TouchERK13CStateManagerRKN4rstl8ncrc_ptrI11CSceneProxyEEE11skVisorFade": "0x4b2c048"
+  },
+  "functions": {
+    "_ZL14BuildModelNodeRK9CObjectIdRKN4rstl8ncrc_ptrI11CSceneProxyEEP12IObjectStorePKc": [
+      "0xe79270",
+      496
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZN17CCameraManagerMP117UpdateScreenShakeEfR13CStateManagerE13skShakeRumble": "0x4b234d4",
+    "_ZGVZN17CCameraManagerMP117UpdateScreenShakeEfR13CStateManagerE13skShakeRumble": "0x4b234e0"
+  }
+}

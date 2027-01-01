@@ -1,0 +1,53 @@
+{
+  "statics": {
+    "_ZTV33TMaterialInstanceData_TypedSingleI16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEEE": "0x209c690",
+    "_ZTV16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEE": "0x209c700",
+    "_ZTVN12_GLOBAL__N_117CRegionValuesDataE": "0x209c770"
+  },
+  "functions": {
+    "_ZN33TMaterialInstanceData_TypedSingleI16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEEED2Ev": [
+      "0x380b64",
+      48
+    ],
+    "_ZN33TMaterialInstanceData_TypedSingleI16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEEED0Ev": [
+      "0x380b94",
+      56
+    ],
+    "_ZNK33TMaterialInstanceData_TypedSingleI16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEEE7IsReadyEv": [
+      "0x380bcc",
+      8
+    ],
+    "_ZNK33TMaterialInstanceData_TypedSingleI16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEEE15GetMaterialDataE15EMaterialDataId17EMaterialDataType": [
+      "0x380bd4",
+      40
+    ],
+    "_ZN16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEED0Ev": [
+      "0x380bfc",
+      36
+    ],
+    "_ZNK16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEE7GetDataEv": [
+      "0x380c20",
+      8
+    ],
+    "_ZNK16TPODMaterialDataIN12_GLOBAL__N_115SGenerateParamsEE13GetDataLengthEv": [
+      "0x380c28",
+      8
+    ],
+    "_ZN12_GLOBAL__N_117CRegionValuesDataD2Ev": [
+      "0x380cb8",
+      16
+    ],
+    "_ZN12_GLOBAL__N_117CRegionValuesDataD0Ev": [
+      "0x380cc8",
+      48
+    ],
+    "_ZNK12_GLOBAL__N_117CRegionValuesData7GetDataEv": [
+      "0x380cf8",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_117CRegionValuesData13GetDataLengthEv": [
+      "0x380d00",
+      12
+    ]
+  }
+}

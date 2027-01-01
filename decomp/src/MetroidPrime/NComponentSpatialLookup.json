@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZN23NComponentSpatialLookup16CComponentHandleC2EOS0_": [
+      ["0x68", "0xb0", "the new handle had null until now: no old block of its own to let go of"]
+    ]
+  }
+}

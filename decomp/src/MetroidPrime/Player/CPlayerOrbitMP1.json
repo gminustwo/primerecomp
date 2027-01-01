@@ -1,0 +1,35 @@
+{
+ "flags": [
+  "-mno-global-merge"
+ ],
+ "statics": {
+  "_ZL23kLineOfSightIncludeList": "0x4b22b48",
+  "_ZL23kLineOfSightExcludeList": "0x4b22b50",
+  "_ZL20kOccluderIncludeList": "0x4b22b58",
+  "_ZL20kOccluderExcludeList": "0x4b22b60",
+  "_ZL19kGrappleExcludeList": "0x4b22b80",
+  "_ZL18kLineOfSightFilter": "0x4b22bc8",
+  "_ZL15kOccluderFilter": "0x4b22be0",
+  "_ZL22kGrappleOccluderFilter": "0x4b22c28",
+  "_ZL27kLineOfSightCollisionFilter": "0x4b22c70",
+  "_ZL23kGrappleCollisionFilter": "0x4b22d00",
+  "_ZZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE15passthroughList": "0x4b22b88",
+  "_ZGVZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE15passthroughList": "0x4b22b90",
+  "_ZZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE6noList": "0x4b22b98",
+  "_ZGVZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE6noList": "0x4b22ba0",
+  "_ZZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE17passthroughFilter": "0x4b22c40",
+  "_ZGVZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE17passthroughFilter": "0x4b22ba8",
+  "_ZZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE26passthroughCollisionFilter": "0x4b22d90",
+  "_ZGVZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE26passthroughCollisionFilter": "0x4b22bb0",
+  "_ZZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE12behindFilter": "0x4b22c58",
+  "_ZGVZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE12behindFilter": "0x4b22bb8",
+  "_ZZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE21behindCollisionFilter": "0x4b22e20",
+  "_ZGVZNK10CPlayerMP127UpdateScanAndGrappleQueriesERKN4rstl6vectorI15CValueVersionIdIjjtLj16ELj16EENS0_17rmemory_allocatorEEERK13CStateManagerE21behindCollisionFilter": "0x4b22bc0"
+ },
+ "functions": {
+  "_ZL21RemoveOccludedObjectsRK25CStateManagerGameLogicMP1RN4rstl15reserved_vectorI15CValueVersionIdIjjtLj16ELj16EELi1024EEE": [
+   "0xc76b70",
+   368
+  ]
+ }
+}

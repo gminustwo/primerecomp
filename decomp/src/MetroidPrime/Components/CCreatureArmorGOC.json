@@ -1,0 +1,10 @@
+{
+  "dead": {
+    "_ZN17CCreatureArmorGOC12DestroyArmorER13CStateManager": [
+      ["0x13c", "0x1b8", "the optional was made empty right before: nothing in it"],
+      ["0x1f8", "0x228", "the optional was made empty right before: nothing in it"],
+      ["0x2ac", "0x2b8", "the optional was made empty right before: nothing in it"],
+      ["0x2f8", "0x304", "the optional was made empty right before: nothing in it"]
+    ]
+  }
+}

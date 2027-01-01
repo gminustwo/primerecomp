@@ -1,0 +1,17 @@
+{
+  "statics": {
+    "_ZL11skAnyFilter": "0x4b2a4d0",
+    "_ZL13skSolidFilter": "0x4b2a560",
+    "_ZL16skAttackVelocity": "0x4b2a45c",
+    "_ZL17skRetreatVelocity": "0x4b2a460",
+    "_ZZN12CParasiteMP15ThinkEfR13CStateManagerE17ksMinMoveDistance": "0x4b2a458",
+    "_ZGVZN12CParasiteMP15ThinkEfR13CStateManagerE17ksMinMoveDistance": "0x4b2a470",
+    "_ZZN12CParasiteMP118DoFlockingBehaviorER13CStateManagerE6filter": "0x4b2a498",
+    "_ZGVZN12CParasiteMP118DoFlockingBehaviorER13CStateManagerE6filter": "0x4b2a488",
+    "_ZZN12CParasiteMP118DoFlockingBehaviorER13CStateManagerE11skMinSeekSq": "0x4b2a464",
+    "_ZGVZN12CParasiteMP118DoFlockingBehaviorER13CStateManagerE11skMinSeekSq": "0x4b2a490"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "types": {
+    "CCustomMaterialDataDescription::SPackingData": {
+      "mId": [
+        0,
+        115
+      ]
+    }
+  },
+  "statics": {
+    "_ZTVN12_GLOBAL__N_127CMaterialInstanceData_BlockE": "0x208f4d8"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_127CMaterialInstanceData_BlockD2Ev": ["0x2acae0", 92],
+    "_ZN12_GLOBAL__N_127CMaterialInstanceData_BlockD0Ev": ["0x2acb3c", 100],
+    "_ZNK12_GLOBAL__N_127CMaterialInstanceData_Block7IsReadyEv": ["0x2acba0", 100],
+    "_ZNK12_GLOBAL__N_127CMaterialInstanceData_Block15GetMaterialDataE15EMaterialDataId17EMaterialDataType": ["0x2acc04", 108],
+    "_ZN4rstl4sortIPP13CMaterialDataN12_GLOBAL__N_117SMaterialDataLessEEEvT_S6_RKT0_": ["0x2ac210", 352]
+  }
+}

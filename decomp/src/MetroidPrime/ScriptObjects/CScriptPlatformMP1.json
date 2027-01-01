@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZL19skPlatformMaterials": "0x4b27ae8",
+    "_ZL15skTreeMaterials": "0x4b27af0"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "seconds": 10
+}

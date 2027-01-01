@@ -1,0 +1,28 @@
+{
+  "functions": {
+    "_ZN4rstl4sortIPNS_8ncrc_ptrI9CGameAreaEEN12_GLOBAL__N_111SAreaSorterEEEvT_S7_RKT0_": ["0xc5e2d0", 1728],
+    "_ZN12_GLOBAL__N_114CRoomAcoustics10AddOpeningERK9CObjectId15CValueVersionIdIjjtLj16ELj16EERK9CVector3fNS0_13EOpeningStateE": ["0xc619c4", 648],
+    "_ZN12_GLOBAL__N_114CRoomAcousticsD2Ev": ["0xc65c1c", 20],
+    "_ZN12_GLOBAL__N_114CRoomAcousticsD0Ev": ["0xc65c30", 52],
+    "_ZN12_GLOBAL__N_114CRoomAcoustics13GetAreaFactorERK9CObjectIdRKN4rstl15optional_objectI9CVector3fLb0EEE": ["0xc65c64", 388],
+    "_ZN12_GLOBAL__N_114CRoomAcoustics14GetObstructionERK9CVector3f": ["0xc65de8", 36],
+    "_ZN12_GLOBAL__N_114CRoomAcoustics13UpdateEmitterER17CAudioEmitterData": ["0xc65e0c", 968],
+    "_ZNK12_GLOBAL__N_114CRoomAcoustics16IsPathObstructedERK9CVector3f": ["0xc661d4", 980],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_114CRoomAcousticsEE7releaseEv": ["0xc65bb0", 8],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_114CRoomAcousticsEE7destroyEv": ["0xc65bb8", 20],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_114CRoomAcousticsEED2Ev": ["0xc65bcc", 24],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_114CRoomAcousticsEED0Ev": ["0xc65be4", 56]
+  },
+  "statics": {
+    "_ZZN25CStateManagerGameLogicMP125UpdateEscapeSequenceTimerER13CStateManagerfE10sNextShake": "0x459de08",
+    "_ZTVN12_GLOBAL__N_114CRoomAcousticsE": "0x20e74b8",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_114CRoomAcousticsEEE": "0x20e7488",
+    "_ZN12_GLOBAL__N_121skDefaultKnockBackDirE": "0x4b1f298",
+    "_ZN12_GLOBAL__N_121skWorldTransitionAreaE": "0x4b1f2a8",
+    "_ZN12_GLOBAL__N_116skBlastMaterialsE": "0x4b1f2b8",
+    "_ZN12_GLOBAL__N_121skDefaultDamageFilterE": "0x4b1f2d0",
+    "_ZN12_GLOBAL__N_127skKnockBackOnlyDamageFilterE": "0x4b1f2e8",
+    "_ZN12_GLOBAL__N_116skAnythingFilterE": "0x4b1f300",
+    "_ZN12_GLOBAL__N_113skBlastFilterE": "0x4b1f390"
+  }
+}

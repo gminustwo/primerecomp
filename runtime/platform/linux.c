@@ -24,6 +24,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../native.h"
+#include "../paths.h"
 #include "../platform.h"
 #include "../launcher_cli.h"
 #include "posix.h"
@@ -43,8 +45,23 @@ bool plat_reserve_guest(uint64_t lo, uint64_t hi) {
     return true;
 }
 
+// (Android) what plat_guest_move put in the window: one stretch
+static uint64_t g_moved_lo, g_moved_hi;
+bool plat_guest_move(uint64_t addr, void *from, uint64_t size) {
+    if (mremap(from, size, size, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)(uintptr_t)addr) != (void *)(uintptr_t)addr) return false;
+    if (!g_moved_hi) g_moved_lo = addr;
+    g_moved_hi = addr + size;
+    return true;
+}
+
 // Fresh zero pages over the whole window (the old ones are released at once).
 bool plat_reset_guest(uint64_t lo, uint64_t hi) {
+    if (g_moved_hi && lo < g_moved_lo && hi > g_moved_hi) {
+        memset((void *)(uintptr_t)g_moved_lo, 0, g_moved_hi - g_moved_lo);
+        const int fl = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED;
+        return mmap((void *)(uintptr_t)lo, g_moved_lo - lo, PROT_READ | PROT_WRITE, fl, -1, 0) == (void *)(uintptr_t)lo &&
+               mmap((void *)(uintptr_t)g_moved_hi, hi - g_moved_hi, PROT_READ | PROT_WRITE, fl, -1, 0) == (void *)(uintptr_t)g_moved_hi;
+    }
     return mmap((void *)(uintptr_t)lo, hi - lo, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED,
                 -1, 0) == (void *)(uintptr_t)lo;
 }
@@ -140,7 +157,7 @@ bool plat_guest_shared(uint64_t lo, uint64_t hi) {
     track_stop();
     if (g_shared_fd >= 0) close(g_shared_fd), g_shared_fd = -1;  // (after a reset: its pages are gone from the window)
     if (getenv("LARECOMP_NO_DMABUF") || access("/dev/udmabuf", R_OK | W_OK) != 0) return false;
-    int fd = memfd_create("primerecomp-heap", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    int fd = memfd_create("reprimed-heap", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (fd < 0) return false;
     // (udmabuf wants the size sealed)
     if (ftruncate(fd, (off_t)(hi - lo)) != 0 || fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK) != 0 ||
@@ -167,7 +184,8 @@ int plat_guest_dmabuf(uint64_t addr, uint64_t size) {
 }
 
 int plat_protect(uint64_t addr, uint64_t size, int prot) {
-    int p = prot == PLAT_PROT_NONE ? PROT_NONE : prot == PLAT_PROT_READ ? PROT_READ : PROT_READ | PROT_WRITE;
+    int p = prot == PLAT_PROT_NONE ? PROT_NONE : prot == PLAT_PROT_READ ? PROT_READ : prot == PLAT_PROT_RX ? PROT_READ | PROT_EXEC
+          : prot == PLAT_PROT_RWX ? PROT_READ | PROT_WRITE | PROT_EXEC : PROT_READ | PROT_WRITE;
     return mprotect((void *)(uintptr_t)addr, size, p);
 }
 
@@ -204,7 +222,7 @@ void plat_thread_background(void) { setpriority(PRIO_PROCESS, (id_t)gettid(), 10
 static void require_cpu(void) {
     __builtin_cpu_init();
     if (__builtin_cpu_supports("sse4.2") && __builtin_cpu_supports("popcnt") && __builtin_cpu_supports("ssse3")) return;
-    fprintf(stderr, "FATAL: PrimeRecomp needs a CPU with SSE4.2 (Intel Nehalem / 2008 or newer, AMD Bulldozer / 2011 "
+    fprintf(stderr, "FATAL: Reprimed needs a CPU with SSE4.2 (Intel Nehalem / 2008 or newer, AMD Bulldozer / 2011 "
                     "or newer).\n");
     exit(1);
 }
@@ -222,7 +240,7 @@ void plat_init(void) {
     const char *ext = SDL_GetAndroidExternalStoragePath();
     if (ext && *ext) {
         setenv("LARECOMP_DATA_ROOT", ext, 0);
-        posix_log_to_file(getenv("LARECOMP_DATA_ROOT"));
+        posix_log_to_file();
     }
     return;
 #endif
@@ -244,13 +262,9 @@ void plat_init(void) {
             setenv("LARECOMP_DATA_ROOT", beside, 1);
         }
     }
-    // (else, the AppImage being read-only: $XDG_DATA_HOME/primerecomp, ~/.local/share/primerecomp by default -
+    // (else, the AppImage being read-only: $XDG_DATA_HOME/reprimed, ~/.local/share/reprimed by default -
     // runtime/paths.c)
-    const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
-    char dir[900];
-    if (xdg && *xdg == '/') snprintf(dir, sizeof dir, "%s/primerecomp", xdg);
-    else snprintf(dir, sizeof dir, "%s/.local/share/primerecomp", home && *home ? home : "/tmp");
-    posix_log_to_file(dir);
+    posix_log_to_file();
     require_cpu();
 }
 
@@ -260,7 +274,7 @@ bool plat_exe_path(char *buf, size_t size) {
     // (the process is the system's app_process: the "program folder", where shipped resources are looked for
     // (rt_resource), is the data root, which the app fills from the APK's assets - runtime/paths.c)
     const char *root = getenv("LARECOMP_DATA_ROOT");
-    return root && (size_t)snprintf(buf, size, "%s/primerecomp", root) < size;
+    return root && (size_t)snprintf(buf, size, "%s/reprimed", root) < size;
 #endif
     ssize_t n = readlink("/proc/self/exe", buf, size - 1);
     if (n <= 0) return false;
@@ -300,7 +314,7 @@ void plat_exec(char *const argv[]) {
 const char *rt_host_fn_name(uint64_t pc, uint64_t *offset);  // runtime/dispatch.c
 
 // Static runtime functions come out as the nearest guest function (plat_symbol knows exported ones only: the Makefile
-// links with -rdynamic), so backtrace lines also give the offset in the executable (addr2line -fe primerecomp <offset>).
+// links with -rdynamic), so backtrace lines also give the offset in the executable (addr2line -fe reprimed <offset>).
 #ifdef __ANDROID__
 typedef struct { void **bt; int n, max; } UnwindState;
 static _Unwind_Reason_Code unwind_one(struct _Unwind_Context *ctx, void *arg) {
@@ -330,7 +344,7 @@ void plat_print_backtrace(void) {
         if (!s && ours) s = rt_host_fn_name(pc, &off);
         const char *mod = di.dli_fname ? (strrchr(di.dli_fname, '/') ? strrchr(di.dli_fname, '/') + 1 : di.dli_fname) : "?";
         uint64_t moff = pc - (uint64_t)(uintptr_t)di.dli_fbase;
-        if (s && ours) fprintf(stderr, "  #%-2d %016llx %s+%llx (primerecomp+%llx)\n", i, (unsigned long long)pc, s,
+        if (s && ours) fprintf(stderr, "  #%-2d %016llx %s+%llx (reprimed+%llx)\n", i, (unsigned long long)pc, s,
                                (unsigned long long)off, (unsigned long long)moff);
         else if (s) fprintf(stderr, "  #%-2d %016llx %s+%llx (%s)\n", i, (unsigned long long)pc, s, (unsigned long long)off, mod);
         else fprintf(stderr, "  #%-2d %016llx %s+%llx\n", i, (unsigned long long)pc, mod, (unsigned long long)moff);
@@ -349,7 +363,27 @@ static void crash_handler(int sig, siginfo_t *si, void *ctx) {
     uint64_t pc = (uint64_t)uc->uc_mcontext.gregs[REG_RIP], sp = (uint64_t)uc->uc_mcontext.gregs[REG_RSP], lr = 0;
     if (sig != SIGSEGV || (fa & ~0xFFFull) != (sp & ~0xFFFull)) lr = *(uint64_t *)(uintptr_t)sp;
 #endif
+#if defined(__x86_64__)  // (the native game: runtime/native.h)
+    greg_t *g = uc->uc_mcontext.gregs;
+    uint64_t to = sig == SIGSEGV && fa == pc ? native_fault(pc) : 0;  // (not executable)
+    if (to) { g[REG_R11] = (greg_t)pc, g[REG_RIP] = (greg_t)to; return; }
+    if (sig == SIGFPE) {
+        static const int k[16] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI, REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
+        uint64_t r[16];
+        for (int i = 0; i < 16; i++) r[i] = (uint64_t)g[k[i]];
+        int n = native_divide(pc, r);
+        if (n) { g[REG_RAX] = (greg_t)r[0], g[REG_RDX] = (greg_t)r[2], g[REG_RIP] += n; return; }
+    }
+#endif
     if (rt_fault_watch(fa, pc)) return;
+#if defined(__x86_64__)
+    if (g_native_hi) {
+        static const int k[14] = {REG_RAX, REG_RBX, REG_RCX, REG_RDX, REG_RSI, REG_RDI, REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
+        uint64_t r[14];
+        for (int i = 0; i < 14; i++) r[i] = (uint64_t)g[k[i]];
+        native_report(pc, sp, (uint64_t)g[REG_RBP], r);
+    }
+#endif
     char what[32];
     snprintf(what, sizeof what, "signal %d", sig);
     rt_fault_report(what, fa, pc, lr);

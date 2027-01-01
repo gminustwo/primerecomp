@@ -1,0 +1,12 @@
+{
+  "dead": {
+    "_ZN11CTerrainGOC17RebuildRenderNodeER13CStateManagerb": [
+      ["0x110", "0x114", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x200", "0x288", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x2b0", "0x2b4", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x2d8", "0x360", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x3a4", "0x460", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x4a8", "0x4fc", "a list made here (count 0) that nobody else gets: no items to destroy"]
+    ]
+  }
+}

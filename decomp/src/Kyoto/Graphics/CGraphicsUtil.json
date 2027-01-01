@@ -1,0 +1,48 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL14sNoIndexBuffer": "0x455d8c0",
+    "_ZL15sReflectionBrdf": "0x1d0dbfc",
+    "_ZL7sNoise4": "0x20683b0",
+    "_ZL7sNoise8": "0x20683c0",
+    "_ZL8sNoise16": "0x2068400",
+    "_ZL8sNoise32": "0x2068500",
+    "_ZL8sNoise64": "0x2068900"
+  },
+  "functions": {
+    "_ZL25build_solid_color_textureRK8CColor4f14ETextureFormatjjj": [
+      "0x1206c0",
+      996
+    ],
+    "_ZL26build_solid_color_cube_mapRK8CColor4f": [
+      "0x1272d0",
+      1028
+    ],
+    "_ZL25build_swoosh_index_bufferRK28SSwooshIndexBufferParametersjN4rstl12memory_arrayIjEE": [
+      "0x12b290",
+      788
+    ],
+    "_ZL19build_particle_gridj": [
+      "0x12b9b0",
+      884
+    ],
+    "_ZL28build_particle_vertex_bufferjjON4rstl10single_ptrIhNS_18single_ptr_details14default_traitsEEE": [
+      "0x12be70",
+      960
+    ],
+    "_ZL27build_particle_index_bufferjON4rstl10single_ptrIhNS_18single_ptr_details14default_traitsEEE": [
+      "0x12c230",
+      272
+    ]
+  },
+  "skip": {
+    "_ZL15sReflectionBrdf": "a picture of the game, left out on purpose",
+    "_ZL7sNoise4": "a picture of the game, left out on purpose",
+    "_ZL7sNoise8": "a picture of the game, left out on purpose",
+    "_ZL8sNoise16": "a picture of the game, left out on purpose",
+    "_ZL8sNoise32": "a picture of the game, left out on purpose",
+    "_ZL8sNoise64": "a picture of the game, left out on purpose"
+  }
+}

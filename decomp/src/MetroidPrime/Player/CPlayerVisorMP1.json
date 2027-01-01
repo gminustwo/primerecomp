@@ -1,0 +1,9 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZNK15CPlayerVisorMP124DrawScanObjectIndicatorsERK13CStateManagerE7skFlags": "0x4b2bce0",
+    "_ZGVZNK15CPlayerVisorMP124DrawScanObjectIndicatorsERK13CStateManagerE7skFlags": "0x4b2bcf0"
+  }
+}

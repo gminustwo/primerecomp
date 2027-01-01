@@ -1,0 +1,13 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL22skSA_ActivateComponent": "0x45870f8",
+    "_ZL24skSA_DeactivateComponent": "0x45870fc"
+  },
+  "functions": {
+    "_ZL8SetMoverR14CPhysicsObjectb": ["0x5583c0", 256],
+    "_ZL19CreatePhysicsObjectR13CPhysicsWorldRK18CCollisionMaterialRK15CValueVersionIdIjjtLj16ELj16EERKS4_IjttLj16ELj16EERKN4rstl8ncrc_ptrI17CCollidableObjectEERK9CVector3fRK12CTransform4fN22CCharacterPrimitiveSet21ECollisionInteractionENSN_12ECanBeRiddenE": ["0x5572f0", 688]
+  }
+}

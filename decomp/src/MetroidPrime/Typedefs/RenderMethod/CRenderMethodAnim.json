@@ -1,0 +1,18 @@
+{
+  "types": {
+    "CSpinLock": {
+      "mLocked": [
+        0,
+        1
+      ]
+    }
+  },
+  "dead": {
+    "_ZN17CRenderMethodAnim16ConnectUserEventERK9TFunctorRIvJR13CStateManagerRK15CAnimUserNotifyEE": [
+      ["0x8c", "0xec", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ],
+    "_ZN17CRenderMethodAnim18ConnectScriptEventERK9TFunctorRIvJR13CStateManagerRK17CAnimScriptNotifyEE": [
+      ["0x8c", "0xec", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ]
+  }
+}

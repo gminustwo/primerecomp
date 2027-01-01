@@ -1,0 +1,23 @@
+{
+  "statics": {
+    "_ZN13NMaterialExecL7spCacheE": "0x455d900",
+    "_ZN13NMaterialExecL11sNoMaterialE": "0x455d908",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN13NMaterialExec21CMaterialConstructionEEE": "0x2069958",
+    "_ZTVN13NMaterialExec21CMaterialConstructionE": "0x2069988"
+  },
+  "functions": {
+    "_ZN13NMaterialExecL8GetCacheEv": ["0x134c30", 568],
+    "_ZN13NMaterialExecL17UpdateFromArchiveER12CInputStream": ["0x136940", 280],
+    "_ZN13NMaterialExec14CMaterialCache13FindOrAddTypeERK5CGuid": ["0x1379a4", 1160],
+    "_ZN13NMaterialExecL13MaterialPlaceEjj": ["0x138cb0", 1012],
+    "_ZNK13NMaterialExec21CMaterialConstruction11IsInstalledEv": ["0x13947c", 16],
+    "_ZN13NMaterialExec21CMaterialConstruction8MaterialEv": ["0x13948c", 8],
+    "_ZN13NMaterialExec21CMaterialConstruction7InstallEv": ["0x139494", 196],
+    "_ZN13NMaterialExec21CMaterialConstructionD2Ev": ["0x1393d0", 64],
+    "_ZN13NMaterialExec21CMaterialConstructionD0Ev": ["0x139410", 108],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN13NMaterialExec21CMaterialConstructionEE7releaseEv": ["0x139364", 8],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN13NMaterialExec21CMaterialConstructionEE7destroyEv": ["0x13936c", 20],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN13NMaterialExec21CMaterialConstructionEED2Ev": ["0x139380", 24],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN13NMaterialExec21CMaterialConstructionEED0Ev": ["0x139398", 56]
+  }
+}

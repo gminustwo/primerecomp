@@ -1,0 +1,9 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZGVZN17CHUDManagerMP1GOC5ThinkER13CStateManagerfE12skPercentage": "0x4b31460",
+    "_ZZN17CHUDManagerMP1GOC5ThinkER13CStateManagerfE12skPercentage": "0x4b31488",
+    "_ZGVZN17CHUDManagerMP1GOC5ThinkER13CStateManagerfE11skTotalTime": "0x4b31468",
+    "_ZZN17CHUDManagerMP1GOC5ThinkER13CStateManagerfE11skTotalTime": "0x4b314a0"
+  }
+}

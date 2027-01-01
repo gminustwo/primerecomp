@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Log triage for GitHub issues: a short summary of the primerecomp.log files attached to an issue.
+"""Log triage for GitHub issues: a short summary of the reprimed.log files attached to an issue.
 
 .github/workflows/log_triage.yml runs it when an issue is opened / edited or a comment is added. It reads the issue
 and its comments through the GitHub API, downloads the attached logs (github.com/user-attachments/files/... links, or
-the gist.githubusercontent.com/.../raw/... file of a report sent from PrimeRecomp itself, whose file name starts with
-"primerecomp", at most MAX_BYTES each), and keeps ONE bot comment per issue up to date
+the gist.githubusercontent.com/.../raw/... file of a report sent from Reprimed itself, whose file name starts with
+"reprimed", at most MAX_BYTES each), and keeps ONE bot comment per issue up to date
 with a summary of the newest logs, plus a "log: crash" / "log: device-lost" / "log: ok" label for the newest one.
 
 Everything in an issue and in a log is untrusted data: it is only ever parsed here, never run or handed to a shell.
@@ -25,13 +25,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# (the name until v1.0.0, PrimeRecomp, goes on counting: in reports from those versions, and to find this bot's comments)
 MARKER = "<!-- primerecomp-log-triage -->"
 MAX_BYTES = 20 * 1024 * 1024  # per log
 MAX_LOGS = 3                  # newest logs summarized per comment
 LABELS = {"crash": ("log: crash", "b60205", "Newest attached log ends in a crash or hang"),
           "device-lost": ("log: device-lost", "d93f0b", "Newest attached log ends with the GPU device lost"),
           "ok": ("log: ok", "0e8a16", "Newest attached log ends with a clean exit")}
-# (and the logs PrimeRecomp's Report bugs tab sends: a secret gist's raw file, runtime/report.c)
+# (and the logs Reprimed's Report bugs tab sends: a secret gist's raw file, runtime/report.c)
 ATTACH_RE = re.compile(r"https://github\.com/user-attachments/files/\d+/[A-Za-z0-9._%+-]+"
                        r"|https://gist\.githubusercontent\.com/[A-Za-z0-9-]+/[0-9a-f]{20,40}/raw/(?:[0-9a-f]{40}/)?[A-Za-z0-9._%+-]+")
 REDIRECT_HOSTS = ("objects.githubusercontent.com",)  # (where github.com/user-attachments/files/... redirects)
@@ -52,7 +53,7 @@ def code(s, n=160):
 
 
 FPS_RE = re.compile(r"^\[(vk)\] t=([\d.]+) frame (\d+) ([\d.]+) fps max (\d+)ms level (\S+)")
-BUILD_RE = re.compile(r"Prime[ ._-]?Recomp[ ._-]((?:v\d+\.\d+\.\d+)|(?:test-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*?))"
+BUILD_RE = re.compile(r"(?:Reprimed|Prime[ ._-]?Recomp)[ ._-]((?:v\d+\.\d+\.\d+)|(?:test-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*?))"
                       r"(?:-(windows|macos|linux|android)\b|[\\/\s]|$)", re.I)
 MS_RE = re.compile(r"([\d.]+)\s*ms")
 
@@ -92,7 +93,7 @@ def parse(text):
                        else "macOS" if p.startswith("/Users/") or "Library/Application Support" in p
                        else "Linux" if p.startswith("/") else None)
             # (the folder's name only for a log without a [version] line: a folder unpacked for one release often
-            # runs a later one after in-app updates - issue #50's "PrimeRecomp-v0.0.6-windows" ran v0.0.8)
+            # runs a later one after in-app updates - issue #50's "Reprimed-v0.0.6-windows" ran v0.0.8)
             m = BUILD_RE.search(p)
             if m and not r["build"]: r["build"] = m.group(1) + (f" ({m.group(2).lower()})" if m.group(2) else "")
         elif ln.startswith("ANDROID:"):
@@ -233,11 +234,11 @@ def summarize(r):
 def render(entries, total):
     """entries: newest first, (source description, parse result or error string)"""
     out = [MARKER,
-           "This is an automatic summary of the PrimeRecomp log files attached to this issue. It only reads the logs, "
+           "This is an automatic summary of the Reprimed log files attached to this issue. It only reads the logs, "
            "so a person will still look at the details.",
            "",
-           "For a new report, please attach `primerecomp.log` from the folder that holds PrimeRecomp's `save` folder (it "
-           "always holds the latest run; `primerecomp.previous.log` there is the run before)."]
+           "For a new report, please attach `reprimed.log` from the folder that holds Reprimed's `save` folder (it "
+           "always holds the latest run; `reprimed.previous.log` there is the run before)."]
     for k, (src, r) in enumerate(entries):
         out += ["", f"#### {'Newest log' if k == 0 else 'Earlier log'}: {src}"]
         out.append(summarize(r) if isinstance(r, dict) else f"- Could not read this log: {clean(r, 120)}")
@@ -256,7 +257,7 @@ class Api:
         url = path if path.startswith("https://") else f"https://api.github.com/repos/{self.repo}/{path}"
         req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
                                      headers={"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
-                                              "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "primerecomp-log-triage"})
+                                              "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "reprimed-log-triage"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = resp.read()
             link = resp.headers.get("Link", "")
@@ -284,7 +285,7 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
 def download(url):
     if not ATTACH_RE.fullmatch(url): raise ValueError("not a GitHub attachment or gist link")
     opener = urllib.request.build_opener(_Redirects)
-    req = urllib.request.Request(url, headers={"User-Agent": "primerecomp-log-triage"})  # (no token: public files)
+    req = urllib.request.Request(url, headers={"User-Agent": "reprimed-log-triage"})  # (no token: public files)
     with opener.open(req, timeout=60) as resp:
         if int(resp.headers.get("Content-Length") or 0) > MAX_BYTES: raise ValueError("log larger than 20 MB")
         data = resp.read(MAX_BYTES + 1)
@@ -293,11 +294,11 @@ def download(url):
 
 
 def attachments(text):
-    """primerecomp*.log / *.txt attachment links in a body, in order, without repeats"""
+    """reprimed*.log / primerecomp*.log / *.txt attachment links in a body, in order, without repeats"""
     seen, out = set(), []
     for u in ATTACH_RE.findall(text or ""):
         name = urllib.parse.unquote(u.rsplit("/", 1)[1]).lower()
-        if name.startswith("primerecomp") and name.endswith((".log", ".txt")) and u not in seen:
+        if name.startswith(("reprimed", "primerecomp")) and name.endswith((".log", ".txt")) and u not in seen:
             seen.add(u)
             out.append(u)
     return out
@@ -319,7 +320,7 @@ def run_issue():
             if MARKER in (c.get("body") or "") and c["user"]["login"] == "github-actions[bot]": mine = c
             continue
         found += [(u, f"comment from {c['created_at'][:10]}", c["html_url"]) for u in attachments(c.get("body"))]
-    if not found: print("no primerecomp log attached: nothing to do"); return
+    if not found: print("no reprimed log attached: nothing to do"); return
     newest = list(reversed(found))[:MAX_LOGS]
     entries = []
     for u, where, link in newest:

@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZN21NDecompressionManager12_GLOBAL__N_117CDecompressionJobD2Ev": ["0xce708", 16],
+    "_ZN21NDecompressionManager12_GLOBAL__N_117CDecompressionJobD0Ev": ["0xce718", 48],
+    "_ZN21NDecompressionManager12_GLOBAL__N_117CDecompressionJob10PerformJobEv": ["0xce748", 44]
+  },
+  "statics": {
+    "_ZTVN21NDecompressionManager12_GLOBAL__N_117CDecompressionJobE": "0x20675f8",
+    "_ZN21NDecompressionManager12_GLOBAL__N_16sAsyncE": "0x455c140",
+    "_ZN21NDecompressionManager12_GLOBAL__N_18sManagerE": "0x455c148"
+  }
+}

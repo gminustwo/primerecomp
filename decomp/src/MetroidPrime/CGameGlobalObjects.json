@@ -1,0 +1,19 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZN18CGameGlobalObjects10spInstanceE": "0x4578960",
+    "_ZL12skFrontEndId": "0x45789d8",
+    "_ZL22skStartupUIPakFileName": "0x45789e8",
+    "_ZL21skMiscDataPakFileName": "0x4578a00",
+    "_ZL16skKernelPakNoExt": "0x4578a18",
+    "_ZL17skVersionFileName": "0x4578a30",
+    "_ZZN18CGameGlobalObjects14SetVersionInfoERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEEE6skRoom": "0x45789c8",
+    "_ZGVZN18CGameGlobalObjects14SetVersionInfoERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEEE6skRoom": "0x45789d0"
+  },
+  "functions": {
+    "_ZL11make_loaderI22CTerrainResourceLoaderEN4rstl8ncrc_ptrI15IResourceLoaderEEv": ["0x3c9b00", 180],
+    "_ZL11make_loaderI26CAudioSampleResourceLoaderEN4rstl8ncrc_ptrI15IResourceLoaderEEv": ["0x3c9bc0", 180],
+    "_ZL11make_loaderI31CAudioSoundEffectResourceLoaderEN4rstl8ncrc_ptrI15IResourceLoaderEEv": ["0x3c9c80", 180],
+    "_ZL11make_loaderI12CMovieLoaderEN4rstl8ncrc_ptrI15IResourceLoaderEEv": ["0x3c9d40", 180]
+  }
+}

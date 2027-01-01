@@ -1,0 +1,9 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL12sLoadEntries": "0x4580cd8",
+    "_ZN12_GLOBAL__N_118sExtendedLoadListsE": "0x4585860"
+  }
+}

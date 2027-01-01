@@ -28,7 +28,7 @@ static bool id_matches(const char *lib) {
     size_t n = fread(id, 1, sizeof id - 1, f);
     fclose(f);
     while (n && (id[n - 1] == '\n' || id[n - 1] == '\r')) id[--n] = 0;
-    return !strcmp(id, gamebuild_expected_id());
+    return gamebuild_id_fits(id);
 }
 
 static bool exists(const char *p) {
@@ -104,7 +104,7 @@ static const GameLibTables *open_lib(const char *path) {
 #endif
     if (!entry) { snprintf(g_error, sizeof g_error, "%s: not game code", path); close_lib(h); return NULL; }
     const GameLibTables *t = entry();
-    if (!t || t->abi != GAMELIB_ABI || !t->id || strcmp(t->id, GAMELIB_ID)) {
+    if (!t || t->abi != GAMELIB_ABI || !t->id || !gamebuild_own_id_fits(t->id)) {
         // (its id file said otherwise - issue #148: unloaded, so the start screen can build it again over it)
         snprintf(g_error, sizeof g_error, "%s was built for another version (its own id %s, this build's %s)", path,
                  t && t->id ? t->id : "none", GAMELIB_ID);

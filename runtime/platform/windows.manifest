@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <!-- Paths are UTF-8 everywhere in PrimeRecomp: this makes the C library's fopen / stat / opendir, getenv and the
+  <!-- Paths are UTF-8 everywhere in Reprimed: this makes the C library's fopen / stat / opendir, getenv and the
        Windows "A" functions take and give them as UTF-8 too (Windows 10 1903+), so folders named with any characters
        work. As LAS Recomp's bcf999a. -->
   <application xmlns="urn:schemas-microsoft-com:asm.v3">

@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZNK13CUniverseInfo20GetLocalizedAreaNameEPK9CAreaInfo": [
+      ["0x5c", "0xb8", "the list of parameters was made empty here and is only read by the call: nothing in it to destroy"]
+    ]
+  }
+}

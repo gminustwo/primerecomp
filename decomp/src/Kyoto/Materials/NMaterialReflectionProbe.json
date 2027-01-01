@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN24NMaterialReflectionProbe17get_function_descEvE6skDesc": "0x4562d58",
+    "_ZGVZN24NMaterialReflectionProbe17get_function_descEvE6skDesc": "0x4562d50"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

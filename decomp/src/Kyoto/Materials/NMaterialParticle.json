@@ -1,0 +1,18 @@
+{
+  "statics": {
+    "_ZZN17NMaterialParticle24get_swoosh_function_descEvE6skDesc": "0x4562928",
+    "_ZGVZN17NMaterialParticle24get_swoosh_function_descEvE6skDesc": "0x45628f0",
+    "_ZZN17NMaterialParticle24get_sprite_function_descEvE6skDesc": "0x4562948",
+    "_ZGVZN17NMaterialParticle24get_sprite_function_descEvE6skDesc": "0x45628f8",
+    "_ZZN17NMaterialParticle27get_vecsprite_function_descEvE6skDesc": "0x4562968",
+    "_ZGVZN17NMaterialParticle27get_vecsprite_function_descEvE6skDesc": "0x4562900",
+    "_ZZN17NMaterialParticle22get_quad_function_descEvE6skDesc": "0x4562988",
+    "_ZGVZN17NMaterialParticle22get_quad_function_descEvE6skDesc": "0x4562908",
+    "_ZZN17NMaterialParticle26get_particle_mtrl_type_idsEvE9skTypeIds": "0x4562918",
+    "_ZGVZN17NMaterialParticle26get_particle_mtrl_type_idsEvE9skTypeIds": "0x4562910",
+    "_ZGRZN17NMaterialParticle26get_particle_mtrl_type_idsEvE9skTypeIds_": "0x45629a8"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

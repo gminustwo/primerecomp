@@ -1,0 +1,16 @@
+{
+ "functions": {
+  "_ZZN13NModConFormat17CModConRenderData30SetupInstanceDataDescForConfigEN4rstl14enum_bit_fieldINS_20EInstanceBufferTraitEhLS3_1EEEEN3$_08__invokeERN16NRenderInstanced18CSerializationInfoEPKv": [
+   "0x1c1174",
+   120
+  ],
+  "_ZZN13NModConFormat17CModConRenderData30SetupInstanceDataDescForConfigEN4rstl14enum_bit_fieldINS_20EInstanceBufferTraitEhLS3_1EEEEN3$_18__invokeERN16NRenderInstanced18CSerializationInfoEPKv": [
+   "0x1c11ec",
+   60
+  ]
+ },
+ "statics": {
+  "_ZGVZN13NModConFormatL21ModelAllowsInstancingERK12CRenderModelRK23CModelDataSourceStorageE9skAllowed": "0x45634f0",
+  "_ZZN13NModConFormatL21ModelAllowsInstancingERK12CRenderModelRK23CModelDataSourceStorageE9skAllowed": "0x45634f8"
+ }
+}

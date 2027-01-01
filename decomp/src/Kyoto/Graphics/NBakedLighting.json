@@ -1,0 +1,40 @@
+{
+  "functions": {
+    "_ZN14NBakedLighting12_GLOBAL__N_117make_probe_loaderEv": [
+      "0x1c6068",
+      180
+    ],
+    "_ZN33TMaterialInstanceData_TypedSingleIN14NBakedLighting12_GLOBAL__N_122CPositionsMaterialDataEED2Ev": [
+      "0x1c76a8",
+      48
+    ],
+    "_ZN33TMaterialInstanceData_TypedSingleIN14NBakedLighting12_GLOBAL__N_122CPositionsMaterialDataEED0Ev": [
+      "0x1c770c",
+      56
+    ],
+    "_ZNK33TMaterialInstanceData_TypedSingleIN14NBakedLighting12_GLOBAL__N_122CPositionsMaterialDataEE7IsReadyEv": [
+      "0x1c7744",
+      8
+    ],
+    "_ZNK33TMaterialInstanceData_TypedSingleIN14NBakedLighting12_GLOBAL__N_122CPositionsMaterialDataEE15GetMaterialDataE15EMaterialDataId17EMaterialDataType": [
+      "0x1c774c",
+      40
+    ],
+    "_ZN14NBakedLighting12_GLOBAL__N_122CPositionsMaterialDataD0Ev": [
+      "0x1c77e0",
+      36
+    ],
+    "_ZNK14NBakedLighting12_GLOBAL__N_122CPositionsMaterialData7GetDataEv": [
+      "0x1c7804",
+      8
+    ],
+    "_ZNK14NBakedLighting12_GLOBAL__N_122CPositionsMaterialData13GetDataLengthEv": [
+      "0x1c780c",
+      12
+    ]
+  },
+  "statics": {
+    "_ZTV33TMaterialInstanceData_TypedSingleIN14NBakedLighting12_GLOBAL__N_122CPositionsMaterialDataEE": "0x2071d68",
+    "_ZTVN14NBakedLighting12_GLOBAL__N_122CPositionsMaterialDataE": "0x2071e48"
+  }
+}

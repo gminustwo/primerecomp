@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZN13NHUDRenderJob12CTextureTaskC2EP12IObjectStoreRK10CObjectTagNS0_7EActionE": [
+      "0xb2600c",
+      48
+    ]
+  },
+  "long": {
+    "_ZN13NHUDRenderJob13CDrawTextTask7ExecuteER22CGraphicsDeviceContextR20CHUDRenderJobContext": 15,
+    "_ZN13NHUDRenderJob21CDrawTexturedQuadTask7ExecuteER22CGraphicsDeviceContextR20CHUDRenderJobContext": 15
+  }
+}

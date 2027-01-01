@@ -1,0 +1,15 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL12skNearFilter": "0x4b24130",
+    "_ZL11skRayFilter": "0x4b24148"
+  },
+  "dead": {
+    "_ZNK16CAimingCursorMP113ShowOffScreenERK13CStateManager": [
+      ["0x30", "0x54", "only when the cursor is off the screen, and GetOffScreen always says false in this game"],
+      ["0x68", "0x94", "only when the cursor is off the screen, and GetOffScreen always says false in this game"]
+    ]
+  }
+}

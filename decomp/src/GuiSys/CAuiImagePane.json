@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZNK13CAuiImagePane15DoDrawImagePaneERK9CGuiFrameR22CGuiRenderCommandState8CColor4fjfRK15SDepthModeStateRK15SBlendModeStateb": [
+      ["0x128", "0x19c", "a blend state has at most two targets: the copy of four at a time never runs"]
+    ]
+  }
+}

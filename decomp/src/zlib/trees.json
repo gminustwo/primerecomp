@@ -1,0 +1,18 @@
+{
+  "statics": {
+    "static_l_desc": "0x20d6c08",
+    "static_d_desc": "0x20d6c28",
+    "static_bl_desc": "0x20d6c48",
+    "static_ltree": "0x1d19d6a",
+    "static_dtree": "0x1d1a1ea",
+    "extra_lbits": "0x1d1a264",
+    "extra_dbits": "0x1d1a2d8",
+    "extra_blbits": "0x1d1a350"
+  },
+  "functions": {
+    "init_block": ["0xb64420", 252],
+    "build_tree": ["0xb652c0", 2408],
+    "compress_block": ["0xb65c30", 988],
+    "send_tree": ["0xb660c0", 1252]
+  }
+}

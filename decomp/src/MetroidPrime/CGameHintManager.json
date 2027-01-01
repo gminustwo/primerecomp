@@ -1,0 +1,11 @@
+{
+  "dead": {
+    "_ZN16CGameHintManager16ResetActiveHintsEv": [
+      ["0x68", "0x168", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ],
+    "_ZN16CGameHintManagerC2ERKN4rstl12basic_stringIcNS0_11char_traitsIcEENS0_17rmemory_allocatorEEE": [
+      ["0x6c", "0x148", "a list of the object that is just being made (count 0): nothing to move over"],
+      ["0x158", "0x234", "a list of the object that is just being made (count 0): nothing to move over"]
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "types": {
+    "NRagdoll::SHackedShoulderModule": {
+      "mStretchAxis": [
+        0,
+        2
+      ]
+    }
+  },
+  "seconds": 20,
+  "statics": {
+    "_ZN8NRagdollL18skSpacePirateNodesE": "0x459c240",
+    "_ZN8NRagdollL19skFlyingPirateNodesE": "0x459bf40"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL11kLandSounds": "0x4b226d0",
+    "_ZL16kHeavyLandSounds": "0x4b227d8",
+    "_ZL19kLeftFootstepSounds": "0x4b228e0",
+    "_ZL20kRightFootstepSounds": "0x4b229e8",
+    "_ZZN10CPlayerMP120UpdateFootstepSoundsERK11CFinalInputR13CStateManagerfE11skDeepWater": "0x4b22340",
+    "_ZGVZN10CPlayerMP120UpdateFootstepSoundsERK11CFinalInputR13CStateManagerfE11skDeepWater": "0x4b22360",
+    "_ZL19skEnvironmentRumble": "0x4b22334",
+    "_ZL12skLandRumble": "0x4b2233c",
+    "_ZL18skFluidFloorFilter": "0x4b22520",
+    "_ZL17skNearPlaneFilter": "0x4b22640",
+    "_ZL14skDamageRumble": "0x4b22338",
+    "_ZL17skCanSeeSolidOnly": "0x4b225b0",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE12skFilterList": "0x4b22344",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE12skFilterList": "0x4b22368",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE8skFilter": "0x4b223a8",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE8skFilter": "0x4b22370",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE11skDiagonal2": "0x4b22348",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE11skDiagonal2": "0x4b22378",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE11skDiagonal3": "0x4b2234c",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE11skDiagonal3": "0x4b22380",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE12skHorizontal": "0x4b22400",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE12skHorizontal": "0x4b22388",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE8skUpward": "0x4b22460",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE8skUpward": "0x4b22390",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE10skDownward": "0x4b224c0",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE10skDownward": "0x4b22398",
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE10skVertical": "0x4b223e8",
+    "_ZGVZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEE10skVertical": "0x4b223a0"
+  },
+  "seconds": 5,
+  "functions": {
+    "_ZZNK10CPlayerMP145RS14_CheckCollisionForMorphballTransformationERK13CStateManagerRKN4rstl6rc_ptrI17CCollidableObjectEERNS3_15optional_objectI9CVector3fLb0EEEENK3$_0clEPKSA_i": [
+      "0xc73bb0",
+      516
+    ],
+    "_ZNK12_GLOBAL__N_122CPhazonCollisionFilter6PassesERK17CCollidableObjectRK18CCollisionMaterial": [
+      "0xc75a8c",
+      76
+    ],
+    "_ZNK12_GLOBAL__N_122CPhazonCollisionFilter22SurfaceCollisionPassesERK17CCollidableObjectRK18CCollisionMaterialRK13CUnitVector3f": [
+      "0xc75ad8",
+      76
+    ],
+    "_ZNK12_GLOBAL__N_122CPhazonCollisionFilter5PutToER13COutputStream": [
+      "0xc75b24",
+      4
+    ]
+  }
+}

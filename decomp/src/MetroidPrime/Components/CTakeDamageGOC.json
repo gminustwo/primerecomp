@@ -1,0 +1,9 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN14CTakeDamageGOC15ApplyKillDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersER13CDamageResultE11skKillFlags": "0x4591eb8",
+    "_ZGVZN14CTakeDamageGOC15ApplyKillDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersER13CDamageResultE11skKillFlags": "0x4591ec8",
+    "_ZZN14CTakeDamageGOC15ApplyKillDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersER13CDamageResultE12skKillDamage": "0x4591f18",
+    "_ZGVZN14CTakeDamageGOC15ApplyKillDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersER13CDamageResultE12skKillDamage": "0x4591ed0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZN18CChainLightningGOCC2ER16SGOComponentInfo": [
+      ["0xcc", "0x224", "the optional was made empty right before: nothing in it"]
+    ]
+  }
+}

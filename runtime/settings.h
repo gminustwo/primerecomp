@@ -1,4 +1,4 @@
-// User settings (primerecomp.ini in the data folder; larecomp.ini before 2026-10-25), edited from the in-game menu.
+// User settings (reprimed.ini in the data folder; larecomp.ini before 2026-10-25), edited from the in-game menu.
 #pragma once
 #include <stdbool.h>
 
@@ -9,6 +9,7 @@ enum { HUD_EDGES = 0, HUD_21_9 = 1, HUD_MIDDLE = 2 };
 // The pause screens (map, inventory, log book, options) in a window wider than 16:9 (runtime/nvn/vulkan/exec.c
 // pause_fill): stretched across it, or in the middle 16:9
 enum { PAUSE_FILL = 0, PAUSE_MIDDLE = 1 };
+enum { FRAME_RATE_DISPLAY = 0 };  // (frame_rate; "display" in the settings file)
 enum { RES_MATCH = 0, /* 1..8: LAS's 1x..8x, now RES_FIXED */ RES_DYNAMIC = 9, RES_Q75 = 10, RES_Q25 = 11, RES_Q50 = 12,
        RES_FIXED = 13 /* g_settings.res_lines lines */, RES_Q150 = 14, RES_Q200 = 15 /* supersampling */ };
 // (11 was 67% of the display: "67%" in the settings file now loads as RES_Q75)
@@ -26,7 +27,7 @@ enum { UPSCALE_BILINEAR = 0, UPSCALE_FSR1 = 2 /* AMD FSR 1 */, UPSCALE_FSR3 = 3,
 enum { FILTER_FSR1 = 0, FILTER_BILINEAR = 1, FILTER_NEAREST = 2, FILTER_BICUBIC = 3, FILTER_ZERO_TANGENT = 4,
        FILTER_MITCHELL = 5, FILTER_BSPLINE = 6, FILTER_LANCZOS = 7, FILTER_GAUSSIAN = 8, FILTER_AREA = 9, FILTER_COUNT };
 extern const char *const g_filter_names[FILTER_COUNT];  // (the menu's)
-extern const char *const g_filter_keys[FILTER_COUNT];   // (primerecomp.ini's)
+extern const char *const g_filter_keys[FILTER_COUNT];   // (reprimed.ini's)
 #define SHARPNESS_MAX 100  // (Video tab "Sharpening", percent: AMD's RCAS at any size; 0 = only FSR 1's own)
 enum { AA_OFF = 0, AA_SMAA = 1 };
 enum { RENDERER_AUTO = 0, RENDERER_VULKAN = 1, RENDERER_OPENGL = 2 };
@@ -62,7 +63,7 @@ enum { HDR_HUD_MIN = 10, HDR_HUD_MAX = 200 };  // (percent of paper white: Video
 // colors, from a palette
 enum { SUIT_ORIGINAL = 0, SUIT_CUSTOM = 1, SUIT_STYLES };
 enum { N_SUIT_COLORS = 20 };
-extern const char *const g_suit_style_names[SUIT_STYLES];   // "original", "custom" (primerecomp.ini; "patriot" and
+extern const char *const g_suit_style_names[SUIT_STYLES];   // "original", "custom" (reprimed.ini; "patriot" and
                                                              // "american", from branch suit-patriot-image: custom)
 extern const char *const g_suit_color_names[N_SUIT_COLORS];  // "Red", "Crimson", ... (the menu; lower case in the ini)
 extern const float g_suit_colors[N_SUIT_COLORS][3];       // sRGB, 0..1
@@ -113,8 +114,8 @@ typedef struct {
                          // 0 off): walking straight in the Classic scheme, where sideways turns (issue #59)
     bool movie_audio;
     bool show_fps;
-    int frame_rate;      // frames per second: 60 (the Switch's), 90, 120, 144 or 240 (the simulation too) or 30 (two 60 Hz steps a
-                         // frame)
+    int frame_rate;      // frames per second: 60 (the Switch's), 90, 120, 144 or 240 (the simulation too), 30 (two 60 Hz steps a
+                         // frame) or FRAME_RATE_DISPLAY (as many as the display shows)
                          // (runtime/hle/game.c); LARECOMP_FPS overrides it
     bool vsync;          // no tearing (runtime/nvn/vulkan/device.c present_mode)
     int renderer;        // RENDERER_*: the graphics API, from the next start (device.c choose_api; Auto: Vulkan where it
@@ -123,6 +124,7 @@ typedef struct {
                            // vk_preload_start): nothing seen before pops in when it's first drawn in a session
     bool texture_mods;   // the game's textures replaced by the files in mods/ (runtime/nvn/vulkan/texmods.c), from start
     bool dump_textures;  // each texture the game loads written to dump/textures/, named for mods/ (texmods.c)
+    int mods_format;     // the port's own mods (runtime/modstore.c): 0 until the settings they replaced were taken over
     char mods_order[2048];     // emulator mods (runtime/mods.c): their folder names, highest priority first, '|' between
     char mods_disabled[2048];  // ... and those switched off, '|' between (a mod in neither: on, below the ordered ones)
     char cheats_on[4096];      // the mods' Atmosphere cheats switched on (runtime/hle/atmocheats.c): "<mod>/<cheat>", '|'
@@ -145,7 +147,11 @@ typedef struct {
     int stereo_depth;    // the eyes' distance, percent of a person's
     float stereo_screen; // how far away the screen is in the game's world, meters: what's there is seen at the screen
     bool stereo_swap;    // the right eye's picture at the left
-    bool scan_dash;      // Gameplay: dashing off a scan target, as the GameCube's first version let you (discussion #174;
+    bool charge_at_once;  // (a mod: runtime/modstore.c, as the five others said to be so) fire held down charges the beam at once, as in the GameCube game, not after a burst
+                          // of shots (reprimed_charge_at_once: decomp/ CPlayerGunMP1::UpdateChargeState)
+    char costume[64];    // Costumes: Samus' costume, its folder in costumes/ ("": the game's own look), and the original
+    bool original_doors; // game's doors: from the game's next start (runtime/costumes.c)
+    bool scan_dash;      // (a mod) dashing off a scan target, as the GameCube's first version let you (discussion #174;
                          // runtime/hle/cheats.c scan_dash_frame)
     int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (SCAN_INSTANT: at once;
                          // discussion #170; runtime/hle/cheats.c scan_frame)
@@ -178,11 +184,11 @@ typedef struct {
     bool keyboard_only;  // play with the keyboard alone: the mouse isn't captured, and the keyboard's bindings are the
                          // keyboard-only layout's (runtime/hle/bindings.c bind_keyboard_only_set; Controls tab)
     float key_turn_ease; // keyboard only: seconds the turning keys take to reach full speed (0: at once; KEY_EASE_MAX)
-    bool flick_stick;    // the controller's right stick turns Samus to face where it points, then 1:1 as it goes round
+    bool flick_stick;    // (a mod) the controller's right stick turns Samus to face where it points, then 1:1 as it goes round
                          // (looking up and down: gyro or mouse): runtime/hle/game.c flick_frame
-    bool legacy_sticks;  // the controller's left stick turns and the right one strafes, in play on foot (issue #68):
+    bool legacy_sticks;  // (a mod) the controller's left stick turns and the right one strafes, in play on foot (issue #68):
                          // runtime/hle/game.c legacy_frame
-    bool swap_map_sticks;  // on the map screen the controller's sticks trade places: the left pans, the right turns
+    bool swap_map_sticks;  // (a mod) on the map screen the controller's sticks trade places: the left pans, the right turns
                            // (issue #91): runtime/hle/input.c fill_state
     bool invert_map_x, invert_map_y;  // on the map screen the stick that turns the map turns it the other way: left
                                       // and right / up and down (issue #112): runtime/hle/input.c fill_state

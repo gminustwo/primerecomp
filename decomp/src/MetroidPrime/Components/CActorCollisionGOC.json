@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN18CActorCollisionGOC24CreateToucherIfNecessaryER13CStateManagerE12skProperties": "0x458c198",
+    "_ZGVZN18CActorCollisionGOC24CreateToucherIfNecessaryER13CStateManagerE12skProperties": "0x458c190"
+  }
+}

@@ -1,4 +1,4 @@
-// Bug reports sent from PrimeRecomp to its GitHub Issues, with the log (runtime/report.c; the Report bugs tab,
+// Bug reports sent from Reprimed to its GitHub Issues, with the log (runtime/report.c; the Report bugs tab,
 // runtime/ui/menu.mm).
 #pragma once
 #include <stdbool.h>
@@ -30,11 +30,11 @@ typedef struct {
     char error[400];         // the last failure, "" if none (stays until the next attempt)
 } ReportState;
 
-// The logs that can be sent: this run's (primerecomp.log, while PrimeRecomp writes it) and the run before's
-// (primerecomp.previous.log), those of them that are there
+// The logs that can be sent: this run's (reprimed.log, while Reprimed writes it) and the run before's
+// (reprimed.previous.log), those of them that are there
 typedef struct {
     char path[1024];
-    char name[64];           // "primerecomp.log"
+    char name[64];           // "reprimed.log"
     bool this_run;           // the log this run writes
     int64_t size;            // bytes
     int64_t modified;        // time(NULL) seconds: when it was last written (the run before's: about when it ended)
@@ -59,9 +59,9 @@ void report_sign_out(void);          // forgets the sign-in (it's only kept in m
 // REP_SIGNED_IN: sends the log, then the issue that links it (on a thread of its own); false if it can't start
 bool report_send(const ReportForm *f);
 void report_sent_done(void);         // REP_SENT: back to REP_SIGNED_IN, for another report
-const char *report_repo(void);       // "gminustwo/primerecomp"
+const char *report_repo(void);       // "gminustwo/reprimed"
 const char *report_platform(void);   // the Bug report form's Platform answer for this copy
-// What PrimeRecomp knows of the setup, for the form's Your setup (the controller, Steam, the display, the frame rate,
+// What Reprimed knows of the setup, for the form's Your setup (the controller, Steam, the display, the frame rate,
 // HDR, the upscaler, mods, the GPU)
 void report_setup_text(char *buf, size_t n);
 // The Bug report form on GitHub with the fields filled in as far as a link can (not the log: it's dragged in there)

@@ -1,0 +1,8 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZN17CParticleResource6AddRefEvE8sStorage": "0x45639e0"
+  }
+}

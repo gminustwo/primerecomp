@@ -63,6 +63,11 @@ typedef struct Module {
 extern Module g_modules[4];
 extern int g_nmodules;
 void loader_load(const char *exefs_dir);  // (again after a reboot: modules are reloaded into wiped memory)
+bool loader_decompiled(void);  // the game runs the program built from decomp/, not the console's own main
+// An NSO file's memory image without .bss (malloc'd; NULL: unreadable). seg: file offset, image offset, size of each
+uint8_t *loader_nso_image(const char *path, uint64_t *size, uint32_t seg[3][3]);
+// The decompiled program with the player's own few tables of game data in it, written to out (runtime/gamebuild.c)
+bool loader_fill_decomp(const char *tmpl, const char *game_main, const char *out, char *why, size_t why_size);
 uint64_t loader_find_symbol(const char *name);
 const char *loader_symbol_at(uint64_t addr, uint64_t *offset);
 
@@ -71,6 +76,7 @@ typedef void (*HostFn)(Cpu *c);
 void dispatch_init(void);
 GuestFn dispatch_lookup(uint64_t addr);
 uint64_t hle_register(const char *name, HostFn fn);  // returns fake guest address
+uint64_t hle_alias(const char *name, uint64_t target);  // such an address for one of the guest's own functions
 HostFn hle_lookup_impl(const char *name);
 void hle_override(uint64_t guest_addr, HostFn fn, const char *name);
 void rt_fatal_trace(void) __attribute__((noreturn));
@@ -84,6 +90,7 @@ void kernel_reset(void);                       // reboot: empty handle table, me
 KThread *kernel_create_main_thread(uint64_t entry, uint64_t stack_size, int prio);
 void kernel_run_main(KThread *t, uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3, uint64_t x4);
 Cpu *kernel_current_cpu(void);
+uint64_t kernel_stack_top(const Cpu *c);  // where the stack of the thread began
 
 // ---- ipc.c
 typedef struct Service Service;

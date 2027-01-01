@@ -1,0 +1,23 @@
+// The kinds of commands the game asks for, each with what it is made of.
+#include "GuiSys/CGuiFrameRenderCommands.hpp"
+#include "GuiSys/CGuiModelRenderCommands.hpp"
+#include "GuiSys/CGuiSpriteListRenderCommand.hpp"
+#include "GuiSys/CGuiMorphSpriteRenderCommands.hpp"
+#include "GuiSys/CImagePaneRenderCommand.hpp"
+#include "GuiSys/CTextMPTRenderCommands.hpp"
+#include "MetroidPrime/CGuiRenderCommandState.hpp"
+#include "MetroidPrime/CParticleRenderCommandsMP1.hpp"
+
+template void CGuiRenderCommandState::AddVisorHUDCommand<NCustomRender::CGuiModelCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CModelFlagsMPT const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CModelFlagsMPT const&);
+template void CGuiRenderCommandState::AddVisorHUDCommand<NCustomRender::CGuiModelRetroViewCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CTransform4f const&, CModelFlagsMPT const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CTransform4f const&, CModelFlagsMPT const&);
+template void CGuiRenderCommandState::AddPreVisorGUICommand<NCustomRender::CGuiModelCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CModelFlagsMPT const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CModelFlagsMPT const&);
+template void CGuiRenderCommandState::AddPreVisorGUICommand<NCustomRender::CGuiModelRetroViewCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CTransform4f const&, CModelFlagsMPT const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, CTransform4f const&, CModelFlagsMPT const&);
+template void CGuiRenderCommandState::AddVisorHUDCommand<NCustomRender::CGuiCameraCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CMatrix4f const&, CVector3f const&, CVector3f const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CMatrix4f const&, CVector3f const&, CVector3f const&);
+template void CGuiRenderCommandState::AddSamusHelmetCommand<NCustomRender::CSamusHelmetRenderCommand, rstl::rc_ptr<ISceneNodeHandle> const&, unsigned char, CVector2f const&, SProjectionState const&, CVector3f const&, CVector3f const&, rstl::reserved_vector<NCustomRender::SGuiRenderGroup, 32> >(rstl::rc_ptr<ISceneNodeHandle> const&, unsigned char&&, CVector2f const&, SProjectionState const&, CVector3f const&, CVector3f const&, rstl::reserved_vector<NCustomRender::SGuiRenderGroup, 32>&&);
+template void CGuiRenderCommandState::AddVisorHUDCommand<NCustomRender::CFaceReflectionRenderCommand, rstl::rc_ptr<ISceneNodeHandle> const&, int const&, CTransform4f const&>(rstl::rc_ptr<ISceneNodeHandle> const&, int const&, CTransform4f const&);
+template void CGuiRenderCommandState::AddVisorEffectCommand<NCustomRender::CVisorOverlayRenderCommand, rstl::rc_ptr<ISceneNodeHandle> const&, int const&, CTransform4f const&, CToken const&, CColor4f const&>(rstl::rc_ptr<ISceneNodeHandle> const&, int const&, CTransform4f const&, CToken const&, CColor4f const&);
+template void CGuiRenderCommandState::AddVisorHUDCommand<NGuiSpriteListRender::CGuiSpriteListRenderCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, SDepthModeState const&, SBlendModeState const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, SDepthModeState const&, SBlendModeState const&);
+template void CGuiRenderCommandState::AddVisorEffectCommand<NCustomRender::CHUDParticleRenderCommandMP1, rstl::rc_ptr<ISceneNodeHandle> const&, CModelFlagsMPT const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CModelFlagsMPT const&);
+template void CGuiRenderCommandState::AddVisorHUDCommand<NCustomTextCommand::CTextMPTRenderProjCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CMatrix4f const&, CVector3f const&, CVector3f const&, CColor4f const&, SDepthModeState const&, SBlendModeState const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CMatrix4f const&, CVector3f const&, CVector3f const&, CColor4f const&, SDepthModeState const&, SBlendModeState const&);
+template void CGuiRenderCommandState::AddPreVisorGUICommand<NGuiMorphSpriteRender::CGuiMorphSpriteRenderCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, NGuiMorphSpriteRender::SRenderData const&>(rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, NGuiMorphSpriteRender::SRenderData const&);
+template void CGuiRenderCommandState::AddPreVisorGUICommand<NGuiMorphSpriteRender::CGuiMorphSpriteRangeRenderCommand, rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, NGuiMorphSpriteRender::SRenderData const&, rstl::vector<SDrawInstancedIndirectData, rstl::rmemory_allocator> >(rstl::rc_ptr<ISceneNodeHandle> const&, CTransform4f const&, NGuiMorphSpriteRender::SRenderData const&, rstl::vector<SDrawInstancedIndirectData, rstl::rmemory_allocator>&&);

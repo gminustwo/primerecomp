@@ -1,0 +1,15 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "functions": {
+    "_ZN12_GLOBAL__N_18is_shownERK15CGameOptionsMP1N17COptionsScreenMP17EOptionE": ["0xe6ffd0", 484],
+    "_ZN12_GLOBAL__N_110get_optionEN17COptionsScreenMP17EOptionE": ["0xe70cc0", 576],
+    "_ZN12_GLOBAL__N_112get_tool_tipEN17COptionsScreenMP17EOptionEi": ["0xe70f00", 832],
+    "_ZN12_GLOBAL__N_110set_optionEN17COptionsScreenMP17EOptionEi": ["0xe71240", 420]
+  },
+  "statics": {
+    "_ZZN17COptionsScreenMP129InitializeFrameScreenSpecificER13CStateManagerE15skOptionsLights": "0x4b2bf58",
+    "_ZGVZN17COptionsScreenMP129InitializeFrameScreenSpecificER13CStateManagerE15skOptionsLights": "0x4b2bf60"
+  }
+}

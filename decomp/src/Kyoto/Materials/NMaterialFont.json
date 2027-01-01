@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZZN13NMaterialFont17get_function_descEvE6skDesc": "0x4562748",
+    "_ZGVZN13NMaterialFont17get_function_descEvE6skDesc": "0x4562718",
+    "_ZN13NMaterialFontL14skTextureUsageE": "0x4562728"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

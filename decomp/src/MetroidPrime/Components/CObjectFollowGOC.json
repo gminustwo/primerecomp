@@ -1,0 +1,11 @@
+{
+  "dead": {
+    "_ZNK16CObjectFollowGOC21GetJointBaseTransformERK13CStateManageri": [
+      ["0x7c", "0x114", "CChar::GetLocalBindPoseTransform is \"return false\" in the game (8 bytes, called directly): nothing behind it runs"]
+    ],
+    "_ZN16CObjectFollowGOC18AddDynamicFollowerER13CStateManager15CValueVersionIdIjjtLj16ELj16EE": [
+      ["0xec", "0x104", "room for one more was asked for right before, and the count is never below 0"],
+      ["0x1ac", "0x278", "room for one more was asked for right before, and the count is never below 0"]
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN23NMaterialTerrainOverlay17get_function_descEvE6skDesc": "0x4562cc0",
+    "_ZGVZN23NMaterialTerrainOverlay17get_function_descEvE6skDesc": "0x4562cb8"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

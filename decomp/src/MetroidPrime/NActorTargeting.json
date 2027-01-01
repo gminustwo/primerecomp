@@ -1,0 +1,11 @@
+{
+  "statics": {
+    "_ZZN15NActorTargeting13TargetType_AIERK13CStateManagerE6skNone": "0x45864c8",
+    "_ZGVZN15NActorTargeting13TargetType_AIERK13CStateManagerE6skNone": "0x4586468",
+    "_ZZN15NActorTargeting21TargetType_ProjectileERK13CStateManagerE6skNone": "0x4586530",
+    "_ZGVZN15NActorTargeting21TargetType_ProjectileERK13CStateManagerE6skNone": "0x4586470"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

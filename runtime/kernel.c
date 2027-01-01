@@ -117,7 +117,7 @@ static uint64_t heap_size;
 static uint64_t tls_next = TLS_BASE;
 uint64_t kernel_heap_size(void) { return heap_size; }  // bytes from HEAP_BASE set by SetHeapSize
 
-// The Switch's memory layout the game is told (Graphics tab "Game memory", primerecomp.ini game_memory): its application
+// The Switch's memory layout the game is told (Graphics tab "Game memory", reprimed.ini game_memory): its application
 // memory (GetInfo 6 / 21) and the largest heap SetHeapSize grants (rt.h HEAP_MAX) - 4 GB: the Switch's own, 3285 MiB
 // and 3.25 GB (the game's startup probes up to 4.5 GB and settles on what it gets); 6 / 8 GB: the larger layouts of
 // development units (as emulators offer), 4916 / 6964 MiB and 5 / 7 GB - room for mods that need more. Set once per run,
@@ -203,8 +203,20 @@ static uint64_t next_thread_id = 0x50;
 volatile int g_rt_unwind;
 static KThread *g_threads;  // every thread of this boot (g_klock)
 
+#if defined(_WIN32) && defined(__x86_64__)  // what a function has to keep for its caller, and where it returns to
+__asm__(".text\n.p2align 4\n.globl rt_setjmp\nrt_setjmp:\n"
+        "movq %rbx, 0(%rcx)\nmovq %rbp, 8(%rcx)\nmovq %rdi, 16(%rcx)\nmovq %rsi, 24(%rcx)\nmovq %r12, 32(%rcx)\nmovq %r13, 40(%rcx)\nmovq %r14, 48(%rcx)\nmovq %r15, 56(%rcx)\n"
+        "leaq 8(%rsp), %rax\nmovq %rax, 64(%rcx)\nmovq (%rsp), %rax\nmovq %rax, 72(%rcx)\n"
+        "movups %xmm6, 80(%rcx)\nmovups %xmm7, 96(%rcx)\nmovups %xmm8, 112(%rcx)\nmovups %xmm9, 128(%rcx)\nmovups %xmm10, 144(%rcx)\nmovups %xmm11, 160(%rcx)\nmovups %xmm12, 176(%rcx)\nmovups %xmm13, 192(%rcx)\nmovups %xmm14, 208(%rcx)\nmovups %xmm15, 224(%rcx)\n"
+        "xorl %eax, %eax\nret\n"
+        ".p2align 4\n.globl rt_longjmp\nrt_longjmp:\n"
+        "movq 0(%rcx), %rbx\nmovq 8(%rcx), %rbp\nmovq 16(%rcx), %rdi\nmovq 24(%rcx), %rsi\nmovq 32(%rcx), %r12\nmovq 40(%rcx), %r13\nmovq 48(%rcx), %r14\nmovq 56(%rcx), %r15\n"
+        "movups 80(%rcx), %xmm6\nmovups 96(%rcx), %xmm7\nmovups 112(%rcx), %xmm8\nmovups 128(%rcx), %xmm9\nmovups 144(%rcx), %xmm10\nmovups 160(%rcx), %xmm11\nmovups 176(%rcx), %xmm12\nmovups 192(%rcx), %xmm13\nmovups 208(%rcx), %xmm14\nmovups 224(%rcx), %xmm15\n"
+        "movq 64(%rcx), %rsp\nmovl $1, %eax\njmpq *72(%rcx)\n");
+#endif
+
 void rt_unwind_point(void) {
-    if (__builtin_expect(g_rt_unwind, 0) && t_cur) longjmp(t_cur->unwind, 1);
+    if (__builtin_expect(g_rt_unwind, 0) && t_cur) thread_longjmp(t_cur);
 }
 
 static void *thread_main(void *arg) {
@@ -212,7 +224,7 @@ static void *thread_main(void *arg) {
     t_cur = t;
     crash_handler_install();
     rt_set_fpcr(0);
-    if (!setjmp(t->unwind)) guest_call(&t->cpu, t->entry);
+    if (!thread_setjmp(t)) guest_call(&t->cpu, t->entry);
     pthread_mutex_lock(&g_klock);
     t->finished = true;
     kernel_signal(&t->obj);
@@ -230,7 +242,7 @@ static KThread *thread_new(uint64_t entry, uint64_t arg, uint64_t stack_top, int
     t->core = core < 0 ? 0 : core;
     t->id = next_thread_id++;
     t->cpu.x[0] = arg;
-    t->cpu.sp = stack_top & ~15ull;
+    t->cpu.sp = t->stack_top = stack_top & ~15ull;
     t->cpu.excl_addr = ~0ull;
     t->tlr = tls_next;
     tls_next += 0x200;
@@ -274,6 +286,7 @@ void kernel_run_main(KThread *t, uint64_t x0, uint64_t x1, uint64_t x2, uint64_t
 
 Cpu *kernel_current_cpu(void) { return t_cur ? &t_cur->cpu : NULL; }
 KThread *kernel_current_thread(void) { return t_cur; }
+uint64_t kernel_stack_top(const Cpu *c) { return c->thread ? ((KThread *)c->thread)->stack_top : c->sp; }
 
 // ------------------------------------------------------------------ mutex / condvar (Horizon semantics)
 // Mutex word: owner handle | WAITERS_BIT. Waiting threads sleep on the global cond and are handed ownership.
@@ -648,7 +661,7 @@ static void svc_impl(Cpu *c, uint32_t imm, uint64_t pc) {
         x[0] = R_OK;
         break;
     }
-    case 0x0A: longjmp(t_cur->unwind, 1);  // ExitThread: back to thread_main, which signals the thread object
+    case 0x0A: thread_longjmp(t_cur);  // ExitThread: back to thread_main, which signals the thread object
     case 0x0B: {  // SleepThread (in slices of at most 50 ms: a reboot doesn't wait out a long sleep)
         int64_t ns = (int64_t)x[0];
         if (ns <= 0) { sched_yield(); break; }

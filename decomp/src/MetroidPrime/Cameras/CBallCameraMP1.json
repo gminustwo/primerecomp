@@ -1,0 +1,8 @@
+{
+ "statics": {
+  "_ZL27kLineOfSightCollisionFilter": "0x4b25370",
+  "_ZL18kLineOfSightFilter": "0x4b252b0",
+  "_ZL22kSplineCollisionFilter": "0x4b252e0"
+ },
+ "seconds": 20
+}

@@ -1,0 +1,53 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_112CVideoPlayerE": "0x2099280",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEEEE": "0x20992d0",
+    "_ZTV26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEE": "0x2099300",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_115CVideoRenderJobEEE": "0x2099328",
+    "_ZTVN12_GLOBAL__N_115CVideoRenderJobE": "0x2099358",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EEEE": "0x2099388",
+    "_ZTV27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EE": "0x20993b8",
+    "_ZZN12_GLOBAL__N_119get_color_transformEiE11skTransform": "0x4577770",
+    "_ZGVZN12_GLOBAL__N_119get_color_transformEiE11skTransform": "0x4577750",
+    "_ZZN12_GLOBAL__N_119get_color_transformEiE11skTransform_0": "0x45777b0",
+    "_ZGVZN12_GLOBAL__N_119get_color_transformEiE11skTransform_0": "0x4577758",
+    "_ZZN12_GLOBAL__N_119get_color_transformEiE11skTransform_1": "0x45777f0",
+    "_ZGVZN12_GLOBAL__N_119get_color_transformEiE11skTransform_1": "0x4577760",
+    "_ZZN12_GLOBAL__N_119get_color_transformEiE11skTransform_2": "0x4577830",
+    "_ZGVZN12_GLOBAL__N_119get_color_transformEiE11skTransform_2": "0x4577768"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_112CVideoPlayerD2Ev": ["0x32b7fc", 912],
+    "_ZN12_GLOBAL__N_112CVideoPlayerD0Ev": ["0x32bb8c", 36],
+    "_ZN12_GLOBAL__N_112CVideoPlayer9GetBufferEv": ["0x32bbb0", 256],
+    "_ZN12_GLOBAL__N_112CVideoPlayer11QueueBufferEPN6NMovie7SBufferE": ["0x32bcb0", 188],
+    "_ZN12_GLOBAL__N_112CVideoPlayer4PlayElRl": ["0x32bd6c", 8],
+    "_ZN12_GLOBAL__N_112CVideoPlayer5PauseEv": ["0x32bd74", 4],
+    "_ZN12_GLOBAL__N_112CVideoPlayer6RenderEv": ["0x32bd78", 528],
+    "_ZNK12_GLOBAL__N_112CVideoPlayer10IsFinishedEv": ["0x32bf88", 8],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEEE7releaseEv": ["0x32bf90", 8],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEEE7destroyEv": ["0x32bf98", 20],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEEED2Ev": ["0x32bfac", 24],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEEED0Ev": ["0x32bfc4", 56],
+    "_ZN26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEED0Ev": ["0x32bffc", 4],
+    "_ZNK26CTemplatedRenderJobBuilderIN12_GLOBAL__N_115CVideoRenderJobEE5BuildEv": ["0x32c000", 164],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_115CVideoRenderJobEE7releaseEv": ["0x32c0a4", 8],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_115CVideoRenderJobEE7destroyEv": ["0x32c0ac", 20],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_115CVideoRenderJobEED2Ev": ["0x32c0c0", 24],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN12_GLOBAL__N_115CVideoRenderJobEED0Ev": ["0x32c0d8", 56],
+    "_ZN12_GLOBAL__N_115CVideoRenderJobD0Ev": ["0x32c114", 4],
+    "_ZN12_GLOBAL__N_115CVideoRenderJob7ExecuteER14CRenderManagerP6CScene": ["0x32c118", 4],
+    "_ZN12_GLOBAL__N_115CVideoRenderJob9HandleMsgER14CRenderManagerRK13CRenderJobMsg": ["0x32c11c", 448],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EEE7releaseEv": ["0x32cfc4", 8],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EEE7destroyEv": ["0x32cfcc", 20],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EEED2Ev": ["0x32cfe0", 24],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EEED0Ev": ["0x32cff8", 56],
+    "_ZN27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EED0Ev": ["0x32d030", 4],
+    "_ZNK27CTemplatedRenderJobMsgData1IPN12_GLOBAL__N_16SFrameELi1398033750EE9GetFourCCEv": ["0x32d034", 8],
+    "_ZN12_GLOBAL__N_112CVideoPlayer6UpdateElNS0_6EFlushE": ["0x32c5e0", 2532],
+    "_ZN12_GLOBAL__N_113build_textureEPKhjj14ETextureFormat": ["0x32c2e0", 768]
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

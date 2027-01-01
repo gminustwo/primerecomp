@@ -33,7 +33,9 @@
 // Shaders find global memory through gbase (a window placed anywhere in the heap): on macOS (GMEM_WINDOW), and where
 // the heap doesn't fit in one allocation (AMD's Windows driver: 2 GB of the 3.25 GB) - there the window ends at the top
 // of the game's memory pools (gmem_want). (test) LARECOMP_VK_GMEM_WINDOW=0 / 1: off / on whatever the device.
+static int gmem_nshared;  // (Android) the heap is the GPU's own memory, in this many pieces (vk_heap_share); 0: it isn't
 static bool gmem_windowed(void) {
+    if (gmem_nshared) return true;
     static _Atomic int on = -1;  // (the shader translators' threads ask too; the device is made before them)
     int v = atomic_load(&on);
     if (v < 0) {
@@ -50,6 +52,7 @@ static bool gmem_windowed(void) {
 #define GMEM_PIECE (64ull << 20)  // (what windows start at multiples of; the dma-bufs' size)
 static uint64_t gmem_wsize(void) { return g_vk.max_alloc & ~(GMEM_PIECE - 1); }
 static int gmem_nwin(void) {
+    if (gmem_nshared) return gmem_nshared;
     static _Atomic int num = 0;
     int v = atomic_load(&num);
     if (!v) {
@@ -531,6 +534,7 @@ void vk_full_barrier(VkCommandBuffer cb) {
 }
 
 static void ring_retire(void);
+static void pipes_retire(void);
 void vc_flush(void);
 void gmem_mirror_sync(void);
 
@@ -637,6 +641,7 @@ void vk_submit_extra(VkSemaphore wait, VkSemaphore signal, VkCommandBuffer extra
     stat_flushes++;
     cum_submits++;
     ring_retire();
+    pipes_retire();
     vk_collect_dead();
 }
 
@@ -725,7 +730,11 @@ VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout layout) {
 // with a message. As LAS Recomp's 1f9103d / 519dfe1 / 7069cc5.
 // (test) LARECOMP_VK_RING_FAIL=<n>: device-local allocations fail from chunk n on; LARECOMP_VK_RING_FAIL_ALL=<n>:
 // every allocation does (the wait). LARECOMP_VK_RING_BAR=1: no budget check.
+#ifdef __ANDROID__
+#define CHUNK_SIZE (16ull << 20)  // (a phone ends an app that takes too much memory: less of it unused)
+#else
 #define CHUNK_SIZE (64ull << 20)
+#endif
 typedef struct { VkBuffer buf; VmaAllocation mem; uint8_t *ptr; uint64_t size, used, seq; } Chunk;
 static Chunk *chunks;
 static int nchunks, active = -1;
@@ -866,9 +875,18 @@ VkSpan vk_gpu_scratch(uint64_t size, uint64_t align) {
 }
 
 static void ring_retire(void) {  // (after each submission; the ring's own chunks are recycled lazily in vk_transient)
-    if (nscr < 2 || submit_seq % 64) return;
+    if (submit_seq % 64) return;
     uint64_t done = vk_completed_seq();
-    for (int i = nscr - 1; i >= 0 && nscr > 1; i--) {
+#ifdef __ANDROID__
+    // (the ring too: a room's textures took hundreds of MB once, memory that a phone doesn't have to spare)
+    for (int i = nchunks - 1; i >= 0 && nchunks > 4; i--) {
+        if (i == active || chunks[i].seq > done || chunks[i].seq + 240 > submit_seq) continue;
+        vmaDestroyBuffer(g_vk.vma, chunks[i].buf, chunks[i].mem);
+        chunks[i] = chunks[--nchunks];
+        if (active == nchunks) active = i;
+    }
+#endif
+    for (int i = nscr - 1; i >= 0 && nscr > 1; i--) {  // (the scratch chunks)
         if (i == scr_active || scr[i].seq > done || scr[i].seq + 1200 > submit_seq) continue;
         vmaDestroyBuffer(g_vk.vma, scr[i].buf, scr[i].mem);
         scr[i] = scr[--nscr];
@@ -2048,6 +2066,7 @@ static void translate_program(void *arg) {
     maxwell_gmem_size = HEAP_MAX;
     maxwell_gmem_window = gmem_windowed();
     maxwell_gmem_windows = gmem_nwin();
+    maxwell_gmem_address = gmem_nshared > 0, maxwell_no_int64 = g_vk.no_int64, maxwell_flat_stacks = g_vk.flat_stacks;
     maxwell_clip_distances = g_vk.clip_distance && !getenv("LARECOMP_NO_CLIP_DISTANCE");  // ((test) off: as before)
     pthread_mutex_lock(&translate_lock);
     p->vi = maxwell_translate((const uint8_t *)(uintptr_t)p->code[0], p->cmax[0], STAGE_VERTEX, &p->vkey);
@@ -2677,13 +2696,29 @@ typedef struct Pipe {
     DynKey dk;
     uint64_t hash;
     VkPipeline pipe;
-    _Atomic int state;  // 0 building, 1 ready, 2 failed
+    _Atomic int state;  // 0 building, 1 ready, 2 failed, 3 freed (pipes_retire: built again when it's drawn with)
     bool pre;           // a pre-load's (from the shader record: not recorded again)
+    uint64_t used;      // the last submission that draws with it
 } Pipe;
 // (32768: a pre-loaded program brings every pipeline recorded for it, from all sessions - 8192 could fill up)
 #define PIPE_TAB 32768
 static struct { uint64_t key; Pipe *pipe; } pipe_tab[PIPE_TAB];
 static int pipe_n;  // pipe_tab's entries
+
+// Adreno gives every pipeline whose shader runs out of registers 24 MB of its own to put them in: one in five here,
+// 800 MB for two rooms, more with each room, until the phone ended the game. So there a pipeline out of use for some
+// seconds is freed, and a pre-loaded one as soon as it's built: building it again takes it from the pipeline cache.
+static void pipes_retire(void) {  // (after each submission, on the render thread)
+    if (!g_vk.lean_pipes || submit_seq % 256) return;
+    uint64_t done = vk_completed_seq();
+    for (int i = 0; i < PIPE_TAB; i++) {
+        Pipe *pp = pipe_tab[i].pipe;
+        if (!pp || atomic_load(&pp->state) != 1 || pp->used > done || pp->used + 1200 > submit_seq) continue;
+        atomic_store(&pp->state, 3);
+        vkDestroyPipeline(g_vk.dev, pp->pipe, NULL);
+        pp->pipe = VK_NULL_HANDLE, pp->pre = true;
+    }
+}
 _Atomic uint64_t vk_last_build_ns;  // when a pipeline was last built (device.c pc_saver: saves once builds go quiet)
 atomic_bool vk_save_soon;            // (device.c pc_saver: save at the next look - the pre-load is done)
 static void record_pipeline(const Pipe *pp);
@@ -2799,6 +2834,12 @@ static void build_pipeline(void *arg) {
     atomic_fetch_add(&stat_compiles, 1);
     atomic_store(&vk_last_build_ns, plat_now_ns());
     if (r == VK_SUCCESS) record_pipeline(pp);
+    if (r == VK_SUCCESS && pp->pre && !pp->used && g_vk.lean_pipes) {  // (a pre-load's: in the pipeline cache now)
+        vkDestroyPipeline(g_vk.dev, pp->pipe, NULL);
+        pp->pipe = VK_NULL_HANDLE;
+        atomic_store(&pp->state, 3);
+        return;
+    }
     atomic_store(&pp->state, r == VK_SUCCESS ? 1 : 2);
 }
 
@@ -4005,6 +4046,81 @@ static uint64_t gmem_base, gmem_size;  // the window: heap offsets [gmem_base, g
 typedef struct { VkBuffer buf; VkDeviceMemory mem, pieces[HEAP_MAX_LIMIT / GMEM_PIECE + 1]; int npieces; VmaAllocation alloc;
                  uint64_t base, size; uint64_t tried; } GmemWin;  // (tried: 1 + the base last attempted)
 static GmemWin gmem_low[GMEM_WINDOWS_MAX - 1];  // the windows below it, from the top down (gmem_nwin() - 1 of them)
+static uint64_t gmem_addr[GMEM_WINDOWS_MAX];  // (vk_heap_share) each window's device address, the first's first
+
+// Android: Adreno's driver can't take the guest heap as it is (no VK_EXT_external_memory_host, no dma-bufs), and an app
+// has no page write tracking to keep a mirror of it current, so shaders read zeros: black models. There the heap is made
+// of the GPU's memory instead: pieces of cached, coherent device memory, mapped by the driver, and the mappings moved to
+// where the guest has its heap (mremap) before the game starts. Nothing is copied either way. The pieces are never
+// unmapped or freed: the driver doesn't know where its mappings went. Shaders read them by their device addresses (a
+// storage buffer reaches 128 MB there). LARECOMP_VK_HEAP_SHARE=0: off.
+// Only the part that holds the game's memory pools (gmem_want, below: +1024 to +3072 MB): that memory is taken at once
+// and can't be swapped out, and with all 3.3 GB of it a phone with 8 GB ended the game for lack of memory. The rest is
+// ordinary memory, there when it's used.
+#define GMEM_SHARE_TOP (256ull << 20)   // (left out at the heap's top)
+#define GMEM_SHARE_SIZE (2048ull << 20)
+// Called before the game's first start, with nothing in the heap yet; a later start in this process finds the heap wiped
+// (plat_reset_guest leaves the pieces in place: platform/linux.c).
+void vk_heap_share(void) {
+#ifdef __ANDROID__
+    const char *e = getenv("LARECOMP_VK_HEAP_SHARE");
+    if (gmem_nshared || g_vk.host_import || g_vk.dmabuf_import || !g_vk.address || (e && !atoi(e))) return;
+    uint64_t t0 = SDL_GetTicksNS(), most = 0;
+    {
+        VkPhysicalDeviceMaintenance4Properties m4 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES};
+        VkPhysicalDeviceMaintenance3Properties m3 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = &m4};
+        VkPhysicalDeviceProperties2 p2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &m3};
+        vkGetPhysicalDeviceProperties2(g_vk.phys, &p2);
+        most = (m3.maxMemoryAllocationSize < m4.maxBufferSize ? m3.maxMemoryAllocationSize : m4.maxBufferSize) & ~(GMEM_PIECE - 1);
+    }
+    const uint64_t hi = HEAP_MAX - GMEM_SHARE_TOP, lo = hi - GMEM_SHARE_SIZE;
+    int n = most ? (int)((hi - lo + most - 1) / most) : 0;
+    const char *why = n < 1 || n > GMEM_WINDOWS_MAX ? "too many pieces" : NULL;
+    const VkPhysicalDeviceMemoryProperties *mp;
+    vmaGetMemoryProperties(g_vk.vma, &mp);
+    int done = 0;
+    for (uint64_t off = lo; off < hi && !why; off += most, done++) {
+        uint64_t size = hi - off < most ? hi - off : most;
+        VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size,
+                                 .usage = GMEM_USAGE | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT};
+        VkBuffer buf;
+        if (vkCreateBuffer(g_vk.dev, &bi, NULL, &buf) != VK_SUCCESS) { why = "no buffer"; break; }
+        VkMemoryRequirements req;
+        vkGetBufferMemoryRequirements(g_vk.dev, buf, &req);
+        const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
+                                           VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+        int type = -1;
+        for (uint32_t i = 0; i < mp->memoryTypeCount && type < 0; i++)
+            if ((req.memoryTypeBits >> i & 1) && (mp->memoryTypes[i].propertyFlags & want) == want) type = (int)i;
+        VkMemoryAllocateFlagsInfo fl = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, .flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT};
+        VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &fl, .allocationSize = req.size,
+                                   .memoryTypeIndex = (uint32_t)type};
+        VkDeviceMemory mem;
+        void *at;
+        if (type < 0) why = "no cached, coherent memory type";
+        else if (req.size != size) why = "a piece isn't its size";
+        else if (vkAllocateMemory(g_vk.dev, &ai, NULL, &mem) != VK_SUCCESS) why = "no memory";
+        else if (vkBindBufferMemory(g_vk.dev, buf, mem, 0) != VK_SUCCESS || vkMapMemory(g_vk.dev, mem, 0, VK_WHOLE_SIZE, 0, &at) != VK_SUCCESS)
+            why = "not mapped";
+        else if (!plat_guest_move(HEAP_BASE + off, at, size)) why = "the mapping can't be moved";
+        if (why) break;
+        VkBufferDeviceAddressInfo da = {.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .buffer = buf};
+        int w = n - 1 - done;  // (the top piece is the first window)
+        gmem_addr[w] = vkGetBufferDeviceAddress(g_vk.dev, &da);
+        if (w) gmem_low[w - 1] = (GmemWin){.buf = buf, .mem = mem, .base = off, .size = size};
+        else gmem_buf = buf, gmem_mem = mem, gmem_base = off, gmem_size = size;
+    }
+    if (why) {  // (pieces already moved stay the heap's memory, unknown to the shaders)
+        LOG("[vk] guest heap as the GPU's memory: %s (piece %d of %d)\n", why, done + 1, n);
+        memset(gmem_low, 0, sizeof gmem_low);
+        return;
+    }
+    gmem_nshared = n;
+    gmem_untracked = true;
+    LOG("[vk] guest heap made of the GPU's memory: +%llu to +%llu MB in %d pieces, %.1f ms\n", (unsigned long long)(lo >> 20),
+        (unsigned long long)(hi >> 20), n, (SDL_GetTicksNS() - t0) / 1e6);
+#endif
+}
 
 // The window that holds heap offsets [off, off + size) whole: its buffer and where it starts. False: none does.
 static bool gmem_find(uint64_t off, uint64_t size, VkBuffer *buf, uint64_t *base) {
@@ -4029,6 +4145,10 @@ void backend_pool_created(uint64_t addr, uint64_t size, uint32_t flags) {
     uint64_t lo = addr - HEAP_BASE, hi = lo + size, v;                                                       // other pools' pages)
     for (v = atomic_load(&pool_lo); lo < v && !atomic_compare_exchange_weak(&pool_lo, &v, lo);) {}
     for (v = atomic_load(&pool_hi); hi > v && !atomic_compare_exchange_weak(&pool_hi, &v, hi);) {}
+    static _Atomic bool said;
+    if (gmem_nshared && (hi > HEAP_MAX - GMEM_SHARE_TOP || lo < HEAP_MAX - GMEM_SHARE_TOP - GMEM_SHARE_SIZE) && !atomic_exchange(&said, true))
+        LOG("[vk] a memory pool outside the GPU's part of the heap: +%.1f MB, %.1f MB (shaders read zeros there)\n", lo / 1048576.0,
+            size / 1048576.0);
 }
 
 // Windows replaced by a larger one: freed once the submissions that may still use them are done.
@@ -4341,6 +4461,7 @@ static uint64_t gmem_reach(void) {  // (the lowest heap offset the windows cover
 
 static bool gmem_touched;  // (a mirror) work recorded since the last gmem_mirror_sync reads or writes it
 static VkDescriptorBufferInfo gmem_info(void) {
+    if (gmem_nshared) return (VkDescriptorBufferInfo){gmem_buf, 0, gmem_size};
     static int off = -1;
     if (off < 0) off = getenv("LARECOMP_VK_NO_GMEM") != NULL ||
                        (!g_vk.host_import && !g_vk.dmabuf_import && (gmem_mirror_mode() < 0 || !pt_init()));
@@ -4881,7 +5002,7 @@ static bool xfb_layout(const NvnProgram *np, uint32_t out[4 + XFB_WORDS]) {
         for (uint32_t cc = 0; cc < comps; cc++) out[4 + k++] = attr << 2 | cc;
     }
     while (k < XFB_WORDS) out[4 + k++] = 0xFFFFFFFFu;
-    out[0] = (uint32_t)((a - HEAP_BASE - (gmem_nwin() > 1 ? 0 : gmem_base)) / 4);  // (several windows: gm_st takes the heap's words)
+    out[0] = (uint32_t)((a - HEAP_BASE - (gmem_nwin() > 1 || gmem_nshared ? 0 : gmem_base)) / 4);  // (several windows: gm_st takes the heap's words)
     out[1] = words;
     out[2] = (uint32_t)(sz / (3ull * stride));
     out[3] = 0;
@@ -5088,11 +5209,13 @@ void vk_exec_reset(void) {
     for (int i = 0; atomic_load(&pre_published) && i < pre_n; i++) pre_all[i]->adopted = false;  // (kept: by content)
     g_cs_n = 0;
     gcopy_gen++;
-    gmem_release();
-    gmem_free_dead(true);
-    gmem_base = gmem_size = gmem_tried_lo = gmem_tried_hi = 0;
+    if (!gmem_nshared) {  // (vk_heap_share: the heap stays what it is)
+        gmem_release();
+        gmem_free_dead(true);
+        gmem_base = gmem_size = gmem_tried_lo = gmem_tried_hi = 0;
+    }
     atomic_store(&pool_lo, UINT64_MAX), atomic_store(&pool_hi, 0);  // (guest threads stopped: the next boot's pools)
-    gmem_untracked = false;
+    gmem_untracked = gmem_nshared > 0;
     for (int i = 0; i < VC_TAB; i++)  // (the vertex cache: copies of the old pages)
         if (vc_tab[i].buf) vmaDestroyBuffer(g_vk.vma, vc_tab[i].buf, vc_tab[i].mem);
     memset(vc_tab, 0, sizeof vc_tab);
@@ -5274,6 +5397,11 @@ static VkDescriptorSet stage_set(Prog *p, VkDescriptorSetLayout layout, uint32_t
                     gb[k][0] = (uint32_t)(gmem_low[k - 1].base >> 2),
                     gb[k][1] = gmem_low[k - 1].buf ? (uint32_t)(gmem_low[k - 1].size >> 2) : 0;
             }
+            if (gmem_nshared)  // (words, and where the shaders read them)
+                for (int k = 0; k < gmem_nshared; k++) {
+                    if (!k) gb[0][0] = (uint32_t)(gmem_base >> 2), gb[0][1] = (uint32_t)(gmem_size >> 2);
+                    gb[k][2] = (uint32_t)gmem_addr[k], gb[k][3] = (uint32_t)(gmem_addr[k] >> 32);
+                }
             size_t gbs = sizeof gb[0] * (size_t)gmem_nwin();
             bi[n] = ubo_span(vk_transient_copy(gb, gbs, 256), gbs);
         } else if (b->binding == XFB_MAP_INDEX) {  // (transform feedback) the capture's layout: xfb_layout
@@ -5332,6 +5460,7 @@ static CsProg *compute_program(NvnProgram *np) {
     maxwell_gmem_size = HEAP_MAX;
     maxwell_gmem_window = gmem_windowed();
     maxwell_gmem_windows = gmem_nwin();
+    maxwell_gmem_address = gmem_nshared > 0, maxwell_no_int64 = g_vk.no_int64, maxwell_flat_stacks = g_vk.flat_stacks;
     ShaderKey k = {0};
     k.glsl = 1;
     pthread_mutex_lock(&translate_lock);
@@ -6513,6 +6642,11 @@ static void draw_(CmdRec *r, bool indexed) {
         pipe_n++;
         run_job(build_pipeline, pp);
     }
+    if (atomic_load(&pp->state) == 3) {  // (freed: pipes_retire)
+        pp->used = vk_pending_seq();
+        build_pipeline(pp);
+    }
+    pp->used = vk_pending_seq();
     if (atomic_load(&pp->state) == 0 && small_targets()) wait_built(&pp->state, pp);
     if (atomic_load(&pp->state) != 1) {
         free(hud_split.idx);

@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZN14CCharFilterSet4LoadER11CDataStream": [
+      ["0xa4", "0x108", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_113CAudioDecoderE": "0x2099418",
+    "_ZTVN12_GLOBAL__N_113CVideoDecoderE": "0x20994b8",
+    "_ZTVN12_GLOBAL__N_18CDecoderE": "0x2099468"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_18CDecoderD2Ev": ["0x33023c", 84],
+    "_ZN12_GLOBAL__N_113CAudioDecoderD0Ev": ["0x32fcd0", 92],
+    "_ZNK12_GLOBAL__N_18CDecoder13GetOutputSizeEv": ["0x32fd2c", 8],
+    "_ZNK12_GLOBAL__N_18CDecoder18GetOutputAlignmentEv": ["0x32fd34", 8],
+    "_ZN12_GLOBAL__N_18CDecoder14GetInputBufferEv": ["0x32fd3c", 352],
+    "_ZN12_GLOBAL__N_18CDecoder16QueueInputBufferEPN6NMovie7SBufferE": ["0x32fe9c", 124],
+    "_ZN12_GLOBAL__N_18CDecoder6DecodeEPN6NMovie7SBufferE": ["0x32ff18", 144],
+    "_ZNK12_GLOBAL__N_18CDecoder7IsAtEndEv": ["0x32ffa8", 8],
+    "_ZN12_GLOBAL__N_113CVideoDecoderD0Ev": ["0x330290", 92],
+    "_ZN12_GLOBAL__N_18CDecoderD0Ev": ["0x32ffb0", 92],
+    "_ZN12_GLOBAL__N_18CDecoderC2EN5movie11DecoderTypeENS1_19DecoderOutputFormatERKN6NMovie7SConfigE": ["0x32fc00", 208]
+  }
+}

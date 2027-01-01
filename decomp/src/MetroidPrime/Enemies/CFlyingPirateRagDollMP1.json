@@ -1,0 +1,3 @@
+{"statics": {"_ZL13skLegacyParts": "0x4b30988", "_ZL7skParts": "0x4b30af0"},
+ "functions": {"_ZL10AlignSpineR12CAnimDataMP1RK6CSegIdS3_RK9CVector3f": ["0xf1c230", 412]},
+ "flags": ["-mno-global-merge"]}

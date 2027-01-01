@@ -1,0 +1,31 @@
+{
+  "blocks": 400000,
+  "dead": {
+    "_ZN10NOcclusion14COcclusionDataC2EiiNS_15EQueryDataUsageENS_20EVisibilityQueryTypeE": [
+      [
+        "0xa4",
+        "0xfc",
+        "a list of the object that is just being made (count 0): nothing to move over"
+      ],
+      [
+        "0x170",
+        "0x1f8",
+        "a list of the object that is just being made (count 0): nothing to move over"
+      ],
+      [
+        "0x294",
+        "0x2a4",
+        "a list of the object that is just being made (count 0): nothing to move over"
+      ],
+      [
+        "0x2a4",
+        "0x32c",
+        "a list of the object that is just being made (count 0): nothing to move over"
+      ]
+    ]
+  },
+  "statics": {
+    "_ZN10NOcclusion14COcclusionData18skInvalidQueryDataE": "0x4578120",
+    "_ZN10NOcclusion14COcclusionData22skInvalidOcclusionDataE": "0x4578068"
+  }
+}

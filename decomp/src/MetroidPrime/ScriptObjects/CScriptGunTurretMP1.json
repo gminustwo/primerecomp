@@ -1,0 +1,11 @@
+{
+ "flags": [
+  "-mno-global-merge"
+ ],
+ "statics": {
+  "_ZL20skTurretMaterialList": "0x4b2fe28",
+  "_ZL17skGunMaterialList": "0x4b2fe30",
+  "_ZL19skLineOfSightFilter": "0x4b2fe38",
+  "_ZL28skLineOfSightCollisionFilter": "0x4b2fe50"
+ }
+}

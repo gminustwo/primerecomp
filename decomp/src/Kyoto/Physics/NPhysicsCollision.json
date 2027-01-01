@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZN17NPhysicsCollisionL14skUpDirectionsE": "0x459c6c8",
+    "_ZN17NPhysicsCollisionL17skOtherDirectionsE": "0x459c704",
+    "_ZN17NPhysicsCollisionL15skAllDirectionsE": "0x459c800"
+  },
+  "functions": {
+    "_ZN17NPhysicsCollisionL25find_offset_to_safe_pointERK13CPhysicsWorld15CValueVersionIdIjttLj16ELj16EERK17CCollidableObjectRK12CTransform4fRK16ICollisionFilterN4rstl12memory_arrayIK13CUnitVector3fEEf": ["0xc217a0", 1232]
+  }
+}

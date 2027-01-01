@@ -1,0 +1,18 @@
+{
+  "dead": {
+    "_ZN13CCommandFrame15UpdateFilteringEv": [
+      ["0x64", "0xa4", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0xd8", "0x120", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x1ec", "0x22c", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x23c", "0x284", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x35c", "0x39c", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x3d8", "0x420", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x4ec", "0x52c", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x53c", "0x584", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x658", "0x698", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x6d4", "0x71c", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x7e8", "0x828", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"],
+      ["0x838", "0x880", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

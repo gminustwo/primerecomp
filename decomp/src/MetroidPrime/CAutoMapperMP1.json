@@ -1,0 +1,9 @@
+{
+  "dead": {
+    "_ZN14CAutoMapperMP15TouchER12IObjectStoreRK9CObjectIdR13CStateManager": [
+      ["0x19c", "0x304", "the list was made empty here and has room for all it gets: it never has to grow"],
+      ["0x40c", "0x574", "the list was made empty here and has room for all it gets: it never has to grow"],
+      ["0x67c", "0x7dc", "the list was made empty here and has room for all it gets: it never has to grow"]
+    ]
+  }
+}

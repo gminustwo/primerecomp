@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN19NRenderThermalVisor18thermal_blend_coldERK6CSceneR22CGraphicsDeviceContextR19CSceneRenderContextRNS_5IDataEE7sRandom": "0x4b32788",
+    "_ZGVZN19NRenderThermalVisor18thermal_blend_coldERK6CSceneR22CGraphicsDeviceContextR19CSceneRenderContextRNS_5IDataEE7sRandom": "0x4b32790"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

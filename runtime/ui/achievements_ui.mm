@@ -203,7 +203,7 @@ static void retroachievements_rows(void) {
                  "scrambled with a key only the code holds, and goes from here to RetroAchievements as when you type it "
                  "here.";
 #ifdef _WIN32
-            pd += "\n\nThe first time, Windows may ask whether PrimeRecomp may use your network: allow it, or your phone "
+            pd += "\n\nThe first time, Windows may ask whether Reprimed may use your network: allow it, or your phone "
                   "can't reach the page.";
 #endif
             if (ph.state == RA_PHONE_FAILED && ph.msg[0]) pd = std::string(ph.msg) + "\n\n" + pd;

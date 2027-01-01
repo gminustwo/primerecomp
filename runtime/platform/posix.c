@@ -12,25 +12,27 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "../paths.h"
 #include "../platform.h"
 #include "../launcher_cli.h"
 #include "posix.h"
 
 // ---- log
-// Started without a terminal (Finder, a desktop, Steam) stdout / stderr go to primerecomp.log in the data folder. The
+// Started without a terminal (Finder, a desktop, Steam) stdout / stderr go to reprimed.log in the data folder. The
 // folder is chosen as runtime/paths.c does (rt_paths_init runs later): LARECOMP_DATA_ROOT, else the starting folder
 // when it has extracted/ (portable: a player's folder with the game files Setup made - Steam starts the AppImage there),
-// else data_dir. In a source checkout (extracted/ and the Makefile, not an AppImage) stderr stays where it goes.
+// else rt_default_root. In a source checkout (extracted/ and the Makefile, not an AppImage) stderr stays where it goes.
 // (It used to take any folder with extracted/ for a source checkout: from Steam, on a Deck too, no log at all. 2026-12-09) The run before stays readable as
-// primerecomp.previous.log; processes started by this one (the start screen re-executing itself) append to the same log.
+// reprimed.previous.log; processes started by this one (the start screen re-executing itself) append to the same log.
 static char g_log_path[1024];
 const char *plat_log_path(void) { return g_log_path; }
 
-void posix_log_to_file(const char *data_dir) {
+void posix_log_to_file(void) {
     if (prime_headless) return;  // keep the setup progress pipe on every POSIX host
     if (isatty(STDERR_FILENO)) return;
     char dir[900];
@@ -40,16 +42,20 @@ void posix_log_to_file(const char *data_dir) {
     else if (stat("extracted", &st) == 0 && S_ISDIR(st.st_mode)) {
         if (stat("Makefile", &st) == 0 && !getenv("APPIMAGE")) return;  // (a source checkout)
         if (!getcwd(dir, sizeof dir)) return;
-    } else snprintf(dir, sizeof dir, "%s", data_dir);
+    } else rt_default_root(dir, sizeof dir);  // (only here: it may rename a folder from before v1.0.0)
     for (char *c = dir + 1; *c; c++)
         if (*c == '/') { *c = 0; mkdir(dir, 0755); *c = '/'; }
     mkdir(dir, 0755);
-    snprintf(g_log_path, sizeof g_log_path, "%s/primerecomp.log", dir);
+    snprintf(g_log_path, sizeof g_log_path, "%s/reprimed.log", dir);
     bool append = getenv("LASRECOMP_LOG_APPEND") != NULL;
     if (!append) {
         char prev[1024];
-        snprintf(prev, sizeof prev, "%s/primerecomp.previous.log", dir);
+        snprintf(prev, sizeof prev, "%s/reprimed.previous.log", dir);
         rename(g_log_path, prev);
+        // (primerecomp.log until v1.0.0: the last one of those becomes the previous log once)
+        char old[1024];
+        snprintf(old, sizeof old, "%s/primerecomp.log", dir);
+        if (rename(old, prev) == 0) snprintf(old, sizeof old, "%s/primerecomp.previous.log", dir), remove(old);
     }
     if (!freopen(g_log_path, append ? "a" : "w", stderr)) { g_log_path[0] = 0; return; }
     dup2(STDERR_FILENO, STDOUT_FILENO);
@@ -61,7 +67,7 @@ void posix_log_to_file(const char *data_dir) {
 void plat_fatal_notice(void) {
     if (!g_log_path[0]) return;  // (a terminal shows it)
     fflush(stderr);
-    char text[1200] = "PrimeRecomp stopped because of an error.";
+    char text[1200] = "Reprimed stopped because of an error.";
     FILE *f = fopen(g_log_path, "rb");
     if (f) {
         static char tail[16384];
@@ -77,16 +83,16 @@ void plat_fatal_notice(void) {
         if (line) {
             char *end = strchr(line, '\n');
             if (end) *end = 0;
-            snprintf(text, sizeof text, "PrimeRecomp stopped because of an error:\n\n%.600s", line);
+            snprintf(text, sizeof text, "Reprimed stopped because of an error:\n\n%.600s", line);
 #ifdef __linux__
             if (strstr(line, "finds no graphics driver")) {  // (runtime/nvn/vulkan/device.c vk_find_driver)
                 size_t l = strlen(text);
-                snprintf(text + l, sizeof text - l, "\n\nVulkan found no graphics driver when PrimeRecomp was started this way. "
-                         "If vulkaninfo works in a terminal, start PrimeRecomp from that terminal: whatever started it this "
+                snprintf(text + l, sizeof text - l, "\n\nVulkan found no graphics driver when Reprimed was started this way. "
+                         "If vulkaninfo works in a terminal, start Reprimed from that terminal: whatever started it this "
                          "time changed where Vulkan looks for the driver (the log lists what it was given).");
             } else if (strstr(line, "Vulkan") || strstr(line, "VK_") || strstr(line, "vk")) {
                 size_t l = strlen(text);
-                snprintf(text + l, sizeof text - l, "\n\nPrimeRecomp needs a graphics driver with Vulkan 1.3 (Mesa "
+                snprintf(text + l, sizeof text - l, "\n\nReprimed needs a graphics driver with Vulkan 1.3 (Mesa "
                          "RADV / ANV, or NVIDIA's): update your distribution's graphics drivers.");
             }
 #endif
@@ -94,7 +100,7 @@ void plat_fatal_notice(void) {
     }
     size_t l = strlen(text);
     snprintf(text + l, sizeof text - l, "\n\nDetails: %s", g_log_path);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PrimeRecomp", text, NULL);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Reprimed", text, NULL);
 }
 
 // ---- process
@@ -130,6 +136,10 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     posix_spawn_file_actions_destroy(&fa);
     return rc ? 0 : (PlatProc)pid;
 }
+
+int plat_open_shared(const char *path) { return open(path, O_RDONLY); }
+
+void plat_proc_background(PlatProc p) { setpriority(PRIO_PGRP, (id_t)p, 10); }
 
 void plat_proc_kill(PlatProc p) {
     kill(-(pid_t)p, SIGKILL);

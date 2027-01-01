@@ -154,6 +154,7 @@ static bool boot(const char *root) {
     }
     loader_load(exefs);
     { extern void settings_load(void); settings_load(); }
+    { extern void store_scan(void); store_scan(); }  // (the port's own mods: runtime/modstore.c)
     {   // the game's memory layout (Graphics tab "Game memory"): from this start on (runtime/kernel.c)
         extern void kernel_set_memory_layout(int gb);
         kernel_set_memory_layout(g_settings.game_memory);
@@ -254,7 +255,7 @@ int main(int argc, char **argv) {
 #else
     const char *arch = "x86-64";
 #endif
-    LOG("[version] PrimeRecomp %s (%s, %s)\n", rt_version(), os, arch);  // (bug reports: tools/log_triage.py)
+    LOG("[version] Reprimed %s (%s, %s)\n", rt_version(), os, arch);  // (bug reports: tools/log_triage.py)
 #ifdef __ANDROID__
     if (!g_guest_reserved) {  // (no re-exec here: what took the range, then out)
         FILE *m = fopen("/proc/self/maps", "r");
@@ -271,7 +272,7 @@ int main(int argc, char **argv) {
 #endif
     rt_paths_init();  // the data root becomes the working directory (runtime/paths.h)
     if (options.prepare) {
-        if (!freopen("primerecomp-setup.log", "w", stderr)) return 1;
+        if (!freopen("reprimed-setup.log", "w", stderr)) return 1;
         setvbuf(stderr, NULL, _IONBF, 0);
         int r = prime_prepare(options.game);
         if (r == 0 && !prime_cli_mark_done(options.done, true, rt_version())) {
@@ -292,6 +293,13 @@ int main(int argc, char **argv) {
     // save sync (runtime/save_sync.c: only with save_server.json in the data root): the server's newer save comes
     // down while the start screen shows, before the game reads it
     save_sync_start();
+#ifdef __ANDROID__
+    {   // (the GPU's memory is to be the game's heap: the window and the device first, before anything is in it)
+        extern void ui_window_init(void), vk_heap_share(void);
+        ui_window_init();
+        vk_heap_share();
+    }
+#endif
     for (bool title = !skip_launcher;;) {
         if (title) {  // start screen (runtime/ui/launcher.mm): game files setup, seed choice, settings
             extern void launcher_run(const char *root);

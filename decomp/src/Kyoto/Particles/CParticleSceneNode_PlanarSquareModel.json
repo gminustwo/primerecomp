@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "_ZNK18CParticleSceneNode17WritePlanarSquareIN12_GLOBAL__N_119SPlanarSquareWriterEEEvRT_RKNS_24SUpdateRenderDataContextERK24SModelParticleRenderDatai": ["0x2bad3c", 932],
+    "_ZNK18CParticleSceneNode23WritePlanarSquareCustomIN12_GLOBAL__N_119SPlanarSquareWriterEEEvRT_RKNS_24SUpdateRenderDataContextERK24SModelParticleRenderDatai": ["0x2bac2c", 272]
+  }
+}

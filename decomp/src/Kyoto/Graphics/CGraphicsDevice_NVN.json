@@ -1,0 +1,7 @@
+{
+  "dead": {
+    "_ZN19CGraphicsDevice_NVN32FreeFrameDeferredExecutionHandleEj": [
+      ["0x118", "0x1a4", "the list was made or cleared right before (count 0) and only memory was asked for since: nothing to move over"]
+    ]
+  }
+}

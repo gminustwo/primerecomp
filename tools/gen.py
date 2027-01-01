@@ -4,13 +4,19 @@ Usage: gen.py <name> <nso> <base> <outdir> [--hle hle_symbols.txt] [--chunk N] [
 
 --simd: FP/SIMD/CRC32 as AArch64 inline asm (default on arm64 hosts) or portable C (default elsewhere).
 """
+import os
+import sys
+
+if __name__ == '__main__' and sys.argv[1:2] == ['costumes']:  # (the helper program's other job: tools/costumes/command.py)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'costumes'))
+    import command
+    sys.exit(command.main(sys.argv[2:]))
+
 import argparse
 import bisect
-import os
 import platform
 import re
 import struct
-import sys
 import time
 from collections import Counter
 
@@ -580,7 +586,11 @@ def main():
                     default='asm' if platform.machine().lower() in ('arm64', 'aarch64') else 'c')
     # a mod's code patch (.ips / .pchtxt; any number, lowest priority first): applied if it is for this module
     ap.add_argument('--patch', action='append', default=[])
+    # a program built from decomp/ (tools/decomp_main.py): what tools/patches.py does by address, its source does itself
+    ap.add_argument('--decomp', action='store_true')
     args = ap.parse_args()
+    if args.decomp:
+        PATCHES.clear()
 
     t0 = time.time()
     m = Module(args.name, args.nso, args.base, args.simd, args.patch)

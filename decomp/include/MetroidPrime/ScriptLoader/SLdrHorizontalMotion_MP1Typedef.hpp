@@ -1,0 +1,23 @@
+#pragma once
+
+// Written by tools/sldr.py. Names and types to correct go in tools/sldr.json.
+
+#include "MetroidPrime/ScriptLoader/NScriptLoader.hpp"
+#include "MetroidPrime/ScriptLoader/SLdrAmplitudeEnvelope_MP1Typedef.hpp"
+
+struct SLdrHorizontalMotion_MP1Typedef final {
+  SLdrAmplitudeEnvelope_MP1Typedef mAM;
+  SLdrAmplitudeEnvelope_MP1Typedef mFM;
+  bool mUseModulation;
+
+  SLdrHorizontalMotion_MP1Typedef();
+  SLdrHorizontalMotion_MP1Typedef(SLdrHorizontalMotion_MP1Typedef&& other) = default;
+  ~SLdrHorizontalMotion_MP1Typedef();
+  SLdrHorizontalMotion_MP1Typedef& operator=(SLdrHorizontalMotion_MP1Typedef&& other) = default;
+
+  static void Load(SLdrHorizontalMotion_MP1Typedef& to, CInputStream& in, CScriptLoadContext& context);
+  static rstl::memory_description CalculateAllocatedMemorySize(CInputStream& in);
+  static void DeepCopyTo(const SLdrHorizontalMotion_MP1Typedef& from, SLdrHorizontalMotion_MP1Typedef& to);
+  static SLdrHorizontalMotion_MP1Typedef MakeCopy(const SLdrHorizontalMotion_MP1Typedef& from);
+};
+CHECK_SIZEOF(SLdrHorizontalMotion_MP1Typedef, 0x24);

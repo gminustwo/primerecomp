@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN11CEyeBallMP15ThinkEfR13CStateManagerE8minAngle": "0x4b2932c",
+    "_ZGVZN11CEyeBallMP15ThinkEfR13CStateManagerE8minAngle": "0x4b29338"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

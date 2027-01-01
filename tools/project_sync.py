@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project sync: keeps the "PrimeRecomp issues" project (github.com/orgs/gminustwo/projects/1) in step with this
+"""Project sync: keeps the "Reprimed issues" project (github.com/orgs/gminustwo/projects/1) in step with this
 repository's issues, through the project's Status field.
 
 .github/workflows/project_sync.yml runs it every 30 minutes, when an issue is opened, reopened, closed, labeled or
@@ -42,7 +42,7 @@ class Api:
     def gql(self, query, **variables):
         req = urllib.request.Request("https://api.github.com/graphql", method="POST",
                                      data=json.dumps({"query": query, "variables": variables}).encode(),
-                                     headers={"Authorization": f"Bearer {self.token}", "User-Agent": "primerecomp-project-sync"})
+                                     headers={"Authorization": f"Bearer {self.token}", "User-Agent": "reprimed-project-sync"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             out = json.load(resp)
         if out.get("errors"):

@@ -956,7 +956,7 @@ static _Atomic int32_t script_lx, script_ly, script_rx, script_ry;
 
 // Tests of the bindings, through them like a real player:
 // LARECOMP_HOST_INPUT="frame:key:<SDL key name>:frames,frame:pad:<button>:frames,..." holds a host key / controller
-//   button (names as in primerecomp.ini's bind_* lines: "Z", "Keypad 0", "south", "ltrigger"...);
+//   button (names as in reprimed.ini's bind_* lines: "Z", "Keypad 0", "south", "ltrigger"...);
 //   "frame:lstick:<x>/<y>:frames" holds the controller's left stick there (raw SDL units, y up: a drifting stick);
 //   "rstick" the right one.
 // "frame:type:<text>" types <text> as real key events (down, text, up per character), through the overlay menu / name
@@ -1193,10 +1193,20 @@ void input_frame(uint64_t frame) {
         // (the same script at any frame rate: LARECOMP_INPUT_CLOCK=60 at 120 fps)
         static int hz = -1;
         static uint64_t t0;
-        if (hz < 0) hz = getenv("LARECOMP_INPUT_CLOCK") ? atoi(getenv("LARECOMP_INPUT_CLOCK")) : 0;
+        // LARECOMP_INPUT_CLOCK=play: 1/60 s, and 3000 is the moment Samus first moves, by the game's own clock from there
+        // (the same walk however long the loading took)
+        static bool play;
+        extern uint64_t game_play_ns(void);
+        if (hz < 0) {
+            const char *e = getenv("LARECOMP_INPUT_CLOCK");
+            play = e && !strcmp(e, "play");
+            hz = play ? 60 : e ? atoi(e) : 0;
+        }
         if (hz > 0) {
             if (!t0) t0 = plat_now_ns();
             frame = (plat_now_ns() - t0) * hz / 1000000000ull;
+            uint64_t ns = play ? game_play_ns() : 0;
+            if (play) frame = ns ? 3000 + ns * 60 / 1000000000ull : frame < 2999 ? frame : 2999;
         }
     }
     static const char *const names[] = {"A", "B", "X", "Y", "LSTICK", "RSTICK", "L", "R", "ZL", "ZR", "PLUS",

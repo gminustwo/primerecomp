@@ -31,11 +31,14 @@ int plat_written_pages(uint64_t addr, uint64_t size, uint64_t *pages, int max, u
 // pieces of it to the GPU driver (exec.c: the guest heap import). Again after plat_reset_guest. false: not available
 // (no /dev/udmabuf; other systems), the window stays as it was.
 bool plat_guest_shared(uint64_t lo, uint64_t hi);
+// Android: a mapping of the GPU driver's, moved to addr in the claimed window (exec.c vk_heap_share). It stays there:
+// plat_reset_guest empties it.
+bool plat_guest_move(uint64_t addr, void *from, uint64_t size);
 // A dma-buf of [addr, addr+size) of that memory (page aligned), or -1. The fd is the caller's.
 int plat_guest_dmabuf(uint64_t addr, uint64_t size);
 // The GPU holds that memory some other way after all (a host-pointer import): plat_written_pages stops tracking it.
 void plat_guest_untrack(void);
-enum { PLAT_PROT_NONE = 0, PLAT_PROT_READ = 1, PLAT_PROT_RW = 3 };
+enum { PLAT_PROT_NONE = 0, PLAT_PROT_READ = 1, PLAT_PROT_RW = 3, PLAT_PROT_RX = 5, PLAT_PROT_RWX = 7 };
 int plat_protect(uint64_t addr, uint64_t size, int prot);  // 0 on success
 #define PLAT_PAGE 0x4000ull  // largest page size we deal with (macOS 16K; multiple of Windows' 4K)
 
@@ -58,7 +61,7 @@ void plat_init(void);                                // first thing in main()
 bool plat_exe_path(char *buf, size_t size);
 void plat_exec(char *const argv[]);  // replace the process (NULL = same command line); returns only on failure
 void plat_terminate(void);  // end the process now, skipping DLL teardown (exit status 0)
-// The log file this run writes (primerecomp.log; the run before's is primerecomp.previous.log beside it), or "" when
+// The log file this run writes (reprimed.log; the run before's is reprimed.previous.log beside it), or "" when
 // what it prints goes elsewhere (a terminal, a pipe, a file of a script's)
 const char *plat_log_path(void);
 
@@ -66,8 +69,10 @@ const char *plat_log_path(void);
 typedef intptr_t PlatProc;  // 0 = failed to start
 PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log);
 int plat_proc_wait(PlatProc p, bool block);  // exit code, or -1 while still running (block = false)
+void plat_proc_background(PlatProc p);       // it comes after the game: a lower priority, and what it starts too
 void plat_proc_kill(PlatProc p);             // end it and what it started (then it's gone: no wait)
 bool plat_remove_tree(const char *dir);      // rm -rf
+int plat_open_shared(const char *path);      // open to read (a file descriptor); it can be replaced meanwhile
 bool plat_replace_file(const char *from, const char *to);  // rename over an existing file in one step (a new cache file, a save's commit)
 #ifdef _WIN32
 #define PLAT_EXE_SUFFIX ".exe"

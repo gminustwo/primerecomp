@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZL11sNextBuffer": "0x452f03c",
+    "_ZL8sBuffers": "0x452f03d"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

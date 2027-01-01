@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN20NMaterialUberPostMP117get_function_descEvE6skDesc": "0x459aa30",
+    "_ZGVZN20NMaterialUberPostMP117get_function_descEvE6skDesc": "0x459aa28"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

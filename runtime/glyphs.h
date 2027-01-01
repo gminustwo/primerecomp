@@ -5,7 +5,7 @@
 
 // g_settings.button_icons
 enum { ICONS_AUTO, ICONS_SWITCH, ICONS_XBOX, ICONS_PLAYSTATION, ICONS_KEYBOARD, ICONS_WII, ICONS_GAMECUBE, ICONS_COUNT };
-extern const char *const g_icons_names[ICONS_COUNT];  // primerecomp.ini's: "auto", "switch", ... "wii", "gamecube"
+extern const char *const g_icons_names[ICONS_COUNT];  // reprimed.ini's: "auto", "switch", ... "wii", "gamecube"
 enum { GLYPH_DEV_PAD, GLYPH_DEV_KEYS, GLYPH_DEV_WII };
 
 // runtime/hle/input.c: what the player used last (Auto follows it)

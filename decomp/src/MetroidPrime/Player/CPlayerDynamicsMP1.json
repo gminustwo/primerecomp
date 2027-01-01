@@ -1,0 +1,9 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL18skPlayerBumpRumble": "0x4b25210",
+    "_ZL23skBallTransitionInclude": "0x4b25228",
+    "_ZL23skBallTransitionExclude": "0x4b25230",
+    "_ZL23skBallTransitionCollide": "0x4b25238"
+  }
+}

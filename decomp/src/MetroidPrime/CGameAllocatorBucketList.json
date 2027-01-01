@@ -1,0 +1,36 @@
+{
+  "functions": {
+    "_ZL13AddMemorySizePK10IAllocatorPv": [
+      "0x3cf290",
+      24
+    ],
+    "_ZL13AddUsableSizePK10IAllocatorPv": [
+      "0x3cf0c0",
+      52
+    ],
+    "_ZL12EnumOverflowiRKN19IAllocatorEnumerate10SAllocInfoEPKv": [
+      "0x3d03c0",
+      16
+    ],
+    "_ZL13PrintOverflowiN20IAllocatorStatistics5EFlagEPKvPKcz": [
+      "0x3d0530",
+      176
+    ],
+    "_ZL25AddUsableSizeWithoutExtraPK10IAllocatorPv": [
+      "0x3cf130",
+      104
+    ],
+    "_ZL18AddUsableExtraSizePK10IAllocatorPv": [
+      "0x3cf1f0",
+      68
+    ],
+    "_ZL25AddMemorySizeWithoutExtraPK10IAllocatorPv": [
+      "0x3cf2e0",
+      32
+    ],
+    "_ZL12AddExtraSizePK10IAllocatorPv": [
+      "0x3cf350",
+      24
+    ]
+  }
+}

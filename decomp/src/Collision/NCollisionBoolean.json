@@ -1,0 +1,17 @@
+{
+  "functions": {
+    "_ZN17NCollisionBooleanL11TouchesNodeI7CSphere19CAABoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc065a0", 416],
+    "_ZN17NCollisionBooleanL11TouchesNodeI6CAABox19CAABoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc06760", 264],
+    "_ZN17NCollisionBooleanL11TouchesNodeI6COBBox19CAABoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc06890", 376],
+    "_ZN17NCollisionBooleanL11TouchesNodeI8CCapsule19CAABoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc06a30", 264],
+    "_ZN17NCollisionBooleanL11TouchesNodeI14CFrustumPlanes19CAABoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc06b60", 264],
+    "_ZN17NCollisionBooleanL11TouchesNodeI7CSphere19COBBoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc06d30", 456],
+    "_ZN17NCollisionBooleanL22TouchesTransformedNodeI7CSphereEEbRKT_RK19COBBoxCollisionTreeRKNS5_9CTreeNodeERK12CTransform4f": ["0xc06f00", 548],
+    "_ZN17NCollisionBooleanL11TouchesNodeI6COBBox19COBBoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc07230", 376],
+    "_ZN17NCollisionBooleanL22TouchesTransformedNodeI6CAABoxEEbRKT_RK19COBBoxCollisionTreeRKNS5_9CTreeNodeERK12CTransform4f": ["0xc073b0", 356],
+    "_ZN17NCollisionBooleanL22TouchesTransformedNodeI6COBBoxEEbRKT_RK19COBBoxCollisionTreeRKNS5_9CTreeNodeERK12CTransform4f": ["0xc075c0", 468],
+    "_ZN17NCollisionBooleanL11TouchesNodeI8CCapsule19COBBoxCollisionTreeEEbRKT_RKT0_RKNS6_9CTreeNodeE": ["0xc07840", 264],
+    "_ZN17NCollisionBooleanL22TouchesTransformedNodeI8CCapsuleEEbRKT_RK19COBBoxCollisionTreeRKNS5_9CTreeNodeERK12CTransform4f": ["0xc07950", 356],
+    "_ZN17NCollisionBooleanL22TouchesTransformedNodeI14CFrustumPlanesEEbRKT_RK19COBBoxCollisionTreeRKNS5_9CTreeNodeERK12CTransform4f": ["0xc07ae0", 560]
+  }
+}

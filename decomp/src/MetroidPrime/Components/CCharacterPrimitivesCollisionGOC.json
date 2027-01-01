@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN32CCharacterPrimitivesCollisionGOC9CreateGOCER13CStateManagerR10CEntityGOCE12skProperties": "0x458d5f8",
+    "_ZGVZN32CCharacterPrimitivesCollisionGOC9CreateGOCER13CStateManagerR10CEntityGOCE12skProperties": "0x458d600"
+  }
+}

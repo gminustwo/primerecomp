@@ -1,0 +1,13 @@
+{
+  "statics": {
+    "_ZL14skRegionOption": "0x459cb60",
+    "_ZL19skRegionValueEurope": "0x459cb64",
+    "_ZL20skRegionValueAmerica": "0x459cb68",
+    "_ZL18skRegionValueJapan": "0x459cb6c",
+    "_ZL18skRegionValueUnset": "0x459cb70",
+    "_ZL16skLanguageOption": "0x459cb74",
+    "_ZL16skLanguageValue1": "0x459cb78",
+    "_ZL16skLanguageValue2": "0x459cb7c",
+    "_ZL20skLanguageValueUnset": "0x459cb80"
+  }
+}

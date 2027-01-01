@@ -1,0 +1,6 @@
+# the player's own game, compilers, environments and everything built or derived
+/orig/
+/toolchains/
+/.venv/
+/build/
+__pycache__/

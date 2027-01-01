@@ -1,0 +1,49 @@
+{
+  "functions": {
+    "_ZN34CBakedLightingProbeLoadContext_NVND2Ev": [
+      "0x21dd10",
+      148
+    ],
+    "_ZN34CBakedLightingProbeLoadContext_NVND0Ev": [
+      "0x21dda4",
+      156
+    ],
+    "_ZN34CBakedLightingProbeLoadContext_NVN17AllocateResourcesEv": [
+      "0x21de40",
+      2500
+    ],
+    "_ZN34CBakedLightingProbeLoadContext_NVN13BuildTexturesEv": [
+      "0x21e804",
+      1372
+    ],
+    "_ZN30CBakedLightingProbeLoadContextD2Ev": [
+      "0x21ed60",
+      228
+    ],
+    "_ZN30CBakedLightingProbeLoadContextD0Ev": [
+      "0x21ee44",
+      4
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI34CBakedLightingProbeLoadContext_NVNE7releaseEv": [
+      "0x21dba4",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI34CBakedLightingProbeLoadContext_NVNE7destroyEv": [
+      "0x21dbac",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI34CBakedLightingProbeLoadContext_NVNED2Ev": [
+      "0x21dbc0",
+      164
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI34CBakedLightingProbeLoadContext_NVNED0Ev": [
+      "0x21dc64",
+      172
+    ]
+  },
+  "statics": {
+    "_ZTV34CBakedLightingProbeLoadContext_NVN": "0x2072fc0",
+    "_ZTV30CBakedLightingProbeLoadContext": "0x2072ff0",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI34CBakedLightingProbeLoadContext_NVNEE": "0x2072f90"
+  }
+}

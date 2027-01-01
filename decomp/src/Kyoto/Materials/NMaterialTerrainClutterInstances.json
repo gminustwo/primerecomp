@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN32NMaterialTerrainClutterInstances17get_function_descEvE6skDesc": "0x4563388",
+    "_ZGVZN32NMaterialTerrainClutterInstances17get_function_descEvE6skDesc": "0x4563380"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

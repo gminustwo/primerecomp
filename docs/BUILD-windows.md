@@ -1,4 +1,4 @@
-# Building PrimeRecomp on Windows (x86-64)
+# Building Reprimed on Windows (x86-64)
 
 Status: part of main. Builds and runs the game on Vulkan (with your own game files); `make dist` packages the
 release zip.
@@ -16,8 +16,14 @@ clone to LF line endings.
 From an MSYS2 UCRT64 shell, or Git Bash with MSYS2 first on PATH:
 
     export PATH="/c/msys64/ucrt64/bin:/c/msys64/usr/bin:$PATH"
-    make gen        # once: recompile the game from extracted/exefs (your own game files; see the start screen)
-    make -j         # -> build/primerecomp.exe and the game code library build/primegame.dll
+    make gen        # once: build the game from its source in decomp/ and your own game files (extracted/exefs)
+    make -j         # -> build/reprimed.exe and the game code library build/primegame.dll
+    make decomp     # after a change in decomp/, then make -j again
+    make native     # the same source for the PC's own processor: faster (below)
+
+`make native` compiles the same source for x86-64 processors with AVX2 (a few minutes): the game then runs as this
+processor's own code instead of the recompiled one, which halves the time its logic takes (`LARECOMP_NATIVE=0` goes back to
+the recompiled one, to compare). Packages need it: Setup then only recompiles the console's system library.
 
 Without `generated/` only the app is built: the start screen builds the game code itself when you set up the game
 files (as for players), given the generator and the compiler (`make gen-helper`, `tools/fetch_zig.sh`).
@@ -28,9 +34,9 @@ Run from a shell that has `C:\msys64\ucrt64\bin` on PATH (SDL3, FFmpeg, Vulkan, 
 ## Package
     make gen-helper     # the game code generator without Python (build/helper/primegen)
     tools/fetch_zig.sh  # the compiler the start screen builds the game code with (build/zig)
-    make dist           # -> build/dist/PrimeRecomp-<version>-windows.zip (no game code inside)
+    make dist           # -> build/dist/Reprimed-<version>-windows.zip (no game code inside)
 
-The zip's `PrimeRecomp/` folder holds `primerecomp.exe` (icon from `docs/icon/icon.ico`, via windres),
+The zip's `Reprimed/` folder holds `reprimed.exe` (icon from `docs/icon/icon.ico`, via windres),
 `primegen/`, `zig/` and the DLLs. No installer: game files, saves and settings are kept next to the exe, so
 the folder must be writable (the app says so and quits if it isn't, e.g. under Program Files). A source checkout
 with `extracted/` in the starting folder keeps using that folder instead.

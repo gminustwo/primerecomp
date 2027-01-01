@@ -1,0 +1,10 @@
+{
+  "types": {"SLdrCoverPoint": {"mCoverType": [0, 1]}},
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN6NCover14IsOnCoverPointERK13CStateManagerRK10CEntityGOCE20skMaxDistanceSquared": "0x4588b90",
+    "_ZGVZN6NCover14IsOnCoverPointERK13CStateManagerRK10CEntityGOCE20skMaxDistanceSquared": "0x4588b98",
+    "_ZZN6NCover40PrioritizeCoverPoint_ScoringEntityFacingERNS_17SScoredCoverPointERK10CEntityGOCE10skMaxAngle": "0x4588b94",
+    "_ZGVZN6NCover40PrioritizeCoverPoint_ScoringEntityFacingERNS_17SScoredCoverPointERK10CEntityGOCE10skMaxAngle": "0x4588ba0"
+  }
+}

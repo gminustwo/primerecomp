@@ -1,0 +1,44 @@
+#include "Kyoto/DataBag/CDataBagValues.hpp"
+
+const CStringHashedCase CDataBagValues::sDefaultStr = string_hashed_case_l("Default");
+const CStringHashedCase CDataBagValues::sBoolTypeStr = string_hashed_case_l("Bool");
+const CStringHashedCase CDataBagValues::sInt32TypeStr = string_hashed_case_l("Int32");
+const CStringHashedCase CDataBagValues::sReal32TypeStr = string_hashed_case_l("Real32");
+const CStringHashedCase CDataBagValues::sReal64TypeStr = string_hashed_case_l("Real64");
+const CStringHashedCase CDataBagValues::sGuidTypeStr = string_hashed_case_l("Guid");
+const CStringHashedCase CDataBagValues::sStringTypeStr = string_hashed_case_l("String");
+const CStringHashedCase CDataBagValues::sSplineTypeStr = string_hashed_case_l("Spline");
+const CStringHashedCase CDataBagValues::sVector2fTypeStr = string_hashed_case_l("Vector2f");
+const CStringHashedCase CDataBagValues::sVector3fTypeStr = string_hashed_case_l("Vector3f");
+const CStringHashedCase CDataBagValues::sVector3dTypeStr = string_hashed_case_l("Vector3d");
+const CStringHashedCase CDataBagValues::sQuaternionfTypeStr = string_hashed_case_l("Quaternionf");
+const CStringHashedCase CDataBagValues::sQuaterniondTypeStr = string_hashed_case_l("QuaternionD");
+const CStringHashedCase CDataBagValues::sTransform4fTypeStr = string_hashed_case_l("Transform4f");
+const CStringHashedCase CDataBagValues::sCoordsTypeStr = string_hashed_case_l("Coords");
+const CStringHashedCase CDataBagValues::sAssetTypeStr = string_hashed_case_l("Asset");
+const CStringHashedCase CDataBagValues::sResourceTypeStr = string_hashed_case_l("Resource");
+const CStringHashedCase CDataBagValues::sShapeTypeStr = string_hashed_case_l("Shape");
+const CStringHashedCase CDataBagValues::sSphereTypeStr = string_hashed_case_l("Sphere");
+const CStringHashedCase CDataBagValues::sOBBoxTypeStr = string_hashed_case_l("OBBox");
+const CStringHashedCase CDataBagValues::sCapsuleTypeStr = string_hashed_case_l("Capsule");
+const CStringHashedCase CDataBagValues::sListTypeStr = string_hashed_case_l("List");
+const CStringHashedCase CDataBagValues::sCharFilterEvalTypeStr =
+    string_hashed_case_l("CharSetFilter");
+const CStringHashedCase CDataBagValues::sNullTypeStr = string_hashed_case_l("Null");
+const CStringHashedCase CDataBagValues::sRotationOrderStr = string_hashed_case_l("RotationOrder");
+const CStringHashedCase CDataBagValues::sAngleStr = string_hashed_case_l("Angle");
+const CStringHashedCase CDataBagValues::sEulerStr = string_hashed_case_l("Euler");
+const CStringHashedCase CDataBagValues::sEulerdStr = string_hashed_case_l("EulerD");
+const CStringHashedCase CDataBagValues::skRotOrder_ZYX_Str = string_hashed_case_l("ZYX");
+const CStringHashedCase CDataBagValues::skRotOrder_XYZ_Str = string_hashed_case_l("XYZ");
+const CStringHashedCase CDataBagValues::skRotOrder_XZY_Str = string_hashed_case_l("XZY");
+const CStringHashedCase CDataBagValues::skRotOrder_YXZ_Str = string_hashed_case_l("YXZ");
+const CStringHashedCase CDataBagValues::skRotOrder_YZX_Str = string_hashed_case_l("YZX");
+const CStringHashedCase CDataBagValues::skRotOrder_ZXY_Str = string_hashed_case_l("ZXY");
+const CStringHashedCase CDataBagValues::skBoneNameStr = string_hashed_case_l("BoneName");
+const CStringHashedCase CDataBagValues::skPositionStr = string_hashed_case_l("Position");
+const CStringHashedCase CDataBagValues::skRadiusStr = string_hashed_case_l("Radius");
+const CStringHashedCase CDataBagValues::skTranslationStr = string_hashed_case_l("Translation");
+const CStringHashedCase CDataBagValues::skRotationStr = string_hashed_case_l("Rotation");
+const CStringHashedCase CDataBagValues::skScaleStr = string_hashed_case_l("Scale");
+const CStringHashedCase CDataBagValues::skLengthStr = string_hashed_case_l("Length");

@@ -1,0 +1,11 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL7sLastId": "0x459b728",
+    "_ZL13sNoModelProxy": "0x459b748",
+    "_ZZNK5CChar23GetParticleExternalDataEvE6skNone": "0x459b738",
+    "_ZGVZNK5CChar23GetParticleExternalDataEvE6skNone": "0x459b740"
+  }
+}

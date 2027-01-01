@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL13skHoldAimGrid": "0x4589168",
+    "_ZL21skDefaultAimDirection": "0x4589158"
+  }
+}

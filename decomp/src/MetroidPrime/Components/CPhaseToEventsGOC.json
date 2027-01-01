@@ -1,0 +1,15 @@
+{
+  "dead": {
+    "_ZN17CPhaseToEventsGOC11BuildStagesER13CStateManager": [
+      ["0x90", "0x104", "a list made empty here is assigned to it: no items to copy"],
+      ["0x114", "0x1ec", "a list made empty here is assigned to it: no items to copy"],
+      ["0x214", "0x288", "a list made empty here is assigned to it: no items to copy"],
+      ["0x298", "0x378", "a list made empty here is assigned to it: no items to copy"],
+      ["0x3a0", "0x414", "a list made empty here is assigned to it: no items to copy"],
+      ["0x424", "0x504", "a list made empty here is assigned to it: no items to copy"],
+      ["0x52c", "0x5a0", "a list made empty here is assigned to it: no items to copy"],
+      ["0x5b0", "0x690", "a list made empty here is assigned to it: no items to copy"],
+      ["0x840", "0x848", "a list made empty here is assigned to it: no items to copy"]
+    ]
+  }
+}

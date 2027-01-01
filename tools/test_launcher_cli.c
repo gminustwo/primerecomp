@@ -28,20 +28,20 @@ int main(int argc, char **argv) {
     assert(prime_cli_parse(4, duplicate, &o) == 2);
     char *conflict[] = {"prime", "--prepare", game, "--play"};
     assert(prime_cli_parse(4, conflict, &o) == 2);
-    char *keys_only[] = {"prime", "--keys=missing.keys"};  // (no keys options: PrimeRecomp takes no keys)
+    char *keys_only[] = {"prime", "--keys=missing.keys"};  // (no keys options: Reprimed takes no keys)
     assert(prime_cli_parse(2, keys_only, &o) == 2);
     char *folder_keys[] = {"prime", "--prepare", game, "--keys", argv[1]};
     assert(prime_cli_parse(5, folder_keys, &o) == 2);
     char *title_keys[] = {"prime", "--prepare", game, "--title-keys", argv[1]};
     assert(prime_cli_parse(5, title_keys, &o) == 2);
-    char *prepared[] = {"prime", "--prepare", game, "--done=recompdata/primerecomp.prepared"};
+    char *prepared[] = {"prime", "--prepare", game, "--done=recompdata/reprimed.prepared"};
     assert(prime_cli_parse(4, prepared, &o) == 0 && o.prepare && o.done[0]);
-    char *play_done[] = {"prime", "--play", "--done", "recompdata/primerecomp.prepared"};
+    char *play_done[] = {"prime", "--play", "--done", "recompdata/reprimed.prepared"};
     assert(prime_cli_parse(4, play_done, &o) == 0 && o.play && o.done[0]);
-    char *done_alone[] = {"prime", "--done=recompdata/primerecomp.prepared"};  // (only with --prepare or --play)
+    char *done_alone[] = {"prime", "--done=recompdata/reprimed.prepared"};  // (only with --prepare or --play)
     assert(prime_cli_parse(2, done_alone, &o) == 2);
     char mark[8192];  // (in a folder of its own, made for it as the launcher's {data} is)
-    snprintf(mark, sizeof mark, "%s/recompdata/primerecomp.prepared", argv[1]);
+    snprintf(mark, sizeof mark, "%s/recompdata/reprimed.prepared", argv[1]);
     struct stat st;
     assert(prime_cli_mark_done(mark, true, "v0") && stat(mark, &st) == 0 && st.st_size > 0);
     assert(prime_cli_mark_done(mark, false, NULL) && stat(mark, &st) != 0);

@@ -1,0 +1,8 @@
+{"statics": {
+  "_ZL13skSolidFilter": "0x4b28cc8",
+  "_ZZN20CWallCrawlerSwarmMP118LaunchParasiteBoidERNS_5CBoidERK9CVector3fE10attackTime": "0x4b28c9c",
+  "_ZGVZN20CWallCrawlerSwarmMP118LaunchParasiteBoidERNS_5CBoidERK9CVector3fE10attackTime": "0x4b28cb8",
+  "_ZZN20CWallCrawlerSwarmMP118LaunchParasiteBoidERNS_5CBoidERK9CVector3fE14attackVelocity": "0x4b28ca0",
+  "_ZGVZN20CWallCrawlerSwarmMP118LaunchParasiteBoidERNS_5CBoidERK9CVector3fE14attackVelocity": "0x4b28cc0"},
+ "functions": {"_ZL6LookAtRK9CVector3fS1_RK9CRelAngle": ["0xd89250", 380]},
+ "flags": ["-mno-global-merge"]}

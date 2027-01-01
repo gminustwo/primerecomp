@@ -59,6 +59,7 @@ static void create_instance(void) {
     const char *ext[24];
     uint32_t n_ext = 0;
     for (Uint32 i = 0; i < n_sdl && n_ext < 14; i++) ext[n_ext++] = sdl_ext[i];
+    if (getenv("LARECOMP_VK_HEADLESS")) ext[n_ext++] = VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME;
     VkInstanceCreateFlags flags = 0;
 #ifdef __APPLE__
     {   // MoltenVK is a portability driver: the loader lists it only to instances that ask for those
@@ -110,10 +111,10 @@ static void create_instance(void) {
     uint32_t loader = VK_API_VERSION_1_0;
     PFN_vkEnumerateInstanceVersion eiv = (PFN_vkEnumerateInstanceVersion)vkGetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
     if (eiv) eiv(&loader);
-    if (loader < VK_API_VERSION_1_1) FATAL("the Vulkan loader is version 1.0: PrimeRecomp needs Vulkan 1.1 or newer (update the GPU driver)\n");
+    if (loader < VK_API_VERSION_1_1) FATAL("the Vulkan loader is version 1.0: Reprimed needs Vulkan 1.1 or newer (update the GPU driver)\n");
     g_vk.api = loader < VK_API_VERSION_1_3 ? VK_MAKE_API_VERSION(0, 1, VK_API_VERSION_MINOR(loader), 0) : VK_API_VERSION_1_3;
-    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "PrimeRecomp",
-                             .pEngineName = "PrimeRecomp", .apiVersion = g_vk.api};
+    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "Reprimed",
+                             .pEngineName = "Reprimed", .apiVersion = g_vk.api};
     VkInstanceCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .flags = flags, .pApplicationInfo = &app,
                                .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext,
                                .enabledLayerCount = validate ? 1 : 0, .ppEnabledLayerNames = layers};
@@ -480,6 +481,12 @@ static void create_device(void) {
         } else if (ndl) LOG("[dlss] the GPU lacks Vulkan extensions NGX needs: DLSS stays off\n");
     }
     free(ep);
+#ifdef __ANDROID__
+    g_vk.address = v13 && have12.bufferDeviceAddress;  // (the guest heap by its device address: exec.c vk_heap_share)
+#endif
+    g_vk.no_int64 = !have.features.shaderInt64 || getenv("LARECOMP_VK_NO_INT64");  // (the variable: a test on a GPU that has it)
+    g_vk.lean_pipes = g_vk.props.vendorID == 0x5143 || getenv("LARECOMP_VK_LEAN_PIPES");
+    g_vk.flat_stacks = g_vk.props.vendorID == 0x5143 || getenv("LARECOMP_VK_FLAT_STACKS");  // (Qualcomm; the variable: a test elsewhere)
     // gl_Layer from vertex shaders (exec.c: passthrough geometry shaders that only pick the layer)
     g_vk.output_layer = v12 ? have12.shaderOutputLayer && have12.shaderOutputViewportIndex : x_layer;
     g_vk.tex_nonuniform = v12 ? have12.shaderSampledImageArrayNonUniformIndexing : x_di && h_di.shaderSampledImageArrayNonUniformIndexing;
@@ -556,12 +563,15 @@ static void create_device(void) {
 #endif
     }
     VkPhysicalDeviceVulkan12Features f12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-                                            .timelineSemaphore = VK_TRUE, .shaderInt8 = VK_TRUE, .samplerMirrorClampToEdge = VK_TRUE,
-                                            .uniformAndStorageBuffer8BitAccess = VK_TRUE, .storageBuffer8BitAccess = VK_TRUE,
-                                            .scalarBlockLayout = VK_TRUE, .shaderOutputLayer = g_vk.output_layer,
+                                            .timelineSemaphore = VK_TRUE, .shaderInt8 = have12.shaderInt8, .samplerMirrorClampToEdge = VK_TRUE,
+                                            // (no shader needs them: asked for where offered - Adreno has no
+                                            // uniformAndStorageBuffer8BitAccess, and vkCreateDevice failed there)
+                                            .uniformAndStorageBuffer8BitAccess = have12.uniformAndStorageBuffer8BitAccess,
+                                            .storageBuffer8BitAccess = have12.storageBuffer8BitAccess,
+                                            .scalarBlockLayout = have12.scalarBlockLayout, .shaderOutputLayer = g_vk.output_layer,
                                             .shaderOutputViewportIndex = g_vk.output_layer,
                                             .shaderSampledImageArrayNonUniformIndexing = g_vk.tex_nonuniform,
-                                            .bufferDeviceAddress = dlss_exts && have12.bufferDeviceAddress, .pNext = &f13};
+                                            .bufferDeviceAddress = (dlss_exts || g_vk.address) && have12.bufferDeviceAddress, .pNext = &f13};
     VkPhysicalDeviceVulkan11Features f11 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
                                             .storageBuffer16BitAccess = VK_TRUE, .pNext = &f12};
     if (fsr_feat) {  // (AMD FSR 3 / 4)
@@ -649,7 +659,7 @@ static void create_device(void) {
         b->shaderInt16 = h->shaderInt16;
         b->shaderStorageImageReadWithoutFormat = h->shaderStorageImageReadWithoutFormat;
     }
-    if (!h->shaderInt64) LOG("[vk] warning: no shaderInt64 (64-bit address math in shaders)\n");
+    if (g_vk.no_int64) LOG("[vk] no shaderInt64: 64-bit address math in shaders in pairs of 32-bit words\n");
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qi = {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = g_vk.qfam,
                                   .queueCount = 1, .pQueuePriorities = &prio};
@@ -681,13 +691,18 @@ static void create_device(void) {
         ai.pHeapSizeLimit = heap_limit;
         LOG("[vk] LARECOMP_VK_VRAM_MB: device-local heaps limited to %s MB\n", getenv("LARECOMP_VK_VRAM_MB"));
     }
+#ifdef __ANDROID__
+#define SPARE_BLOCKS 0  // (a phone's memory is short)
+#else
+#define SPARE_BLOCKS 3
+#endif
     // On a GPU that shares the system's memory the driver clears what it hands out: a block of the allocator's usual
     // 256 MB took 30 to 50 ms of a Steam Deck's render thread, at a door or in the middle of a room (issue #160).
     // 32 MB blocks come eight times as often, some of them ahead (spare_thread). LARECOMP_VMA_BLOCK_MB=<n>: that size.
     bool shared = g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
     if (shared) ai.preferredLargeHeapBlockSize = 32ull << 20;
     if (getenv("LARECOMP_VMA_BLOCK_MB")) ai.preferredLargeHeapBlockSize = (VkDeviceSize)atoi(getenv("LARECOMP_VMA_BLOCK_MB")) << 20;
-    spare.keep = getenv("LARECOMP_SPARE_BLOCKS") ? SDL_clamp(atoi(getenv("LARECOMP_SPARE_BLOCKS")), 0, 8) : shared ? 3 : 0;
+    spare.keep = getenv("LARECOMP_SPARE_BLOCKS") ? SDL_clamp(atoi(getenv("LARECOMP_SPARE_BLOCKS")), 0, 8) : shared ? SPARE_BLOCKS : 0;
     spare.size = ai.preferredLargeHeapBlockSize;
     bool spares = spare.keep && spare.size && !g_vk.gl;
     if (spares) vf.vkAllocateMemory = spare_allocate, ai.pVulkanFunctions = &vf;
@@ -813,6 +828,9 @@ static bool present_unwatched(void) {
     return hidden || (window && (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)));
 }
 
+static _Atomic bool g_fifo;  // the swapchain in use waits for the display's refresh (present_mode)
+bool renderer_waits_for_display(void) { return g_fifo; }
+
 static VkPresentModeKHR present_mode(void) {
     // V-Sync on (Video tab, the default): FIFO, the display's own V-Sync - each frame waits for a refresh. It used to
     // be MAILBOX (the game paces itself: game.c game_pace_present), which NVIDIA's driver doesn't take for V-Sync: on a
@@ -840,6 +858,7 @@ static VkPresentModeKHR present_mode(void) {
     bool has_want = false, has_then = false;
     for (uint32_t i = 0; i < n; i++) has_want |= m[i] == want, has_then |= m[i] == then;
     VkPresentModeKHR got = has_want ? want : has_then ? then : VK_PRESENT_MODE_FIFO_KHR;
+    g_fifo = got == VK_PRESENT_MODE_FIFO_KHR;
     static int logged = -1;  // (the log says which and why, and the display's refresh rate: tearing / judder reports)
     static const char *logged_why;
     if ((int)got != logged || why != logged_why) {
@@ -909,11 +928,17 @@ static void create_swapchain(void) {
     if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
     if (count > 8) count = 8;
     VkSwapchainKHR old = g_vk.swapchain;
+    VkSurfaceTransformFlagBitsKHR pre = caps.currentTransform;
+#ifdef __ANDROID__
+    // A phone's panel is upright and the game lies across it: the surface's transform is that quarter turn, which the
+    // system makes as it shows an image drawn the game's way up (saying it was made already turned the picture)
+    if (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) pre = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+#endif
     VkSwapchainCreateInfoKHR ci = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = g_vk.surface, .minImageCount = count,
         .imageFormat = sf.format, .imageColorSpace = sf.colorSpace, .imageExtent = ext, .imageArrayLayers = 1,
         .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = caps.currentTransform,
+        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = pre,
         .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, .presentMode = present_mode(), .clipped = VK_TRUE,
         .oldSwapchain = old};
     VK_CHECK(vkCreateSwapchainKHR(g_vk.dev, &ci, NULL, &g_vk.swapchain));
@@ -1107,6 +1132,9 @@ void vk_frame_end(const char *shot_path) {
     uint64_t t_present = SDL_GetTicksNS();
     VkResult r = vkQueuePresentKHR(g_vk.queue, &pi);
     g_blocked_ns += SDL_GetTicksNS() - t_present;
+#ifdef __ANDROID__
+    if (r == VK_SUBOPTIMAL_KHR) r = VK_SUCCESS;  // (every frame, for that quarter turn; a new size: vk_frame_begin)
+#endif
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) recreate_swapchain();
     cur_frame.ok = false;
     if (shot_path && hdr) {
@@ -1435,6 +1463,20 @@ static void stop_at_close(void) {  // (the render thread, holding nothing)
     for (;;) SDL_Delay(1000);
 }
 
+// The refresh rate of the display the window is on, for "Frame rate: Match display" (runtime/hle/game.c): looked up once a
+// second, which catches a window moved to another display, a mode changed in the system's settings and a TV that wakes up
+// at another rate alike. (The UI thread: SDL's display functions belong to it.)
+void display_rate_update(SDL_Window *w) {  // (the start screen's loop too: runtime/ui/launcher.mm)
+    extern void game_set_display_rate(float hz);
+    static uint64_t next;
+    uint64_t now = SDL_GetTicksNS();
+    if (!w || now < next) return;
+    next = now + 1000000000ull;
+    const SDL_DisplayMode *dm = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(w));
+    if (dm) game_set_display_rate(dm->refresh_rate_denominator ? (float)dm->refresh_rate_numerator / (float)dm->refresh_rate_denominator
+                                                               : dm->refresh_rate);
+}
+
 static void close_game(void) {
     g_closing = 1;
     for (int i = 0; i < 100 && g_closing != 2; i++) SDL_Delay(5);  // (half a second at most: it may be stuck itself)
@@ -1587,7 +1629,7 @@ void ui_window_init(void) {
     { extern void kernel_set_memory_layout(int gb); kernel_set_memory_layout(g_settings.game_memory); }  // (once)
     { extern void discord_start(void); discord_start(); }  // (the Discord status: runtime/discord.c)
     { extern void ra_start(void); ra_start(); }  // (RetroAchievements: runtime/retroach.c)
-    // primerecomp.ini steam_controller_direct = 1: SDL drives a Steam Controller itself (its gyro too: Steam Input's
+    // reprimed.ini steam_controller_direct = 1: SDL drives a Steam Controller itself (its gyro too: Steam Input's
     // virtual pad has none) - for Steam Input turned off for this game (runtime/hle/motion.c)
     if (g_settings.steam_controller_direct) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
 #ifdef __APPLE__
@@ -1612,6 +1654,12 @@ void ui_window_init(void) {
     // whenever text input starts - on a Deck, each time a menu opened (menu.mm starts text input while it's up)
     SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) FATAL("SDL_Init: %s\n", SDL_GetError());
+#ifdef __ANDROID__
+    // SDL 3.4's SDL_WaitEventTimeout never sleeps on Android: it queues its own "polled" event at each look, and any event
+    // queued wakes the wait it goes into next, so the event loop (ui_run) kept a whole core busy - more than half of the
+    // processor time in play (Galaxy S23+, 2026-12-31: 4.6 billion cycles a second, 2.2 without). Nothing here needs it.
+    SDL_SetEventEnabled(SDL_EVENT_POLL_SENTINEL, false);
+#endif
 #ifdef VKGL
     choose_api();
 #endif
@@ -1628,7 +1676,7 @@ void ui_window_init(void) {
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(VKGL)
     vk_find_driver();
 #endif
-    window = SDL_CreateWindow("PrimeRecomp", win_w, win_h, wflags);
+    window = SDL_CreateWindow("Reprimed", win_w, win_h, wflags);
     if (!window && strstr(SDL_GetError(), "VK_KHR_surface"))
         FATAL("Vulkan finds no graphics driver (SDL_CreateWindow: %s): the [vk] lines above say what it was given\n", SDL_GetError());
     if (!window) FATAL("SDL_CreateWindow: %s\n", SDL_GetError());
@@ -1642,7 +1690,13 @@ void ui_window_init(void) {
             FATAL("OpenGL 4.5 isn't available on this computer, and Vulkan wasn't either: update the graphics driver\n");
     } else
 #endif
-    if (!SDL_Vulkan_CreateSurface(window, g_vk.inst, NULL, &g_vk.surface)) FATAL("SDL_Vulkan_CreateSurface: %s\n", SDL_GetError());
+    if (getenv("LARECOMP_VK_HEADLESS")) {  // (speed tests) frames go to no display: macOS shows a hidden or covered window
+                                            // at the display's rate at most, V-Sync off or not, and the game waits for it
+        VkHeadlessSurfaceCreateInfoEXT hi = {.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
+        PFN_vkCreateHeadlessSurfaceEXT make = (PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(g_vk.inst, "vkCreateHeadlessSurfaceEXT");
+        if (!make || make(g_vk.inst, &hi, NULL, &g_vk.surface) != VK_SUCCESS) FATAL("LARECOMP_VK_HEADLESS: no headless surface\n");
+        LOG("[vk] headless: frames are not shown\n");
+    } else if (!SDL_Vulkan_CreateSurface(window, g_vk.inst, NULL, &g_vk.surface)) FATAL("SDL_Vulkan_CreateSurface: %s\n", SDL_GetError());
     pick_device();
     create_device();
     create_swapchain();
@@ -1713,6 +1767,7 @@ int ui_run(void) {
             if (menu_handle_event(&e)) continue;
             input_handle_event(&e);
         } while (++nev < 256 && SDL_PollEvent(&e));
+        display_rate_update(window);
         uint64_t t2 = SDL_GetTicksNS();
         extern void input_rumble_pump(void);
         input_rumble_pump();

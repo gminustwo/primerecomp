@@ -145,6 +145,11 @@ extern uint64_t maxwell_gmem_base, maxwell_gmem_size;
 extern bool maxwell_gmem_window;  // (GLSL) global memory is a window onto the heap: GBase says where (set by the renderer)
 extern int maxwell_gmem_windows;  // (GLSL, with it) how many windows: more than 1 where one buffer can't hold all the
                                   // game's memory pools (exec.c gmem_nwin); 0 or 1: one
+extern bool maxwell_gmem_address;  // (GLSL, with it) the windows read by their device addresses, GBase's gbase[i].zw, in
+                                   // place of storage buffers: exec.c vk_heap_share
+extern bool maxwell_flat_stacks;  // (GLSL) the control flow stacks without arrays: Adreno backs a local array with a buffer
+                                  // of several MB for each pipeline (1 GB for the 430 of two rooms)
+extern bool maxwell_no_int64;  // (GLSL) the device has no shaderInt64: carries and addresses in pairs of 32-bit words
 // (GLSL vertex, not before a geometry shader) the clip distances a shader writes (attributes 0x2c0 - 0x2dc) as
 // gl_ClipDistance: the renderer sets it where the device has them (shaderClipDistance); else they're left out as before
 extern bool maxwell_clip_distances;

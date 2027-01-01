@@ -1,0 +1,8 @@
+{
+  "dead": {
+    "_ZN13CStringExtras18ConcatenateStringsIPKN4rstl12basic_stringIcNS1_11char_traitsIcEENS1_17rmemory_allocatorEEES6_EEKT0_RKT_SD_": [
+      ["0x128", "0x144", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"],
+      ["0x158", "0x1e8", "the new string has length 0 and no memory of its own yet: nothing to copy or to give back"]
+    ]
+  }
+}

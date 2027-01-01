@@ -3,9 +3,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea! PrimeRecomp runs the game's own code, so requests about the PC side (settings, controls, displays, mods) are the easiest to add; changes to the game itself are case by case.
+        Thanks for the idea! Reprimed runs the game's own code, so requests about the PC side (settings, controls, displays, mods) are the easiest to add; changes to the game itself are case by case.
 
-        If someone asked for it already, upvote theirs (the arrow at its top left) and add what you'd like there: the most upvoted ideas come first. Something that doesn't work is a bug: report it on [Issues](https://github.com/gminustwo/primerecomp/issues/new/choose).
+        If someone asked for it already, upvote theirs (the arrow at its top left) and add what you'd like there: the most upvoted ideas come first. Something that doesn't work is a bug: report it on [Issues](https://github.com/gminustwo/reprimed/issues/new/choose).
 
   - type: textarea
     id: idea
@@ -24,6 +24,6 @@ body:
   - type: input
     id: version
     attributes:
-      label: PrimeRecomp version
-      description: In the lower right corner of the start screen, e.g. "Version 0.2.4".
-      placeholder: "0.2.4"
+      label: Reprimed version
+      description: In the lower right corner of the start screen, e.g. "Version 1.0.0".
+      placeholder: "1.0.0"

@@ -1,0 +1,8 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL11skNearScale": "0x4588808",
+    "_ZZN17CTerrainAlignment18RotateActorToPlaneER13CStateManagerR11IPhysicsGOCRK13CUnitVector3fRK9CRelAnglefE11skMinCosine": "0x45887f0",
+    "_ZGVZN17CTerrainAlignment18RotateActorToPlaneER13CStateManagerR11IPhysicsGOCRK13CUnitVector3fRK9CRelAnglefE11skMinCosine": "0x4588800"
+  }
+}

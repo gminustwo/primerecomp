@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Reprimed
+Comment=Metroid Prime Remastered on the PC (bring your own game files)
+Exec=reprimed
+Icon=reprimed
+Categories=Game;
+Terminal=false

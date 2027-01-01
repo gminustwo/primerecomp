@@ -1,0 +1,5 @@
+{
+  "types": {
+    "CAllocatorLayerMappedGraphics::AllocMappedMemory": {"type": [0, 63]}
+  }
+}

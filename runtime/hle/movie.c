@@ -674,6 +674,9 @@ static bool collect_frames(Decoder *d, int64_t time) {
     return produced;
 }
 
+static __thread uint64_t g_feeding;  // (the CMoviePlayer this thread feeds: CMoviePlayer::PumpExtractor)
+void movie_feeding(uint64_t player) { g_feeding = player; }
+
 static void dec_send_input(Cpu *c) {
     Decoder *d = self_state(c);
     n_send++;
@@ -710,13 +713,8 @@ static void dec_send_input(Cpu *c) {
             last = now;
         }
     }
-    // the CMoviePlayer feeding a video decoder (video_due): sent from NMovie's video decoder (0x700032fe9c, returning
-    // to 0x700032fef0), which CMoviePlayer::PumpExtractor calls with the player in x19 - saved by that function at its
-    // sp + 0x38
-    if (d->video && !d->player && c->x[30] == MAIN_BASE + 0x32fef0) {
-        uint64_t mp = LD64(c->sp + 0x38);
-        if (mp >= GUEST_LO && mp < GUEST_HI && !(mp & 7)) d->player = mp;
-    }
+    // the CMoviePlayer feeding a video decoder (video_due): it says so just before (reprimed_movie_player)
+    if (d->video && !d->player && g_feeding >= GUEST_LO && g_feeding < GUEST_HI && !(g_feeding & 7)) d->player = g_feeding;
     pthread_mutex_unlock(&d->lock);
     dec_signal(c, d, 0);
     if (produced) dec_signal(c, d, 1);

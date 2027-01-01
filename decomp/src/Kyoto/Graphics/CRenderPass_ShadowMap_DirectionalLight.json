@@ -1,0 +1,13 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZL20LimitToViewportRangeffffE9sRangeMin": "0x45786f0",
+    "_ZZL20LimitToViewportRangeffffE9sRangeMax": "0x45786f4",
+    "_ZGVZL20LimitToViewportRangeffffE9sRangeMin": "0x45786f8",
+    "_ZGVZL20LimitToViewportRangeffffE9sRangeMax": "0x4578700"
+  },
+  "functions": {
+    "_ZL12BuildCascadeR8SCascadeRK16CCameraSceneNodeRK23CSceneRenderQueryResultRK12CTransform4fS9_bRK25SDirectionalShadowMapDataff": ["0x3bd060", 1420],
+    "_ZL12CollectNodesR6CAABoxR23CSceneRenderQueryResultRKS1_RK14CFrustumPlanesRK12CTransform4f": ["0x3bd5f0", 264]
+  }
+}

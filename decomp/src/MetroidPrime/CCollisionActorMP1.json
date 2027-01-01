@@ -1,0 +1,9 @@
+{
+ "flags": [
+  "-mno-global-merge"
+ ],
+ "statics": {
+  "_ZL32skDefaultCollisionActorMaterials": "0x4b254d8",
+  "_ZL20skPrimitiveMaterials": "0x4b254e0"
+ }
+}

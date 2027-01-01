@@ -1,5 +1,6 @@
 // Windows host layer (runtime/platform.h).
 #include <windows.h>
+#include <tlhelp32.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -9,6 +10,7 @@
 #include <timeapi.h>
 #include <io.h>
 
+#include "../native.h"
 #include "../platform.h"
 #include "../launcher_cli.h"
 
@@ -30,13 +32,50 @@ static bool lazy_commit(uint64_t a) {
 
 static bool g_report_crashes;
 
+static LONG WINAPI unhandled_filter(EXCEPTION_POINTERS *ep);
+
+// With the native game (runtime/native.h) on the stack Windows never gets to the unhandled filter: a crash in it, in the
+// port or at an address that is no code is reported from here. (Libraries handle faults of their own: not touched.)
+static LONG native_crash(EXCEPTION_POINTERS *ep) {
+    DWORD code = ep->ExceptionRecord->ExceptionCode;
+    static int said;
+    if (g_native_hi && getenv("LARECOMP_NATIVE_DEBUG") && __atomic_fetch_add(&said, 1, __ATOMIC_RELAXED) < 60)
+        fprintf(stderr, "[native] exception %08lx at %llx, stack %llx, address %llx\n", code, (unsigned long long)ep->ContextRecord->Rip,
+                (unsigned long long)ep->ContextRecord->Rsp, (unsigned long long)(ep->ExceptionRecord->NumberParameters > 1 ? ep->ExceptionRecord->ExceptionInformation[1] : 0));
+    if (!g_native_hi || !g_report_crashes || (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION &&
+        code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_STACK_OVERFLOW && code != EXCEPTION_PRIV_INSTRUCTION))
+        return EXCEPTION_CONTINUE_SEARCH;
+    CONTEXT *c = ep->ContextRecord;
+    HMODULE m = NULL;
+    if (!native_has(c->Rip) && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                                  (LPCWSTR)(uintptr_t)c->Rip, &m) && m != GetModuleHandleW(NULL) &&
+        m != GetModuleHandleW(L"primegame.dll"))
+        return EXCEPTION_CONTINUE_SEARCH;
+    const uint64_t r[14] = {c->Rax, c->Rbx, c->Rcx, c->Rdx, c->Rsi, c->Rdi, c->R8, c->R9, c->R10, c->R11, c->R12, c->R13, c->R14, c->R15};
+    native_report(c->Rip, c->Rsp, c->Rbp, r);
+    return unhandled_filter(ep);
+}
+
 static LONG CALLBACK vectored_handler(EXCEPTION_POINTERS *ep) {
     EXCEPTION_RECORD *er = ep->ExceptionRecord;
-    if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2) return EXCEPTION_CONTINUE_SEARCH;
+    if (er->ExceptionCode == EXCEPTION_INT_DIVIDE_BY_ZERO || er->ExceptionCode == EXCEPTION_INT_OVERFLOW) {
+        int n = native_divide(ep->ContextRecord->Rip, (uint64_t *)&ep->ContextRecord->Rax);  // (Rax..R15: in that order there)
+        if (n) {
+            ep->ContextRecord->Rip += n;
+            return EXCEPTION_CONTINUE_EXECUTION;
+        }
+    }
+    if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2) return native_crash(ep);
     uint64_t fa = er->ExceptionInformation[1];
+    uint64_t to = er->ExceptionInformation[0] == 8 ? native_fault(ep->ContextRecord->Rip) : 0;  // (not executable)
+    if (to) {
+        ep->ContextRecord->R11 = ep->ContextRecord->Rip;
+        ep->ContextRecord->Rip = to;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
     if (lazy_commit(fa)) return EXCEPTION_CONTINUE_EXECUTION;
     if (g_report_crashes && rt_fault_watch(fa, ep->ContextRecord->Rip)) return EXCEPTION_CONTINUE_EXECUTION;
-    return EXCEPTION_CONTINUE_SEARCH;
+    return native_crash(ep);
 }
 
 // The window keeps write tracking (MEM_WRITE_WATCH: the Vulkan renderer's vertex / index cache re-copies only pages the
@@ -74,9 +113,16 @@ bool plat_reset_guest(uint64_t lo, uint64_t hi) {
 void plat_commit(uint64_t addr, uint64_t size) {
     if (!size) return;
     uint64_t a = addr & ~0xFFFull, e = (addr + size + 0xFFF) & ~0xFFFull;
-    if (!VirtualAlloc((void *)(uintptr_t)a, e - a, MEM_COMMIT, PAGE_READWRITE))
-        fprintf(stderr, "[plat] commit %llx+%llx failed (%lu)\n", (unsigned long long)addr,
-                (unsigned long long)size, GetLastError());
+    // (only what isn't yet: committing a page again makes it read/write, which takes the native game's code its right to run)
+    MEMORY_BASIC_INFORMATION mi;
+    for (uint64_t next; a < e; a = next) {
+        if (!VirtualQuery((void *)(uintptr_t)a, &mi, sizeof mi)) break;
+        next = (uint64_t)(uintptr_t)mi.BaseAddress + mi.RegionSize;
+        if (next > e) next = e;
+        if (mi.State == MEM_RESERVE && !VirtualAlloc((void *)(uintptr_t)a, next - a, MEM_COMMIT, PAGE_READWRITE))
+            fprintf(stderr, "[plat] commit %llx+%llx failed (%lu)\n", (unsigned long long)addr,
+                    (unsigned long long)size, GetLastError());
+    }
 }
 
 bool plat_guest_shared(uint64_t lo, uint64_t hi) { (void)lo; (void)hi; return false; }  // (Linux only)
@@ -84,8 +130,9 @@ int plat_guest_dmabuf(uint64_t addr, uint64_t size) { (void)addr; (void)size; re
 void plat_guest_untrack(void) {}
 
 int plat_protect(uint64_t addr, uint64_t size, int prot) {
-    DWORD p = prot == PLAT_PROT_NONE ? PAGE_NOACCESS : prot == PLAT_PROT_READ ? PAGE_READONLY : PAGE_READWRITE, old;
-    if (addr >= g_lo && addr < g_hi) plat_commit(addr, size);
+    DWORD p = prot == PLAT_PROT_NONE ? PAGE_NOACCESS : prot == PLAT_PROT_READ ? PAGE_READONLY : prot == PLAT_PROT_RX ? PAGE_EXECUTE_READ
+            : prot == PLAT_PROT_RWX ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE, old;
+    if (addr >= g_lo && addr < g_hi && !(prot & 4)) plat_commit(addr, size);  // (code may be running on other threads)
     return VirtualProtect((void *)(uintptr_t)addr, size, p, &old) ? 0 : -1;
 }
 
@@ -223,12 +270,12 @@ void plat_thread_perf_core(int role) {
 }
 
 // ---- process
-// Release builds are GUI-subsystem executables (no console window): stdout / stderr go to primerecomp.log next to the
+// Release builds are GUI-subsystem executables (no console window): stdout / stderr go to reprimed.log next to the
 // exe, and a fatal error shows a message box (plat_fatal_notice) instead of vanishing. Processes started by this one
 // (the start screen re-executing itself for the game) append to the same log.
 // Started from RecompLauncher it writes the log too, although the launcher hands it a file for what it prints
 // (issues #93 / #94): the launcher's crash report takes the newest .log in the game's folder, which was then one of
-// the code build's (empty) logs, and its "Log folder" says primerecomp.log holds the latest run. A console, a pipe
+// the code build's (empty) logs, and its "Log folder" says reprimed.log holds the latest run. A console, a pipe
 // or a file of anyone else's (scripts, tests: `2> file`) keeps what it prints, as before. With RECOMPLAUNCHER_DATA the
 // log is in the data root (main.c), the launcher's folder for the game, not next to the exe. (A process this one starts
 // again, after an update, inherits the launcher's handle, not the log's: it appends to the log by its name.)
@@ -249,16 +296,16 @@ static void log_to_file_without_console(void) {
         char *slash = strrchr(exe, '\\');
         if (slash) slash[1] = 0;
     }
-    snprintf(g_log_path, sizeof g_log_path, "%sprimerecomp.log", exe);
+    snprintf(g_log_path, sizeof g_log_path, "%sreprimed.log", exe);
     bool append = getenv("LASRECOMP_LOG_APPEND") != NULL;
     if (!append) {  // the run before this one stays readable (started straight from Steam: no .bat rotates it)
         char prev[MAX_PATH], old[MAX_PATH];
-        snprintf(prev, sizeof prev, "%sprimerecomp.previous.log", exe);
+        snprintf(prev, sizeof prev, "%sreprimed.previous.log", exe);
         MoveFileExA(g_log_path, prev, MOVEFILE_REPLACE_EXISTING);
-        // (the log was lasrecomp.log until 2026-10-25: the last one of those becomes the previous log once)
-        snprintf(old, sizeof old, "%slasrecomp.log", exe);
+        // (primerecomp.log until v1.0.0: the last one of those becomes the previous log once)
+        snprintf(old, sizeof old, "%sprimerecomp.log", exe);
         if (MoveFileExA(old, prev, MOVEFILE_REPLACE_EXISTING)) {
-            snprintf(old, sizeof old, "%slasrecomp.previous.log", exe);
+            snprintf(old, sizeof old, "%sprimerecomp.previous.log", exe);
             DeleteFileA(old);
         }
     }
@@ -274,8 +321,8 @@ static void log_to_file_without_console(void) {
 static void require_cpu(void) {
     __builtin_cpu_init();
     if (__builtin_cpu_supports("sse4.2") && __builtin_cpu_supports("popcnt") && __builtin_cpu_supports("ssse3")) return;
-    MessageBoxA(NULL, "PrimeRecomp needs a CPU with SSE4.2 (Intel Nehalem / 2008 or newer, AMD Bulldozer / 2011 or newer).",
-                "PrimeRecomp", MB_ICONERROR | MB_OK);
+    MessageBoxA(NULL, "Reprimed needs a CPU with SSE4.2 (Intel Nehalem / 2008 or newer, AMD Bulldozer / 2011 or newer).",
+                "Reprimed", MB_ICONERROR | MB_OK);
     ExitProcess(1);
 }
 
@@ -283,7 +330,7 @@ static void require_cpu(void) {
 void plat_fatal_notice(void) {
     if (!g_log_path[0]) return;
     fflush(stderr);
-    char text[1024] = "PrimeRecomp stopped because of an error.";
+    char text[1024] = "Reprimed stopped because of an error.";
     FILE *f = fopen(g_log_path, "rb");
     if (f) {
         static char tail[16384];
@@ -299,7 +346,7 @@ void plat_fatal_notice(void) {
         if (line) {
             char *end = strchr(line, '\n');
             if (end) *end = 0;
-            snprintf(text, sizeof text, "PrimeRecomp stopped because of an error:\n\n%.600s", line);
+            snprintf(text, sizeof text, "Reprimed stopped because of an error:\n\n%.600s", line);
             // (issue #50: a GPU reset mid-game said "needs Vulkan 1.3" to a player with a Vulkan 1.4 driver - the
             // driver advice is for the start, when no Vulkan 1.3 device or instance could be made)
             size_t l = strlen(text);
@@ -309,21 +356,21 @@ void plat_fatal_notice(void) {
                          "GPU driver can help.");
             else if (strstr(line, "vkCreateInstance") || strstr(line, "Vulkan 1.3") || strstr(line, "vkCreateDevice") ||
                      strstr(line, "no Vulkan device"))
-                snprintf(text + l, sizeof text - l, "\n\nPrimeRecomp needs a graphics driver with Vulkan 1.3: install the "
+                snprintf(text + l, sizeof text - l, "\n\nReprimed needs a graphics driver with Vulkan 1.3: install the "
                          "latest driver for your GPU (NVIDIA, AMD or Intel).");
         }
     }
     size_t l = strlen(text);
     snprintf(text + l, sizeof text - l, "\n\nDetails: %s", g_log_path);
-    MessageBoxA(NULL, text, "PrimeRecomp", MB_ICONERROR | MB_OK);
+    MessageBoxA(NULL, text, "Reprimed", MB_ICONERROR | MB_OK);
 }
 
 // Windows' accessibility shortcuts - Shift pressed five times (Sticky Keys), right Shift held 8 s (Filter Keys), Num
 // Lock held 5 s (Toggle Keys) - stop the game with a question box: Shift is a binding (Left Shift locks on in the
-// Keyboard only layout). As Microsoft advises for games ("Disabling Shortcut Keys in Games"): while PrimeRecomp runs the
+// Keyboard only layout). As Microsoft advises for games ("Disabling Shortcut Keys in Games"): while Reprimed runs the
 // shortcuts are off, unless the feature itself is on (then they're left alone), and they're put back as it ends. For
 // this session only, not the user's profile (no SPIF_UPDATEINIFILE: a crash leaves them off until Windows signs out).
-// A process this one starts in its place (plat_exec) gets the flags as they were through PRIMERECOMP_ACCESS_KEYS.
+// A process this one starts in its place (plat_exec) gets the flags as they were through REPRIMED_ACCESS_KEYS.
 static STICKYKEYS g_sticky = {sizeof g_sticky};
 static TOGGLEKEYS g_toggle = {sizeof g_toggle};
 static FILTERKEYS g_filter = {sizeof g_filter};
@@ -343,13 +390,13 @@ static void access_keys_off(void) {
         !SystemParametersInfoA(SPI_GETTOGGLEKEYS, sizeof g_toggle, &g_toggle, 0) ||
         !SystemParametersInfoA(SPI_GETFILTERKEYS, sizeof g_filter, &g_filter, 0))
         return;
-    unsigned long sk, tk, fk;  // (started by an earlier PrimeRecomp process: its flags were the ones from before)
-    const char *was = getenv("PRIMERECOMP_ACCESS_KEYS");
+    unsigned long sk, tk, fk;  // (started by an earlier Reprimed process: its flags were the ones from before)
+    const char *was = getenv("REPRIMED_ACCESS_KEYS");
     if (was && sscanf(was, "%lx,%lx,%lx", &sk, &tk, &fk) == 3)
         g_sticky.dwFlags = (DWORD)sk, g_toggle.dwFlags = (DWORD)tk, g_filter.dwFlags = (DWORD)fk;
     else {
         char v[64];
-        snprintf(v, sizeof v, "PRIMERECOMP_ACCESS_KEYS=%lx,%lx,%lx", (unsigned long)g_sticky.dwFlags,
+        snprintf(v, sizeof v, "REPRIMED_ACCESS_KEYS=%lx,%lx,%lx", (unsigned long)g_sticky.dwFlags,
                  (unsigned long)g_toggle.dwFlags, (unsigned long)g_filter.dwFlags);
         _putenv(v);
     }
@@ -365,10 +412,46 @@ static void access_keys_off(void) {
     SystemParametersInfoA(SPI_SETTOGGLEKEYS, sizeof t, &t, 0);
     SystemParametersInfoA(SPI_SETFILTERKEYS, sizeof f, &f, 0);
     atexit(access_keys_restore);  // (and plat_terminate: the quick exit skips the handlers registered before it)
-    fprintf(stderr, "[input] Windows' Sticky Keys / Filter Keys / Toggle Keys shortcuts off while PrimeRecomp runs\n");
+    fprintf(stderr, "[input] Windows' Sticky Keys / Filter Keys / Toggle Keys shortcuts off while Reprimed runs\n");
+}
+
+// The program was primerecomp.exe until v1.0.0. An update from then leaves a copy of this one under that name (Makefile:
+// dist), so a Steam or Playnite shortcut keeps working: started as that, it starts reprimed.exe beside it with the same
+// command line, waits for it (Steam takes a game for running as long as what it started does) and ends as it did.
+static void hand_over_old_name(void) {
+    static wchar_t exe[2048], cmd[32768];
+    DWORD n = GetModuleFileNameW(NULL, exe, 2000);
+    wchar_t *name = n && n < 2000 ? wcsrchr(exe, L'\\') : NULL;
+    if (!name || _wcsicmp(name + 1, L"primerecomp.exe") != 0) return;
+    wcscpy(name + 1, L"reprimed.exe");
+    if (GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) return;
+    const wchar_t *args = GetCommandLineW();  // (past its own name, quoted or not)
+    if (*args == L'"') { for (args++; *args && *args != L'"'; args++) {} if (*args) args++; }
+    else while (*args && *args != L' ' && *args != L'\t') args++;
+    if (_snwprintf(cmd, 32767, L"\"%ls\"%ls", exe, args) < 0) return;
+    STARTUPINFOW si = {.cb = sizeof si};
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(exe, cmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) return;
+    AllowSetForegroundWindow(pi.dwProcessId);
+    DWORD code = 0;
+    for (DWORD id = pi.dwProcessId; pi.hProcess;) {
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        GetExitCodeProcess(pi.hProcess, &code);
+        pi.hProcess = NULL;  // (one it started in its place - plat_exec: Play, an update: that one next)
+        PROCESSENTRY32W e = {.dwSize = sizeof e};
+        HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        for (BOOL ok = Process32FirstW(all, &e); ok && !pi.hProcess; ok = Process32NextW(all, &e))
+            if (e.th32ParentProcessID == id && !_wcsicmp(e.szExeFile, L"reprimed.exe")) {
+                pi.hProcess = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, e.th32ProcessID);
+                id = e.th32ProcessID;
+            }
+        CloseHandle(all);
+    }
+    ExitProcess(code);
 }
 
 void plat_init(void) {
+    hand_over_old_name();
     if (prime_headless) return;  // stdout must remain the launcher's progress pipe; no dialogs
     log_to_file_without_console();
     require_cpu();
@@ -462,7 +545,7 @@ void plat_print_backtrace(void) {
         const char *s = plat_symbol(pc, &off);
         if (!s) s = rt_host_fn_name(pc, &off);
         if (s) fprintf(stderr, "  #%-2d %016llx %s+%llx\n", i, (unsigned long long)pc, s, (unsigned long long)off);
-        else fprintf(stderr, "  #%-2d %016llx primerecomp+%llx\n", i, (unsigned long long)pc,
+        else fprintf(stderr, "  #%-2d %016llx reprimed+%llx\n", i, (unsigned long long)pc,
                      (unsigned long long)(pc - exe));
     }
 }
@@ -556,6 +639,19 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     CloseHandle(pi.hThread);
     return (PlatProc)pi.hProcess;
 }
+
+int plat_open_shared(const char *path) {  // (open() doesn't let anybody delete or rename the file while it's open)
+    wchar_t w[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, w, MAX_PATH * 2)) return -1;
+    HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    int fd = _open_osfhandle((intptr_t)h, _O_RDONLY | _O_BINARY);
+    if (fd < 0) CloseHandle(h);
+    return fd;
+}
+
+void plat_proc_background(PlatProc p) { SetPriorityClass((HANDLE)p, BELOW_NORMAL_PRIORITY_CLASS); }
 
 void plat_proc_kill(PlatProc p) {  // (what it started ends with this process: the job above)
     TerminateProcess((HANDLE)p, 255);

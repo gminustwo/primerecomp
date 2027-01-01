@@ -73,11 +73,11 @@ void save_sync_start(void) {
     else snprintf(base, sizeof base, "%s" SEP "save", root);
     snprintf(save_dir, sizeof save_dir, "%s" SEP "save_0", base);
     char version[64];
-    snprintf(version, sizeof version, "PrimeRecomp %s", rt_version());
+    snprintf(version, sizeof version, "Reprimed %s", rt_version());
     // (the game's working copies mid-save: runtime/services/fs.c, never a save of their own)
     static const char *const skip[] = {"*.pending", NULL};
     RecompSavesSetup s = {0};
-    s.game = "primerecomp";
+    s.game = "primerecomp";  // (the saves' name on the server: the port's own until v1.0.0, so they stay found)
     s.set = "saves";
     s.user_dir = root;
     s.save_dir = save_dir;

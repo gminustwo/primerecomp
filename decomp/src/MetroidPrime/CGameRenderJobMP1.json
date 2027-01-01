@@ -1,0 +1,94 @@
+{
+  "statics": {
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI23CGameRenderCommandStateEENS4_I22CGuiRenderCommandStateEEEELi1397900115EEEE": "0x2108fd0",
+    "_ZTV27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI23CGameRenderCommandStateEENS2_I22CGuiRenderCommandStateEEEELi1397900115EE": "0x2109000",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EEEE": "0x2109028",
+    "_ZTV27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EE": "0x2109058",
+    "_ZN12_GLOBAL__N_117skVisorProjectionE": "0x4b32304",
+    "_ZN12_GLOBAL__N_113skVisorCameraE": "0x4b32328",
+    "_ZN12_GLOBAL__N_114skVisorFrustumE": "0x4b32358"
+  },
+  "functions": {
+    "_ZN4rstl4sortINS_16pointer_iteratorIPK18CGameRenderCommandNS_24growable_reserved_vectorIS4_Li32ENS_17rmemory_allocatorEEES6_EEZN12_GLOBAL__N_116sort_by_priorityERS7_EUlS4_S4_E_EEvT_SC_RKT0_": ["0xfa2b80", 352],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI23CGameRenderCommandStateEENS4_I22CGuiRenderCommandStateEEEELi1397900115EEE7releaseEv": [
+      "0xfa3600",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI23CGameRenderCommandStateEENS4_I22CGuiRenderCommandStateEEEELi1397900115EEE7destroyEv": [
+      "0xfa3608",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI23CGameRenderCommandStateEENS4_I22CGuiRenderCommandStateEEEELi1397900115EEED2Ev": [
+      "0xfa361c",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI23CGameRenderCommandStateEENS4_I22CGuiRenderCommandStateEEEELi1397900115EEED0Ev": [
+      "0xfa3634",
+      56
+    ],
+    "_ZN27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI23CGameRenderCommandStateEENS2_I22CGuiRenderCommandStateEEEELi1397900115EED2Ev": [
+      "0xfa366c",
+      144
+    ],
+    "_ZN27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI23CGameRenderCommandStateEENS2_I22CGuiRenderCommandStateEEEELi1397900115EED0Ev": [
+      "0xfa36fc",
+      156
+    ],
+    "_ZNK27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI23CGameRenderCommandStateEENS2_I22CGuiRenderCommandStateEEEELi1397900115EE9GetFourCCEv": [
+      "0xfa3798",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EEE7releaseEv": [
+      "0xfa37a0",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EEE7destroyEv": [
+      "0xfa37a8",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EEED2Ev": [
+      "0xfa37bc",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedRenderJobMsgData1INS_4pairINS_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EEED0Ev": [
+      "0xfa37d4",
+      56
+    ],
+    "_ZN27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EED2Ev": [
+      "0xfa380c",
+      64
+    ],
+    "_ZN27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EED0Ev": [
+      "0xfa384c",
+      108
+    ],
+    "_ZNK27CTemplatedRenderJobMsgData1IN4rstl4pairINS0_8ncrc_ptrI12ISceneHandleEEhEELi1129072211EE9GetFourCCEv": [
+      "0xfa38b8",
+      8
+    ],
+    "_ZN12_GLOBAL__N_117pre_render_customER6CSceneR22CGraphicsDeviceContextR19CSceneRenderContextPv": [
+      "0xfa33c8",
+      124
+    ],
+    "_ZN12_GLOBAL__N_128pre_render_custom_concurrentERK6CSceneR22CGraphicsDeviceContextRK19CSceneRenderContextR16CSceneRenderBinsjjPv": [
+      "0xfa3444",
+      152
+    ],
+    "_ZN12_GLOBAL__N_113render_customERK6CSceneR22CGraphicsDeviceContextR19CSceneRenderContextPv": [
+      "0xfa34dc",
+      144
+    ],
+    "_ZN12_GLOBAL__N_124render_custom_concurrentERK6CSceneR22CGraphicsDeviceContextRK19CSceneRenderContextjjPv": [
+      "0xfa356c",
+      148
+    ],
+    "_ZN12_GLOBAL__N_113render_sortedEPvjj": [
+      "0xfa2840",
+      116
+    ],
+    "_ZN12_GLOBAL__N_115composite_bloomER22CGraphicsDeviceContextR25CGraphicsFrameBufferToken10EBlendModeRK17SScissorTestStateRKN4rstl8ncrc_ptrI21CGraphicsTextureTokenEEPv": [
+      "0xfa2e40",
+      1412
+    ]
+  }
+}

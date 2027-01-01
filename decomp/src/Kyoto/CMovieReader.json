@@ -1,0 +1,67 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_116CMovieFileReaderE": "0x2099188"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_116CMovieFileReaderD2Ev": [
+      "0x329744",
+      16
+    ],
+    "_ZN12_GLOBAL__N_116CMovieFileReaderD0Ev": [
+      "0x329754",
+      48
+    ],
+    "_ZN12_GLOBAL__N_116CMovieFileReader17AsyncSeekReadPrioEPvmN9IFileBase11ESeekOriginElNS2_9EPriorityE": [
+      "0x329784",
+      8
+    ],
+    "_ZN12_GLOBAL__N_116CMovieFileReader13AsyncSeekReadEPvmN9IFileBase11ESeekOriginEl": [
+      "0x32978c",
+      16
+    ],
+    "_ZN12_GLOBAL__N_116CMovieFileReader9AsyncReadEPvm": [
+      "0x32979c",
+      24
+    ],
+    "_ZN12_GLOBAL__N_116CMovieFileReader12SyncSeekReadEPvmN9IFileBase11ESeekOriginEl": [
+      "0x3297b4",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CMovieFileReader17GetResourceOffsetEv": [
+      "0x3297bc",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CMovieFileReader27GetResourceUncompressedSizeEv": [
+      "0x3297c4",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CMovieFileReader25GetResourceCompressedSizeEv": [
+      "0x3297cc",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CMovieFileReader11GetMetaDataEv": [
+      "0x3297d4",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CMovieFileReader15GetMetaDataSizeEv": [
+      "0x3297dc",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CMovieFileReader16GetReadAlignmentEv": [
+      "0x3297e4",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_116CMovieFileReader18GetDefaultPriorityEv": [
+      "0x3297ec",
+      8
+    ],
+    "_ZN12CMovieReader10CReaderPtrC1ERK9CObjectIdi": [
+      "0x3286c0",
+      500
+    ],
+    "_ZN12CMovieReader10CReaderPtrC2ERK9CObjectIdi": [
+      "0x3286c0",
+      500
+    ]
+  }
+}

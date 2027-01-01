@@ -1,0 +1,4 @@
+{"flags": ["-mno-global-merge"],
+ "statics": {"_ZZNK21CCreatureAnimRemapper27FindRemapParametersFunctionEN16NCreaturePasDefs15EAnimationStateEE7sSorted": "0x4589778",
+             "_ZZNK21CCreatureAnimRemapper27FindRemapParametersFunctionEN16NCreaturePasDefs15EAnimationStateEE6sTable": "0x45897e0",
+             "_ZGVZNK21CCreatureAnimRemapper27FindRemapParametersFunctionEN16NCreaturePasDefs15EAnimationStateEE6sTable": "0x45897d8"}}

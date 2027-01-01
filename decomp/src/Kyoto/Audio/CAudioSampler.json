@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZL18sDefaultParameters": "0x455c1e8",
+    "_ZZNK13CAudioSampler18GetBanksForChannelEjbE8sNoBanks": "0x455c310",
+    "_ZGVZNK13CAudioSampler18GetBanksForChannelEjbE8sNoBanks": "0x455c308"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL5sCopy": "0x20d7710",
+    "_ZL6sBlend": "0x20d7778",
+    "_ZL12sMaskedBlend": "0x20d77b0",
+    "_ZL4sAdd": "0x20d7818",
+    "_ZL10sMaskedAdd": "0x20d7848"
+  },
+  "functions": {
+    "_ZL10CopyStatesR13CAnimFragDataRKS_": ["0xb87cd0", 28],
+    "_ZL10CopyFloatsR13CAnimFragDataRKS_": ["0xb87cf0", 56],
+    "_ZL10CopyCoordsR13CAnimFragDataRKS_": ["0xb87d30", 100],
+    "_ZL11BlendStatesR13CAnimFragDataRKS_S2_f": ["0xb87da0", 24],
+    "_ZL11BlendFloatsR13CAnimFragDataRKS_S2_f": ["0xb87dc0", 88],
+    "_ZL11BlendCoordsR13CAnimFragDataRKS_S2_f": ["0xb87e20", 284],
+    "_ZL18BlendCoordsNoScaleR13CAnimFragDataRKS_S2_f": ["0xb87f40", 220],
+    "_ZL15BlendStateListsR13CAnimFragDataRKS_S2_f": ["0xb88020", 136],
+    "_ZL17MaskedBlendStatesR13CAnimFragDataRKS_S2_f": ["0xb880b0", 68],
+    "_ZL17MaskedBlendFloatsR13CAnimFragDataRKS_S2_f": ["0xb88100", 148],
+    "_ZL17MaskedBlendCoordsR13CAnimFragDataRKS_S2_f": ["0xb881a0", 396],
+    "_ZL9AddStatesR13CAnimFragDataRKS_S2_f": ["0xb88330", 32],
+    "_ZL9AddFloatsR13CAnimFragDataRKS_S2_f": ["0xb88350", 76],
+    "_ZL9AddCoordsR13CAnimFragDataRKS_S2_f": ["0xb883a0", 752],
+    "_ZL15MaskedAddStatesR13CAnimFragDataRKS_S2_f": ["0xb88690", 96],
+    "_ZL15MaskedAddFloatsR13CAnimFragDataRKS_S2_f": ["0xb886f0", 136],
+    "_ZL15MaskedAddCoordsR13CAnimFragDataRKS_S2_f": ["0xb88780", 576]
+  }
+}

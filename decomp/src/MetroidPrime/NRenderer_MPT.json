@@ -1,0 +1,16 @@
+{
+  "statics": {
+    "_ZL11sReferences": "0x459a460",
+    "_ZL16spEngineFeatures": "0x459a468",
+    "_ZL22sStatusChangedCallback": "0x459a470",
+    "_ZL6sMutex": "0x459a488"
+  },
+  "functions": {
+    "_ZL21OnDeviceStatusChangedN22NGraphicsServerCmdProc13EDeviceStatusE": ["0xb36450", 60],
+    "_ZL33EnumerateFeatureDefinitionEntriesRN4rstl6vectorIN13NMaterialUtil23SFeatureDefinitionEntryENS_17rmemory_allocatorEEE": ["0xb36560", 52],
+    "_ZL27BuildModelDataSourceManagerPv": ["0xb36608", 56]
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

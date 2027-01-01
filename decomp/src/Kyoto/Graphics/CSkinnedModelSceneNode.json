@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "_ZZN22CSkinnedModelSceneNode28SetupInstanceDataDescriptionEvEN3$_08__invokeERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2eaee4", 72],
+    "_ZZN22CSkinnedModelSceneNode28SetupInstanceDataDescriptionEvEN3$_18__invokeERN16NRenderInstanced18CSerializationInfoEPKv": ["0x2eaf2c", 68]
+  }
+}

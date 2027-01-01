@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "_ZN9NRendererL16BuildModelLoaderEv": ["0x339810", 236],
+    "_ZN9NRendererL23BuildSkinnedModelLoaderEv": ["0x339900", 236],
+    "_ZN9NRendererL21BuildWorldModelLoaderEv": ["0x3399f0", 236],
+    "_ZN9NRendererL18BuildTextureLoaderEv": ["0x339ae0", 188],
+    "_ZN9NRendererL19BuildMaterialLoaderEv": ["0x339ba0", 188]
+  }
+}

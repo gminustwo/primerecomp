@@ -1,0 +1,5 @@
+{
+  "skip": {
+    "_ZN16NEnvFxSnowForces15get_forces_dataEv": "the table is an asset of the game, declared but not copied"
+  }
+}

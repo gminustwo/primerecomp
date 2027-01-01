@@ -1,0 +1,19 @@
+{
+  "dead": {
+    "_ZN17CGameCameraSystem4StopER13CStateManager": [
+      ["0x34", "0x70", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0x80", "0x98", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ],
+    "_ZN17CGameCameraSystem5StartER13CStateManager": [
+      ["0x38", "0x74", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0x84", "0x9c", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ],
+    "_ZN17CGameCameraSystem33DefaultCameraNotificationCallbackER13CStateManagerN11NCameraData18ENotifyCameraStateE15CValueVersionIdIjjtLj16ELj16EE": [
+      ["0x70", "0xd4", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ],
+    "_ZN17CGameCameraSystem18OnNewCameraCreatedER13CStateManagerRK15CValueVersionIdIjjtLj16ELj16EES5_": [
+      ["0x7c", "0xbc", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0xd4", "0xdc", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ]
+  }
+}

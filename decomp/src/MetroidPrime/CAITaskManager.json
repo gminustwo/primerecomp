@@ -1,0 +1,5 @@
+{
+  "functions": {"_ZN4rstl4sortINS_16pointer_iteratorI14CAITaskRequestNS_6vectorIS2_NS_17rmemory_allocatorEEES4_EEN12_GLOBAL__N_113SEarlierFrameEEEvT_S9_RKT0_": ["0x4127f0", 584]},
+  "flags": ["-mno-global-merge"],
+  "statics": {"_ZL14sNextRequestId": "0x457a0b8"}
+}

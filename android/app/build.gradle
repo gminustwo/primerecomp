@@ -14,7 +14,8 @@ android {
     namespace = 'io.github.primerecomp'
     compileSdk = 35
     defaultConfig {
-        applicationId = 'io.github.primerecomp'
+        applicationId = 'io.github.primerecomp'  // (PrimeRecomp until v1.0.0: another id would be another app, without the
+                                                 // player's game files and saves)
         minSdk = 30
         targetSdk = 35
         versionCode = ver.tokenize('.').inject(0) { n, part -> n * 100 + part.toInteger() }
@@ -31,7 +32,16 @@ android {
             minifyEnabled = false
             signingConfig = signingConfigs.debug  // (sideloaded test builds: the SDK's debug key)
         }
+        // tools/android/apk.sh --test: the same program as an app of its own, next to the released one, that takes the
+        // runtime's test switches from a file (PrimeActivity) and lets a profiler in (src/playtest/AndroidManifest.xml)
+        playtest {
+            initWith release
+            applicationIdSuffix = ".playtest" + (project.findProperty('testName') ?: '')
+            versionNameSuffix = "-test"
+            matchingFallbacks = ['release']
+        }
     }
+    buildFeatures { buildConfig = true }
     packaging {
         jniLibs { keepDebugSymbols += ['**/*.so'] }  // (stripped by apk.sh already: keep Gradle from doing it again)
     }

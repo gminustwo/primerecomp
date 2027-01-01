@@ -1,0 +1,16 @@
+{
+  "functions": {
+    "_ZL14UpdateSupport1iPP9CVector2fRN12_GLOBAL__N_17SupportE": [
+      "0xda3420",
+      148
+    ],
+    "_ZL14UpdateSupport2iPP9CVector2fRN12_GLOBAL__N_17SupportE": [
+      "0xda34c0",
+      640
+    ],
+    "_ZL14UpdateSupport3iPP9CVector2fRN12_GLOBAL__N_17SupportE": [
+      "0xda3740",
+      1688
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_116CActiveScanPointE": "0x20e9450"
+  },
+  "functions": {
+    "_ZL9BuildRingffRK8CColor4fS1_RN4rstl6vectorI9CVector3fNS2_17rmemory_allocatorEEERNS3_IS_S5_EERNS3_I9CVector4fS5_EERNS3_I9CVector2fS5_EEb": [
+      "0xcc4e50",
+      3760
+    ],
+    "_ZN12_GLOBAL__N_116CActiveScanPointD0Ev": [
+      "0xcc6e58",
+      4
+    ],
+    "_ZNK12_GLOBAL__N_116CActiveScanPointclERK13CStateManager15CValueVersionIdIjjtLj16ELj16EE": [
+      "0xcc6e5c",
+      52
+    ]
+  }
+}

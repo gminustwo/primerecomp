@@ -1,0 +1,7 @@
+{
+ "flags": ["-mno-global-merge"],
+ "statics": {
+  "_ZZNK21CParticlePhysicsWorld17GetSweptCollisionERK7CSphereRK9CVector3fRS3_S6_RfE8skFilter": "0x459c980",
+  "_ZGVZNK21CParticlePhysicsWorld17GetSweptCollisionERK7CSphereRK9CVector3fRS3_S6_RfE8skFilter": "0x459c988"
+ }
+}

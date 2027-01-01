@@ -1,0 +1,10 @@
+{
+  "flags": ["-mno-global-merge"],
+  "seconds": 20,
+  "statics": {
+    "_ZZN32CProjectileMotionTargetedPhysics4InitER14IProjectileGOCR13CStateManagerE9skFilters": "0x4598818",
+    "_ZGVZN32CProjectileMotionTargetedPhysics4InitER14IProjectileGOCR13CStateManagerE9skFilters": "0x4598830",
+    "_ZZN32CProjectileMotionTargetedPhysics4InitER14IProjectileGOCR13CStateManagerE14skGroundFilter": "0x4598880",
+    "_ZGVZN32CProjectileMotionTargetedPhysics4InitER14IProjectileGOCR13CStateManagerE14skGroundFilter": "0x4598838"
+  }
+}

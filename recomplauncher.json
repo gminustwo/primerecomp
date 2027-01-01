@@ -1,9 +1,9 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "PrimeRecomp",
+  "name": "Reprimed",
   "handles_discord_presence": true,
-  "repo": "gminustwo/primerecomp",
+  "repo": "gminustwo/reprimed",
   "inputs": [
     {
       "id": "base",
@@ -14,13 +14,13 @@
     }
   ],
   "prepare": {
-    "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
+    "program": ["reprimed.exe", "Reprimed.AppImage"],
     "args": ["--prepare", "--game={input:base}", "--done={data}/primerecomp.prepared"],
     "label": "Preparing Metroid Prime Remastered",
     "done": ["{data}/primerecomp.prepared"]
   },
   "start": {
-    "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
+    "program": ["reprimed.exe", "Reprimed.AppImage"],
     "args": ["--play", "--done={data}/primerecomp.prepared"],
     "opens": "game"
   },
@@ -29,7 +29,7 @@
       "id": "main",
       "format": "ini",
       "file": [
-        { "path": "{data}/primerecomp.ini" }
+        { "path": "{data}/reprimed.ini" }
       ]
     }
   ],
@@ -67,10 +67,13 @@
       "label": "Frame rate",
       "group": "Video",
       "choices": [
+        {"label": "Match display", "set": {"frame_rate": "display"}},
         {"label": "30 fps", "set": {"frame_rate": "30"}},
         {"label": "60 fps (original)", "set": {"frame_rate": "60"}},
         {"label": "90 fps", "set": {"frame_rate": "90"}},
-        {"label": "120 fps", "set": {"frame_rate": "120"}}
+        {"label": "120 fps", "set": {"frame_rate": "120"}},
+        {"label": "144 fps", "set": {"frame_rate": "144"}},
+        {"label": "240 fps", "set": {"frame_rate": "240"}}
       ],
       "defaults": {"frame_rate": "60"}
     },
@@ -133,7 +136,7 @@
       "id": "preload_shaders",
       "label": "Preload shaders",
       "group": "Video",
-      "help": "Build shaders before playing when starting from PrimeRecomp's start screen.",
+      "help": "Build shaders before playing when starting from Reprimed's start screen.",
       "choices": [
         {"label": "Off", "set": {"preload_shaders": "0"}},
         {"label": "On", "set": {"preload_shaders": "1"}}
@@ -376,36 +379,6 @@
       "defaults": {"mouse_flick_jump": "0"}
     },
     {
-      "id": "flick_stick",
-      "label": "Flick stick",
-      "group": "Controls",
-      "choices": [
-        {"label": "Off", "set": {"flick_stick": "0"}},
-        {"label": "On", "set": {"flick_stick": "1"}}
-      ],
-      "defaults": {"flick_stick": "0"}
-    },
-    {
-      "id": "legacy_sticks",
-      "label": "Legacy sticks",
-      "group": "Controls",
-      "choices": [
-        {"label": "Off", "set": {"legacy_sticks": "0"}},
-        {"label": "On", "set": {"legacy_sticks": "1"}}
-      ],
-      "defaults": {"legacy_sticks": "0"}
-    },
-    {
-      "id": "swap_map_sticks",
-      "label": "Swap map sticks",
-      "group": "Controls",
-      "choices": [
-        {"label": "Off", "set": {"swap_map_sticks": "0"}},
-        {"label": "On", "set": {"swap_map_sticks": "1"}}
-      ],
-      "defaults": {"swap_map_sticks": "0"}
-    },
-    {
       "id": "face_buttons",
       "label": "Face buttons",
       "group": "Controls",
@@ -582,6 +555,17 @@
       "defaults": {"suit_colors": "original"}
     },
     {
+      "id": "original_doors",
+      "label": "Original doors",
+      "group": "Suit",
+      "help": "The doors as they were on the GameCube, once your own Metroid Prime disc has been added on the game's start screen (Add a disc). Samus' costumes are chosen there too.",
+      "choices": [
+        {"label": "Off", "set": {"original_doors": "0"}},
+        {"label": "On", "set": {"original_doors": "1"}}
+      ],
+      "defaults": {"original_doors": "0"}
+    },
+    {
       "id": "suit_helmet",
       "label": "Helmet",
       "group": "Suit",
@@ -738,9 +722,9 @@
     },
     {
       "id": "check_updates",
-      "label": "Check for PrimeRecomp updates",
+      "label": "Check for Reprimed updates",
       "group": "Updates",
-      "help": "Applies to PrimeRecomp's own start screen; RecompLauncher manages its updates independently.",
+      "help": "Applies to Reprimed's own start screen; RecompLauncher manages its updates independently.",
       "choices": [
         {"label": "Off", "set": {"check_updates": "0"}},
         {"label": "On", "set": {"check_updates": "1"}}
@@ -776,7 +760,7 @@
   },
   "actions": [
     { "id": "saves", "label": "Save folder", "open": "saves" },
-    { "id": "logs", "label": "Log folder", "help": "primerecomp.log holds the latest run, primerecomp.previous.log the one before.", "open": "logs" },
+    { "id": "logs", "label": "Log folder", "help": "reprimed.log holds the latest run, reprimed.previous.log the one before.", "open": "logs" },
     { "id": "cache", "label": "Shader cache", "help": "Shaders and pipelines the game has built. Clearing it only helps if graphics look wrong after an update; they are built again on the next start.", "clear": "data/cache" }
   ],
   "looks": { "graphics": "vulkan" },

@@ -1,0 +1,37 @@
+{
+  "seconds": 8,
+  "types": {
+    "SLdrCoverPoint": {
+      "mCoverType": [
+        0,
+        1
+      ]
+    },
+    "CCreatureCoverCombatBehaviorGOC::SEntryMethod": {
+      "mMethod": [
+        2,
+        3
+      ]
+    }
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL20skLineOfSightInclude": "0x458956c",
+    "_ZL20skLineOfSightExclude": "0x4589570",
+    "_ZZN31CCreatureCoverCombatBehaviorGOC22UpdateNavigationTargetER13CStateManagerRK14CFSMPropertiesfE10skMaxAngle": "0x4589580",
+    "_ZGVZN31CCreatureCoverCombatBehaviorGOC22UpdateNavigationTargetER13CStateManagerRK14CFSMPropertiesfE10skMaxAngle": "0x45895b0",
+    "_ZZN31CCreatureCoverCombatBehaviorGOC22UpdateNavigationTargetER13CStateManagerRK14CFSMPropertiesfE20skMinDistanceSquared": "0x4589584",
+    "_ZGVZN31CCreatureCoverCombatBehaviorGOC22UpdateNavigationTargetER13CStateManagerRK14CFSMPropertiesfE20skMinDistanceSquared": "0x45895b8",
+    "_ZZN31CCreatureCoverCombatBehaviorGOC23DetermineBestCoverPointER13CStateManagerE25skMinOwnerDistanceSquared": "0x4589574",
+    "_ZGVZN31CCreatureCoverCombatBehaviorGOC23DetermineBestCoverPointER13CStateManagerE25skMinOwnerDistanceSquared": "0x4589598",
+    "_ZZN31CCreatureCoverCombatBehaviorGOC25DetermineCoverEntryMethodER13CStateManagerE20skMinDistanceSquared": "0x4589578",
+    "_ZGVZN31CCreatureCoverCombatBehaviorGOC25DetermineCoverEntryMethodER13CStateManagerE20skMinDistanceSquared": "0x45895a0",
+    "_ZZN31CCreatureCoverCombatBehaviorGOC25DetermineCoverEntryMethodER13CStateManagerE10skMaxAngle": "0x458957c",
+    "_ZGVZN31CCreatureCoverCombatBehaviorGOC25DetermineCoverEntryMethodER13CStateManagerE10skMaxAngle": "0x45895a8"
+  },
+  "functions": {
+    "_ZN4rstl4sortINS_16pointer_iteratorIN6NCover17SScoredCoverPointENS_24growable_reserved_vectorIS3_Li32ENS_17rmemory_allocatorEEES5_EEEEvT_S8_": ["0x618390", 480]
+  }
+}

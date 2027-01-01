@@ -1,0 +1,17 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL12skTouchZones": "0x458af64",
+    "_ZL12skWorldZones": "0x458af68",
+    "_ZL16skFrontBackZones": "0x458af6c",
+    "_ZL10skNoDamage": "0x458aff0"
+  },
+  "looked": {
+    "_ZNK17CCreatureRulesGOC16UpdateConditionsERK13CStateManagerRK10CEntityGOCR24CCreatureRulesConditionsNS_14EConditionTypeE": "false: a type past the two that the table of names has; the game reads the table behind it, which lies elsewhere in ours"
+  },
+  "skip": {
+    "_ZL10skNoDamage": "reads another unit's variable before that is filled, in the order of the whole start (the same there: build/scratch/blind/deep.py)"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_121CGridCellMaterialDataE": "0x20dd5a0",
+    "_ZTV16TPODMaterialDataIN12_GLOBAL__N_112SEnvFxParamsEE": "0x20dd568"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_121CGridCellMaterialDataD2Ev": [
+      "0xc3f938",
+      52
+    ],
+    "_ZN12_GLOBAL__N_121CGridCellMaterialDataD0Ev": [
+      "0xc3f96c",
+      60
+    ],
+    "_ZNK12_GLOBAL__N_121CGridCellMaterialData7GetDataEv": [
+      "0xc3f9a8",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_121CGridCellMaterialData13GetDataLengthEv": [
+      "0xc3f9b0",
+      12
+    ],
+    "_ZN16TPODMaterialDataIN12_GLOBAL__N_112SEnvFxParamsEED0Ev": [
+      "0xc3f904",
+      36
+    ],
+    "_ZNK16TPODMaterialDataIN12_GLOBAL__N_112SEnvFxParamsEE7GetDataEv": [
+      "0xc3f928",
+      8
+    ],
+    "_ZNK16TPODMaterialDataIN12_GLOBAL__N_112SEnvFxParamsEE13GetDataLengthEv": [
+      "0xc3f930",
+      8
+    ]
+  }
+}

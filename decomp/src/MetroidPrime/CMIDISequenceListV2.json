@@ -1,0 +1,10 @@
+{
+  "dead": {
+    "_ZN19CMIDISequenceListV229CMIDITimelineSequenceInstance25RegisterMIDIChannelSignalEj9TFunctorRIvJR13CStateManagerRK10CMIDIEventEE": [
+      ["0x7c", "0xdc", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ],
+    "_ZN19CMIDISequenceListV229CMIDITimelineSequenceInstance24RegisterMIDISystemSignalE15ESequenceRhythm9TFunctorRIvJR13CStateManagerRK10CMIDIEventEE": [
+      ["0x80", "0xe0", "its place was found null at the start, and nothing writes it before the new one is put there: no old one to destroy"]
+    ]
+  }
+}

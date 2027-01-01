@@ -1,0 +1,8 @@
+{
+  "functions": {"_ZN4rstl4swapIN25CAnimationUserEventRouter13SHandlerEntryEEEvRT_S4_": ["0x523920", 648]},
+  "dead": {
+    "_ZN4rstl6vectorIN25CAnimationUserEventRouter13SHandlerEntryENS_17rmemory_allocatorEE7reserveEm": [
+      ["0xe4", "0x174", "the own room of the list never holds that many: check_overflow moves them to the heap first"]
+    ]
+  }
+}

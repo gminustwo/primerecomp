@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "_ZL19AllocateForMessagesm": ["0x242250", 32],
+    "_ZL15FreeForMessagesPv": ["0x242270", 4]
+  }
+}

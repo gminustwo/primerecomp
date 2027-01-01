@@ -1,0 +1,48 @@
+{
+  "types": {
+    "CMaterialInstance::SMaterialInstanceLinkState": {
+      "mTopCount": [
+        0,
+        4
+      ],
+      "mBottomCount": [
+        0,
+        4
+      ]
+    }
+  },
+  "functions": {
+    "_ZL18ScaleIncandescencefR22CGraphicsDeviceContextR17CMaterialInstanceRN12_GLOBAL__N_114SIncandescenceE": [
+      "0xfc71e0",
+      276
+    ],
+    "_ZN12_GLOBAL__N_118CIncandescenceDataD0Ev": [
+      "0xfc7598",
+      36
+    ],
+    "_ZNK12_GLOBAL__N_118CIncandescenceData7IsReadyEv": [
+      "0xfc75bc",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_118CIncandescenceData8GetColorE15EMaterialDataId": [
+      "0xfc75c4",
+      32
+    ],
+    "_ZN12_GLOBAL__N_18CIceDataD0Ev": [
+      "0xfc75e4",
+      36
+    ],
+    "_ZNK12_GLOBAL__N_18CIceData7IsReadyEv": [
+      "0xfc7608",
+      8
+    ],
+    "_ZNK12_GLOBAL__N_18CIceData8GetColorE15EMaterialDataId": [
+      "0xfc7610",
+      28
+    ]
+  },
+  "flags": [
+    "-fmath-errno",
+    "-fhosted"
+  ]
+}

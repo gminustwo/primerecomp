@@ -1,0 +1,55 @@
+{
+  "blocks": 160000,
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZN12_GLOBAL__N_116skExteriorIgnoreE": "0x45776b8",
+    "_ZN12_GLOBAL__N_121skNearestRegionIgnoreE": "0x45776bc",
+    "_ZN12_GLOBAL__N_112skNoEntitiesE": "0x45776c0"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_120DistanceSqToExteriorERK7CPFNodeRK9CPFRegionRK7CPFArea": ["0x3053b0", 756],
+    "_ZN4rstl4sortIPP9CPFRegionN12_GLOBAL__N_113CLowerAtPointEEEvT_S6_RKT0_": ["0x306690", 552],
+    "_ZNK12_GLOBAL__N_124CNodeNearAddedConstraintclERK7CPFNode": [
+      "0x309f24",
+      44
+    ],
+    "_ZNK12_GLOBAL__N_126CNodeNearRemovedConstraintclERK7CPFNode": [
+      "0x309f54",
+      36
+    ]
+  },
+  "dead": {
+    "_ZN7CPFArea36FindClosestReachableRegionCentroidARERKN4rstl24growable_reserved_vectorIP9CPFRegionLi64ENS0_17rmemory_allocatorEEERK9CVector3ffjjNS0_14enum_bit_fieldI21EPathFindObstructionshLSC_6EEERK31SPathFindObstructionEntityIdSetRK15SJumpHeightInfo": [
+      ["0x1c4", "0x228", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x244", "0x368", "a list made here (count 0) that nobody else gets: no items to destroy"]
+    ],
+    "_ZN7CPFArea27FindClosestReachablePointARERKN4rstl24growable_reserved_vectorIP9CPFRegionLi64ENS0_17rmemory_allocatorEEES7_NS_15EPointInRegionsERK9CVector3fjjbNS0_14enum_bit_fieldI21EPathFindObstructionshLSD_6EEERK31SPathFindObstructionEntityIdSetRK15SJumpHeightInfo": [
+      ["0x128", "0x18c", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x1b8", "0x2d8", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x424", "0x488", "a list made here (count 0) that nobody else gets: no items to destroy"],
+      ["0x4b4", "0x5d4", "a list made here (count 0) that nobody else gets: no items to destroy"]
+    ],
+    "_ZN7CPFAreaC2ER12CInputStream": [
+      ["0x51c", "0x5cc", "count 0 since the constructor began (stream 0x198, 0x1e8, 0x200; copy 0x37c, 0x3b4, 0x3b8); nothing in between writes it: no items to move or destroy"],
+      ["0x614", "0x664", "count 0 since the constructor began (stream 0x198, 0x1e8, 0x200; copy 0x37c, 0x3b4, 0x3b8); nothing in between writes it: no items to move or destroy"],
+      ["0x8c8", "0x8f0", "pointer null since the constructor began (stream 0x200, 0x204; copy 0x3bc, 0x3c0); nothing in between writes it: no old object to delete"],
+      ["0x924", "0x94c", "pointer null since the constructor began (stream 0x200, 0x204; copy 0x3bc, 0x3c0); nothing in between writes it: no old object to delete"],
+      ["0x980", "0x9a0", "pointer null since the constructor began (stream 0x200, 0x204; copy 0x3bc, 0x3c0); nothing in between writes it: no old object to delete"],
+      ["0xa44", "0xacc", "count 0 since the constructor began (stream 0x198, 0x1e8, 0x200; copy 0x37c, 0x3b4, 0x3b8); nothing in between writes it: no items to move or destroy"]
+    ],
+    "_ZN7CPFAreaC2ERKS_": [
+      ["0x6ac", "0x764", "count 0 since the constructor began (stream 0x198, 0x1e8, 0x200; copy 0x37c, 0x3b4, 0x3b8); nothing in between writes it: no items to move or destroy"],
+      ["0x7b4", "0x804", "count 0 since the constructor began (stream 0x198, 0x1e8, 0x200; copy 0x37c, 0x3b4, 0x3b8); nothing in between writes it: no items to move or destroy"],
+      ["0xa9c", "0xac4", "pointer null since the constructor began (stream 0x200, 0x204; copy 0x3bc, 0x3c0); nothing in between writes it: no old object to delete"],
+      ["0xb00", "0xb28", "pointer null since the constructor began (stream 0x200, 0x204; copy 0x3bc, 0x3c0); nothing in between writes it: no old object to delete"],
+      ["0xb64", "0xb84", "pointer null since the constructor began (stream 0x200, 0x204; copy 0x3bc, 0x3c0); nothing in between writes it: no old object to delete"],
+      ["0xbc0", "0xc48", "count 0 since the constructor began (stream 0x198, 0x1e8, 0x200; copy 0x37c, 0x3b4, 0x3b8); nothing in between writes it: no items to move or destroy"]
+    ],
+    "_ZN7CPFArea13FindRegionsARERN4rstl24growable_reserved_vectorIP9CPFRegionLi64ENS0_17rmemory_allocatorEEERK6CAABoxjjbNS0_14enum_bit_fieldI21EPathFindObstructionshLSB_6EEERK31SPathFindObstructionEntityIdSetNS_22ENearGroundCheckFilterENS_22EDynamicRegionBehaviorE": [
+      ["0x1d0", "0x234", "a list made here (count 0), only operator new[] since: no items to move"],
+      ["0x3e4", "0x500", "a list made here (count 0), only operator new[] since: no items to move"]
+    ]
+  }
+}

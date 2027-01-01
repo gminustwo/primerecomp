@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "_ZN12_GLOBAL__N_132CLavaSurfaceMaterialInstanceDataD0Ev": ["0x3471fc", 36],
+    "_ZNK12_GLOBAL__N_132CLavaSurfaceMaterialInstanceData7IsReadyEv": ["0x347220", 88],
+    "_ZNK12_GLOBAL__N_132CLavaSurfaceMaterialInstanceData14GetTextureDataE15EMaterialDataId": ["0x347278", 196],
+    "_ZN16TPODMaterialDataIN12_GLOBAL__N_118SLavaSurfaceParamsEED0Ev": ["0x34733c", 36],
+    "_ZNK16TPODMaterialDataIN12_GLOBAL__N_118SLavaSurfaceParamsEE7GetDataEv": ["0x347360", 8],
+    "_ZNK16TPODMaterialDataIN12_GLOBAL__N_118SLavaSurfaceParamsEE13GetDataLengthEv": ["0x347368", 8]
+  }
+}

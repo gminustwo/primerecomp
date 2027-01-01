@@ -1,0 +1,71 @@
+{
+  "statics": {
+    "_ZL8skBounds": "0x4578574",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EEEE": "0x209c560",
+    "_ZTV27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EE": "0x209c590",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EEEE": "0x209c610",
+    "_ZTV27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EE": "0x209c640"
+  },
+  "functions": {
+    "_ZN4rstl4sortINS_16pointer_iteratorIjNS_6vectorIjNS_17tracked_allocatorILN10IAllocator9ECategoryE7ELNS4_5EHintE0ELm8EEEEES7_EEN12_GLOBAL__N_116SComparePriorityEEEvT_SC_RKT0_": [
+      "0x37e430",
+      844
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EEE7releaseEv": [
+      "0x37e77c",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EEE7destroyEv": [
+      "0x37e784",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EEED2Ev": [
+      "0x37e798",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EEED0Ev": [
+      "0x37e7b0",
+      56
+    ],
+    "_ZN27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EED2Ev": [
+      "0x37e7e8",
+      16
+    ],
+    "_ZN27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EED0Ev": [
+      "0x37e7f8",
+      48
+    ],
+    "_ZNK27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_110SAddRegionELi1380009028EE9GetFourCCEv": [
+      "0x37e828",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EEE7releaseEv": [
+      "0x37e8d0",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EEE7destroyEv": [
+      "0x37e8d8",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EEED2Ev": [
+      "0x37e8ec",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockI27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EEED0Ev": [
+      "0x37e904",
+      56
+    ],
+    "_ZN27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EED2Ev": [
+      "0x37e93c",
+      16
+    ],
+    "_ZN27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EED0Ev": [
+      "0x37e94c",
+      48
+    ],
+    "_ZNK27CTemplatedSceneNodeMsgData1IN12_GLOBAL__N_113SChangeRegionELi1380141127EE9GetFourCCEv": [
+      "0x37e97c",
+      8
+    ]
+  }
+}

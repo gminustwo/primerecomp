@@ -1,0 +1,9 @@
+{
+  "types": {"CCreatureMovementGOC": {"mMovementDirection": [0, 5]}},
+  "statics": {
+    "_ZL22skLocomotionAnimations": "0x1d1566c",
+    "_ZL14skContactZones": "0x1d15680",
+    "_ZL18skMovementContexts": "0x1d156ac",
+    "_ZL20skMovementDirections": "0x1d156ac"
+  }
+}

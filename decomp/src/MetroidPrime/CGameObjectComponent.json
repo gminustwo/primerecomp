@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZL17SendConnectionMsgR20CGameObjectComponentRK13CStateManagerRK10CScriptMsg": [
+      "0x46e920",
+      16
+    ],
+    "_ZL17DropConnectionMsgR20CGameObjectComponentRK13CStateManagerRK10CScriptMsg": [
+      "0x46e930",
+      4
+    ]
+  }
+}

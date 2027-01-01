@@ -21,6 +21,6 @@ p = Path("squashfs-root/recomplauncher.json")
 assert p.is_file() and not p.is_symlink()
 m = json.loads(p.read_text())
 assert m == json.loads(Path("recomplauncher.expected.json").read_text())
-assert m["format"] == 1 and m["repo"] == "gminustwo/primerecomp"
+assert m["format"] == 1 and m["repo"] == "gminustwo/reprimed"
 assert any(name.endswith(".AppImage") for name in m["start"]["program"])
 PY

@@ -1,0 +1,10 @@
+{
+  "dead": {
+    "_ZN4rstl18uninitialized_moveINS_5dequeIN11NUIRelayGOC17SUIProxyEventDataENS_17rmemory_allocatorEE8iteratorEPS3_EEKT0_T_SA_S8_": [
+      ["0x20", "0x130", "only for two different lists; every caller gives the same list twice"]
+    ],
+    "_ZN4rstl20destroy_range_helperINS_5dequeIN11NUIRelayGOC17SUIProxyEventDataENS_17rmemory_allocatorEE8iteratorEEEvT_S7_NSt3__117integral_constantIbLb0EEE": [
+      ["0x38", "0x84", "only for two different lists; every caller gives the same list twice"]
+    ]
+  }
+}

@@ -22,10 +22,7 @@
 static mach_timebase_info_data_t tb;
 
 void plat_init(void) {
-    const char *home = getenv("HOME");  // (the data folder of runtime/paths.c)
-    char dir[900];
-    snprintf(dir, sizeof dir, "%s/Library/Application Support/" RT_BUNDLE_ID, home && *home ? home : "/tmp");
-    posix_log_to_file(dir);
+    posix_log_to_file();
 }
 
 bool plat_reserve_guest(uint64_t lo, uint64_t hi) {

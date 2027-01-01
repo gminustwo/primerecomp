@@ -1,0 +1,11 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZN16RProductionFlags12_GLOBAL__N_16sFlagsE": "0x455bac8"
+  },
+  "skip": {
+    "_ZN16RProductionFlags12_GLOBAL__N_16sFlagsE": "filled by the startup of another unit (the same after the whole start: build/scratch/blind/deep.py)"
+  }
+}

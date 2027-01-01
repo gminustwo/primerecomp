@@ -1,0 +1,12 @@
+{
+  "flags": [
+    "-mno-global-merge",
+    "-fno-finite-loops"
+  ],
+  "statics": {
+    "_ZZN17CPlayerRespawnGOC23BeginFrameNotifyHandlerER13CStateManagerfE13skReloadTypes": "0x4590124",
+    "_ZGVZN17CPlayerRespawnGOC23BeginFrameNotifyHandlerER13CStateManagerfE13skReloadTypes": "0x4590138",
+    "_ZZN17CPlayerRespawnGOC23BeginFrameNotifyHandlerER13CStateManagerfE12skOtherTypes": "0x4590128",
+    "_ZGVZN17CPlayerRespawnGOC23BeginFrameNotifyHandlerER13CStateManagerfE12skOtherTypes": "0x4590140"
+  }
+}

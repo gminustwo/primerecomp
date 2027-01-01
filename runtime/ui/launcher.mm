@@ -1,6 +1,6 @@
 // Start screen, shown before the game boots (user 2026-10-08, styled after Dusklight's launcher; Metroid Prime's look
 // since 2026-10-23 - theme.h): PLAY, SETTINGS, QUIT, game-files status at the lower left. Nothing of the game ships
-// with PrimeRecomp: on first launch the user picks the folder with their own game files (v1.0.0), we check the main
+// with Reprimed: on first launch the user picks the folder with their own game files (v1.0.0), we check the main
 // module's build id, copy the files and build the game's data image; PLAY stays disabled until that worked. The
 // background is the game's own movie of Tallon IV turning in space (from the user's files), on a loop.
 //
@@ -19,6 +19,7 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"  // (SetKeyOwner)
+#include "costumes_ui.h"
 #include "option_rows.h"
 #include "osk.h"
 #include "theme.h"
@@ -26,6 +27,7 @@
 #include "imgui_impl_vulkan.h"
 #include "imgui_impl_sdl3.h"
 
+extern "C" void display_rate_update(SDL_Window *w);  // runtime/nvn/vulkan/device.c: for "Frame rate: Match display"
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -61,15 +63,15 @@ void vk_preload_seed_progress(int *done, int *total);  // (its first step: the s
 
 static const uint8_t BUILD_ID[8] = {0x67, 0xc9, 0xca, 0x14, 0x28, 0x22, 0x27, 0x52};  // Metroid Prime Remastered v1.0.0 main
 // The release tag this build is (also names the release files; Makefile / tools/bundle_macos.sh / make_dmg.sh read
-// it): v<major>.<minor>.<patch>. (LAS Recomp's start screen asked its GitHub releases for updates; PrimeRecomp has none yet,
+// it): v<major>.<minor>.<patch>. (LAS Recomp's start screen asked its GitHub releases for updates; Reprimed has none yet,
 // so nothing is asked.)
-#define LARECOMP_VERSION "v0.2.4"
+#define LARECOMP_VERSION "v1.0.0"
 extern "C" const char *rt_version(void) { return LARECOMP_VERSION; }  // (the log's first line: runtime/main.c)
 extern "C" void input_gamecube_update(void);  // runtime/hle/input.c
-// The project's Discord server (the README's invite): the start screen's DISCORD. Chat and news only - bug reports go
-// on GitHub Issues (Settings: Report bugs)
+// The project's Discord server (the README's invite): Settings > Prelaunch, "Links" (on the start screen itself until
+// 2026-12-31). Chat and news only - bug reports go on GitHub Issues (Settings: Report bugs)
 #define DISCORD_INVITE "https://discord.gg/CdwFjGCEGf"
-// Where players can support the project (the README's Buy Me a Coffee badge): the start screen's BUY ME A COFFEE
+// Where players can support the project (the README's Buy Me a Coffee badge): next to it
 #define SUPPORT_URL "https://buymeacoffee.com/rengar"
 
 // "Alpha 1" / "Beta 2" / "Version 1.0.0"
@@ -198,7 +200,7 @@ static void set_failure(int k, const std::string &detail = "") {
         "Game packages (NSP, XCI) can't be used: choose the folder that holds the game's extracted exefs and romfs "
         "folders, or a .nup package of the game.",
         "Make sure there's about 16 GB free and try again.",
-        "PrimeRecomp needs version 1.0.0 of the game, without updates.",
+        "Reprimed needs version 1.0.0 of the game, without updates.",
         "Some of the game's files are missing. Extract the game's romfs again (in Ryujinx: right-click the game, "
         "Extract Data -> RomFS) and choose that folder.",
         "Make sure there's about 2 GB free and try again. If it keeps happening, report it on GitHub.",
@@ -215,7 +217,7 @@ static void set_failure(int k, const std::string &detail = "") {
         "Setup used all of your processor's cores, which some PCs can't keep up. Turn off \"Use all processor cores\" "
         "and set up again: it takes longer but is easier on the processor. If it still fails, make sure there's about "
         "2 GB free, and report it on GitHub.",
-        "PrimeRecomp closed while setup was using all of your processor's cores. If your PC froze, restarted or shut "
+        "Reprimed closed while setup was using all of your processor's cores. If your PC froze, restarted or shut "
         "down, turn off \"Use all processor cores\" and set up again: it takes longer but is easier on the processor."};
     static_assert(sizeof head / sizeof *head == FAIL_COUNT && sizeof hint / sizeof *hint == FAIL_COUNT, "a line each");
     if (k >= 1 && k < FAIL_COUNT) set_job(head[k], true, detail.empty() ? hint[k] : std::string(hint[k]) + " (" + detail + ")");
@@ -228,7 +230,7 @@ static bool is_dir(const std::string &p) {
 
 // exefs: the folder with main and main.npdm; romfs: the folder with Worlds (the game's data root). Found
 // in the picked folder or a few levels below it (some folder layouts nest them). unusable: game packages there (NSP,
-// XCI, NSZ, XCZ, NCA), which PrimeRecomp doesn't read.
+// XCI, NSZ, XCZ, NCA), which Reprimed doesn't read.
 static void find_game(const std::string &dir, int depth, std::string &exefs, std::string &romfs, bool &unusable) {
     if (depth > 4 || (!exefs.empty() && !romfs.empty())) return;
     if (exefs.empty() && file_exists(dir + "/main") && file_exists(dir + "/main.npdm")) exefs = dir;
@@ -298,20 +300,20 @@ static float extract_progress(void) {  // (the copy and the build can run at onc
 // one per physical core, at most 16: every core at full load for minutes is what brings down a PC with an unstable CPU
 // (2026-10-31, an i9-14900K on a 2023 BIOS: 32 compiles, corrected machine-check errors all through, then a fatal one
 // and a reboot, twice), and the PC stays usable meanwhile. LARECOMP_BUILD_JOBS=<n> sets it.
-// A build on all cores leaves ALL_CORES_MARK until it ends or PrimeRecomp quits: still there at the next start, that
+// A build on all cores leaves ALL_CORES_MARK until it ends or Reprimed quits: still there at the next start, that
 // setup was cut short (a crash, a freeze, a restart), and the start screen says to turn the option off instead of
 // setting up again by itself; a headless setup (--prepare) takes half the cores that once.
-static const char *const ALL_CORES_MARK = ".primerecomp-setup-all-cores";  // (in the data root)
+static const char *const ALL_CORES_MARK = ".reprimed-setup-all-cores";  // (in the data root)
 static void remove_all_cores_mark(void) { remove(ALL_CORES_MARK); }
 static bool g_half_cores_once;  // (--prepare after a setup on all cores was cut short)
 static std::string g_prepare_source;  // headless setup's validated source
 static bool note_setup_source(void) {
     if (g_prepare_source.empty()) return true;
-    FILE *f = fopen(".primerecomp-setup-source.tmp", "wb");
+    FILE *f = fopen(".reprimed-setup-source.tmp", "wb");
     if (!f) return false;
     bool ok = fwrite(g_prepare_source.data(), 1, g_prepare_source.size(), f) == g_prepare_source.size();
     ok = fclose(f) == 0 && ok;
-    return ok && plat_replace_file(".primerecomp-setup-source.tmp", ".primerecomp-setup-source");
+    return ok && plat_replace_file(".reprimed-setup-source.tmp", ".reprimed-setup-source");
 }
 
 static bool build_game_code(void) {
@@ -408,7 +410,7 @@ static bool take_copy(const std::string &from) {
 }
 
 // A .nup game package (runtime/nup.c: the game's files packed, nothing encrypted) chosen instead of the folders: its
-// v1.0.0 title's exefs and romfs unpacked into PrimeRecomp's copy, as a folder's are copied, then the same checks
+// v1.0.0 title's exefs and romfs unpacked into Reprimed's copy, as a folder's are copied, then the same checks
 static void nup_progress(uint64_t done, uint64_t total) { g_total = total, g_done = done; }
 static bool take_package(const std::string &path) {
     rt_remove_game_files(g_root.c_str());  // (an earlier or interrupted setup's; removes the folder too)
@@ -499,7 +501,7 @@ static void prepare_game(void) {
         if (!m.empty()) { set_failure(FAIL_MISSING, m); goto done; }
     }
     {
-        // (the picked folder can't be PrimeRecomp's own copy: setting up again deletes that first)
+        // (the picked folder can't be Reprimed's own copy: setting up again deletes that first)
         char a[4096], b[4096];
         mkdir(g_root.c_str(), 0755);
         if (realpath(exefs.c_str(), a) && realpath(g_root.c_str(), b) && !strncmp(a, b, strlen(b)) &&
@@ -507,7 +509,7 @@ static void prepare_game(void) {
             set_failure(FAIL_NOT_FOUND);
             goto done;
         }
-        // another PrimeRecomp's folder picked (an earlier version unpacked elsewhere): its files as set up there, and its
+        // another Reprimed's folder picked (an earlier version unpacked elsewhere): its files as set up there, and its
         // saves where this copy has none (its settings were read already: the window's)
         std::string dir = parent_dir(exefs);
         if (parent_dir(romfs) == dir && check_copied_files(dir).empty()) {
@@ -574,7 +576,8 @@ extern "C" int prime_prepare(const char *source) {
         fprintf(stderr, "[launcher] the last setup, on all processor cores, didn't finish: this one uses half of them\n");
     }
     std::string stamp = setup_source(source), previous;
-    if (FILE *f = fopen(".primerecomp-setup-source", "rb")) {
+    rename(".primerecomp-setup-source", ".reprimed-setup-source");  // (its name before v1.0.0)
+    if (FILE *f = fopen(".reprimed-setup-source", "rb")) {
         char buf[1024]; size_t n;
         while ((n = fread(buf, 1, sizeof buf, f))) previous.append(buf, n);
         fclose(f);
@@ -583,7 +586,7 @@ extern "C" int prime_prepare(const char *source) {
         (!is_dir(g_root + "/romfs") || missing_game_data(g_root + "/romfs").empty())) {
         if (prime_game_ready(g_root.c_str())) {
             const char *ini = getenv("LARECOMP_SETTINGS");
-            if (!ini || !*ini) ini = "primerecomp.ini";
+            if (!ini || !*ini) ini = "reprimed.ini";
             if (!file_exists(ini)) { settings_load(); settings_save(); }
             if (!file_exists(ini)) return 1;
             return printf("progress 1.0000 Game files ready.\n") < 0 || fflush(stdout) ? 1 : 0;
@@ -616,7 +619,7 @@ extern "C" int prime_prepare(const char *source) {
             if (failed) fprintf(stderr, "[setup] %s: %s\n", job.c_str(), hint.c_str());
             if (failed || !prime_game_ready(g_root.c_str()) || !note_setup_source()) return 1;
             const char *ini = getenv("LARECOMP_SETTINGS");
-            if (!ini || !*ini) ini = "primerecomp.ini";
+            if (!ini || !*ini) ini = "reprimed.ini";
             if (!file_exists(ini)) { settings_load(); settings_save(); }
             if (!file_exists(ini)) return 1;
             return printf("progress 1.0000 Game files ready.\n") < 0 || fflush(stdout) ? 1 : 0;
@@ -1033,16 +1036,18 @@ static int g_refocus = MAIN;  // back on the main page: select the item of the p
 
 // A big menu line: cyan + a marker when focused / hovered (keyboard, gamepad or mouse), grey when disabled
 static bool g_menu_small;  // sub pages: buttons in the small font
-void menu_tabs_draw(float scale, ImFont *font, ImFont *font_big, bool in_game, void (*prelaunch)(float));  // menu.mm
-bool menu_window_header(float scale, ImFont *title_font);  // menu.mm
+bool menu_tabs_draw(float scale, ImFont *font, ImFont *font_big, bool in_game, void (*prelaunch)(float));  // menu.mm
+bool menu_page_frame(float scale, ImFont *title_font, const char *title, bool can_close, ImVec2 *a, ImVec2 *size);  // menu.mm
 bool menu_key_event(const SDL_Event *e, void (*emit)(ImGuiKey key, bool down, void *ctx), void *ctx);  // menu.mm
+bool menu_uses_pad(void);  // menu.mm
+extern "C" int input_pad_family(void);  // runtime/hle/input.c
 void menu_tabs_focus(bool first_tab);
 extern int g_tab_request_ext;
 extern "C" void menu_apply_window_requests(void *sdl_window);
 extern "C" int g_start_screen;  // runtime/hle/game.c: the start screen is up (no game loaded: don't read its memory)
 static float g_menu_gap = 0.35f;  // space under each item, in line heights
 
-// The first PLAY ever (settings.menu_tip_seen): a note on opening the PrimeRecomp menu in game (it isn't obvious),
+// The first PLAY ever (settings.menu_tip_seen): a note on opening the Reprimed menu in game (it isn't obvious),
 // OK starts the game. Returns true once OK is pressed. (LAS Recomp asked "authentic 16:9 or unlocked?" first; the
 // Aspect ratio setting only matters on windows of another shape than 16:9, so that isn't asked.)
 static bool g_tip_test;  // (LARECOMP_LAUNCHER_SHOT=<frame>:tip)
@@ -1065,7 +1070,7 @@ static bool menu_tip(float s) {
         static const char *const home[] = {"Home button", "Xbox button", "PlayStation button"};  // (bind_label_family)
         static const char *const sticks[] = {"both sticks pressed in", "LS + RS pressed in", "L3 + R3"};
         ImGui::PushTextWrapPos(0);
-        ImGui::TextUnformatted("PrimeRecomp has its own menu: field of view, gyro aiming, resolution, controls and more.");
+        ImGui::TextUnformatted("Reprimed has its own menu: field of view, gyro aiming, resolution, controls and more.");
         ImGui::Spacing();
         int fam = bind_label_family() % 3;
         ImGui::Text("Open it in game with F1, or on a controller with %s (or the %s).", sticks[fam], home[fam]);
@@ -1104,18 +1109,18 @@ static void update_popup(float s) {
     int st = update_state(&u, NULL, msg, sizeof msg);
     ImGui::SetWindowFontScale(1.15f);
     ImGui::PushFont(g_font_menu);
-    ImGui::TextColored(theme::heading, "PrimeRecomp %s", u.tag[0] == 'v' ? u.tag + 1 : u.tag);
+    ImGui::TextColored(theme::heading, "Reprimed %s", u.tag[0] == 'v' ? u.tag + 1 : u.tag);
     ImGui::PopFont();
     ImGui::PushTextWrapPos(0);
     if (u.name[0]) ImGui::TextUnformatted(u.name);
     ImGui::Spacing();
     if (st == UPD_FAILED) {
         ImGui::TextColored(theme::warn, "%s", msg);
-        ImGui::TextDisabled("PrimeRecomp is as it was. The release page has the download.");
+        ImGui::TextDisabled("Reprimed is as it was. The release page has the download.");
     } else {
         for (int i = 0; i < u.nnews; i++) ImGui::BulletText("%s", u.news[i]);
         ImGui::Spacing();
-        ImGui::TextDisabled(u.installs ? "Your game files, saves and settings stay. PrimeRecomp restarts by itself."
+        ImGui::TextDisabled(u.installs ? "Your game files, saves and settings stay. Reprimed restarts by itself."
                                        : "Download it from the release page (this copy can't update itself).");
     }
     ImGui::PopTextWrapPos();
@@ -1153,7 +1158,7 @@ static void text_fx(ImDrawList *dl, ImFont *font, float size, ImVec2 p, ImU32 to
     }
 }
 
-// Text with extra space between the letters (the title's REMASTERED / RECOMPILED), shadowed; returns its width
+// Text with extra space between the letters (the title's REMASTERED / REPRIMED), shadowed; returns its width
 static float text_spaced(ImDrawList *dl, ImFont *font, float size, ImVec2 p, ImU32 col, const char *t, float spacing,
                          float shadow) {
     float x = p.x;
@@ -1316,7 +1321,7 @@ static void reveal_folder(const std::string &dir) {
 }
 
 static bool g_files_deleted;  // set here: the start screen goes back to setting the game files up
-// Prelaunch, "Saves": where PrimeRecomp's save is, and a save imported from a Switch emulator or a folder
+// Prelaunch, "Saves": where Reprimed's save is, and a save imported from a Switch emulator or a folder
 // (runtime/saveimport.c) - the current one moved aside as a backup, listed with the others to go back to.
 // LARECOMP_LAUNCHER_SHOT=<frame>:askimport (test): the list; :askimport<n> the question for its n-th; :import<n> that
 // one imported, as if Import was chosen.
@@ -1345,7 +1350,7 @@ static std::string save_label(const FoundSave &s) {  // "Eden (joe) - Feb 6, 202
     return l + " - " + when(s.mtime) + " - " + sz;
 }
 
-static bool own_save(void) {  // (PrimeRecomp has a save: what an import moves aside)
+static bool own_save(void) {  // (Reprimed has a save: what an import moves aside)
     std::string d = std::string(saves_dir()) + "/save_0";
     DIR *dir = opendir(d.c_str());
     bool any = false;
@@ -1355,62 +1360,62 @@ static bool own_save(void) {  // (PrimeRecomp has a save: what an import moves a
     return any;
 }
 
-static void saves_section(float sc) {
-    static FoundSave found[24], chosen;
-    static int nfound;
-    static std::string result;
-    static bool result_failed, ask, has_own;
+// Prelaunch, "Saves": the rows, and the windows they open (after the rows: a popup belongs to where it's opened)
+static struct {
+    FoundSave found[24], chosen;
+    int nfound;
+    std::string result;
+    bool result_failed, list, ask, has_own;
+} g_imp;
+static void import_chosen(void) {
+    char backup[1200], msg[600];
+    bool ok = saves_import(&g_imp.chosen, backup, sizeof backup, msg, sizeof msg);
+    g_imp.result = msg, g_imp.result_failed = !ok;
+    if (ok && backup[0]) {
+        const char *base = strrchr(backup, '/');
+        g_imp.result += std::string(" The save you had is kept (") + (base ? base + 1 : backup) +
+                        "): Import a save lists it as \"Your save before an import\".";
+    }
+}
+static void saves_rows(void) {
     static const char *shot = getenv("LARECOMP_LAUNCHER_SHOT") ? strchr(getenv("LARECOMP_LAUNCHER_SHOT"), ':') : NULL;
     static bool shot_list = shot && !strcmp(shot, ":askimport");
     static int shot_ask = shot && !strncmp(shot, ":askimport", 10) && shot[10] ? atoi(shot + 10) + 1 : 0;
     static int shot_import = shot && !strncmp(shot, ":import", 7) ? atoi(shot + 7) + 1 : 0;
-    auto do_import = [&] {
-        char backup[1200], msg[600];
-        bool ok = saves_import(&chosen, backup, sizeof backup, msg, sizeof msg);
-        result = msg, result_failed = !ok;
-        if (ok && backup[0]) {
-            const char *base = strrchr(backup, '/');
-            result += std::string(" The save you had is kept (") + (base ? base + 1 : backup) +
-                      "): Import a save lists it as \"Your save before an import\".";
-        }
-    };
-    ImGui::PushTextWrapPos(0);
-    ImGui::TextDisabled("PrimeRecomp's save is in %s", saves_dir());
-    ImGui::PopTextWrapPos();
-    if (ImGui::Button("Show save folder")) {
+    if (opt_action("Show save folder", "", (std::string("Reprimed's save is in ") + saves_dir()).c_str())) {
         mkdir(saves_dir(), 0755);
         reveal_folder(saves_dir());
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Import a save...") || shot_list || shot_ask || shot_import) {
-        nfound = saves_find(found, 24);
+    std::string d = "Brings in a Metroid Prime Remastered save from an emulator on this computer, or from a folder you choose (a "
+                    "save backup from a Switch, such as JKSV's). Asks before it replaces yours, and keeps the one you had.";
+    if (!g_imp.result.empty()) d = g_imp.result + "\n\n" + d;
+    if (opt_action("Import a save", g_imp.result.empty() ? "" : g_imp.result_failed ? "Failed" : "Imported", d.c_str()) ||
+        shot_list || shot_ask || shot_import) {
+        g_imp.nfound = saves_find(g_imp.found, 24);
         if (shot_ask || shot_import) {  // (test: the n-th found)
             int k = (shot_ask ? shot_ask : shot_import) - 1;
-            if (k < nfound) {
-                chosen = found[k], has_own = own_save();
-                if (shot_import) do_import();
-                else ask = true;
+            if (k < g_imp.nfound) {
+                g_imp.chosen = g_imp.found[k], g_imp.has_own = own_save();
+                if (shot_import) import_chosen();
+                else g_imp.ask = true;
             }
         } else {
-            ImGui::OpenPopup("##importsave");
+            g_imp.list = true;
         }
         shot_list = false, shot_ask = shot_import = 0;
     }
-    {   // a folder picked (Choose a folder): its save, then the question
-        pthread_mutex_lock(&g_lock);
-        std::string pick = g_save_pick;
-        g_save_pick.clear();
-        pthread_mutex_unlock(&g_lock);
-        if (!pick.empty()) {
-            if (saves_from_folder(pick.c_str(), &chosen)) ask = true, has_own = own_save();
-            else result = "No Metroid Prime Remastered save in " + pick + " (its save.bin).", result_failed = true;
-        }
+    // a folder picked (Choose a folder): its save, then the question
+    pthread_mutex_lock(&g_lock);
+    std::string pick = g_save_pick;
+    g_save_pick.clear();
+    pthread_mutex_unlock(&g_lock);
+    if (!pick.empty()) {
+        if (saves_from_folder(pick.c_str(), &g_imp.chosen)) g_imp.ask = true, g_imp.has_own = own_save();
+        else g_imp.result = "No Metroid Prime Remastered save in " + pick + " (its save.bin).", g_imp.result_failed = true;
     }
-    if (!result.empty()) {
-        ImGui::PushTextWrapPos(0);
-        ImGui::TextColored(result_failed ? theme::warn : theme::accent, "%s", result.c_str());
-        ImGui::PopTextWrapPos();
-    }
+}
+static void saves_popups(float sc) {
+    if (g_imp.list) ImGui::OpenPopup("##importsave"), g_imp.list = false;
     ImVec2 vs = ImGui::GetMainViewport()->Size;
     ImGui::SetNextWindowSizeConstraints(ImVec2(fminf(760 * sc, vs.x * 0.9f), 0), ImVec2(vs.x * 0.9f, vs.y * 0.85f));
     if (ImGui::BeginPopupModal("##importsave", NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
@@ -1418,20 +1423,20 @@ static void saves_section(float sc) {
         ImGui::TextColored(theme::heading, "Import a save");
         ImGui::PopFont();
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + fminf(760 * sc, vs.x * 0.85f));
-        if (!nfound)
+        if (!g_imp.nfound)
             ImGui::TextDisabled("No Metroid Prime Remastered saves found in Ryujinx, yuzu, suyu, Sudachi, Citron, Eden or "
                                 "torzu.");
         else
             ImGui::TextDisabled("Metroid Prime Remastered saves found on this computer, latest first:");
         ImGui::Spacing();
-        for (int i = 0; i < nfound; i++) {
+        for (int i = 0; i < g_imp.nfound; i++) {
             ImGui::PushID(i);
-            if (ImGui::Selectable(save_label(found[i]).c_str())) {
-                chosen = found[i], ask = true, has_own = own_save();
+            if (ImGui::Selectable(save_label(g_imp.found[i]).c_str())) {
+                g_imp.chosen = g_imp.found[i], g_imp.ask = true, g_imp.has_own = own_save();
                 ImGui::CloseCurrentPopup();
             }
             if (i == 0) ImGui::SetItemDefaultFocus();
-            if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ImGui::SetItemTooltip("%s", found[i].dir);
+            if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ImGui::SetItemTooltip("%s", g_imp.found[i].dir);
             ImGui::PopID();
         }
         ImGui::Spacing();
@@ -1442,37 +1447,37 @@ static void saves_section(float sc) {
             SDL_ShowOpenFolderDialog(picked_save_folder, NULL, g_launcher_win, NULL, false);
             ImGui::CloseCurrentPopup();
         }
-        if (!nfound) ImGui::SetItemDefaultFocus();
+        if (!g_imp.nfound) ImGui::SetItemDefaultFocus();
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(220 * sc, 0)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
-    if (ask) ImGui::OpenPopup("##importask"), ask = false;
+    if (g_imp.ask) ImGui::OpenPopup("##importask"), g_imp.ask = false;
     if (ImGui::BeginPopupModal("##importask", NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
         ImGui::PushFont(g_font_menu);
         ImGui::TextColored(theme::warn, "Import this save?");
         ImGui::PopFont();
-        ImGui::Text("%s", save_label(chosen).c_str());
-        ImGui::TextDisabled("%s", chosen.dir);
+        ImGui::Text("%s", save_label(g_imp.chosen).c_str());
+        ImGui::TextDisabled("%s", g_imp.chosen.dir);
         ImGui::Spacing();
-        if (has_own) {
-            ImGui::Text("It replaces PrimeRecomp's save - every slot in it.");
+        if (g_imp.has_own) {
+            ImGui::Text("It replaces Reprimed's save - every slot in it.");
             ImGui::TextDisabled("Yours is kept: moved aside, and listed under Import a save to go back to.");
         } else {
-            ImGui::Text("PrimeRecomp has no save yet: this becomes it.");
+            ImGui::Text("Reprimed has no save yet: this becomes it.");
         }
         ImGui::Spacing();
         if (ImGui::Button("Import", ImVec2(220 * sc, 0))) {
-            do_import();
+            import_chosen();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        ImGui::SetItemDefaultFocus();
         if (ImGui::Button("Cancel", ImVec2(220 * sc, 0)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             ImGui::CloseCurrentPopup();
+        ImGui::SetItemDefaultFocus();  // (Cancel, the button just drawn)
         ImGui::EndPopup();
     }
 }
@@ -1496,25 +1501,27 @@ static const char *save_sync_line(bool *warn) {
 
 // Prelaunch "Save sync" (runtime/save_sync.c), while it's on: where the save stands with the save server; when this
 // device and another both changed it, the two saves and the two answers, each asked again in a popup (as Import's)
-static void save_sync_section(float sc, const RecompSavesStatus &ss) {
+static bool g_sync_keep, g_sync_ask;  // the popup's question: keep this device's save (else use the server's); asked now
+static void save_sync_rows(const RecompSavesStatus &ss) {
     bool conflict = ss.phase == RECOMP_SAVES_CONFLICT, trouble = ss.phase == RECOMP_SAVES_OFFLINE || ss.phase == RECOMP_SAVES_FAILED;
-    ImGui::PushTextWrapPos(0);
-    ImGui::TextColored(conflict || trouble ? theme::warn : ss.phase == RECOMP_SAVES_SYNCED ? theme::text : theme::accent, "%s",
-                       ss.text);
-    if (conflict) {
-        ImGui::Text("This device: last changed %s", ss.local_when[0] ? ss.local_when : "(unknown)");
-        ImGui::Text("Server: from %s, %s%s%s", ss.server_device[0] ? ss.server_device : "another device", ss.server_when,
-                    ss.server_note[0] ? ", " : "", ss.server_note);
-    }
-    ImGui::PopTextWrapPos();
-    if (trouble && ImGui::Button("Try again")) recomp_saves_retry();
-    static bool keep;  // the popup's question: keep this device's save (else use the server's)
-    if (conflict) {
-        bool k = ImGui::Button("Keep this device's save");
-        ImGui::SameLine();
-        bool u = ImGui::Button("Use the server's save");
-        if (k || u) keep = k, ImGui::OpenPopup("##syncask");
-    }
+    static const char *const states[] = {"Off", "Asking", "Up to date", "Uploading", "Downloading", "Two saves", "Not reachable", "Failed"};
+    opt_action("Save server", ss.phase >= 0 && ss.phase < 8 ? states[ss.phase] : "?", ss.text);
+    if (trouble && opt_action("Try again", "", "Asks the save server again now.")) recomp_saves_retry();
+    if (!conflict) return;
+    char server[200];
+    snprintf(server, sizeof server, "%s, %s", ss.server_device[0] ? ss.server_device : "Another device", ss.server_when);
+    opt_action("This device", ss.local_when[0] ? ss.local_when : "Unknown", "This device's save, and when it last changed.");
+    opt_action("Server", server, (std::string("The newest save on the save server: the device that saved it, and when.") +
+                                  (ss.server_note[0] ? std::string("\n\n") + ss.server_note : "")).c_str());
+    if (opt_action("Keep this device's save", "", "This device's save goes up to the save server; the other devices get it at their "
+                                                  "next start. Asks first."))
+        g_sync_keep = g_sync_ask = true;
+    if (opt_action("Use the server's save", "", "The server's save replaces this device's, which is backed up first. Asks first."))
+        g_sync_keep = false, g_sync_ask = true;
+}
+static void save_sync_popup(float sc, const RecompSavesStatus &ss) {
+    bool conflict = ss.phase == RECOMP_SAVES_CONFLICT, &keep = g_sync_keep;
+    if (g_sync_ask) ImGui::OpenPopup("##syncask"), g_sync_ask = false;
     if (ImGui::BeginPopupModal("##syncask", NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
         if (!conflict) ImGui::CloseCurrentPopup();  // (no longer a question)
         ImGui::PushFont(g_font_menu);
@@ -1527,7 +1534,7 @@ static void save_sync_section(float sc, const RecompSavesStatus &ss) {
             ImGui::Text("The server's save (from %s) replaces this device's%s.",
                         ss.server_device[0] ? ss.server_device : "another device",
                         ss.booted ? " when the game next starts" : "");
-            ImGui::TextDisabled("This device's save is backed up first: save-sync/backups in PrimeRecomp's folder.");
+            ImGui::TextDisabled("This device's save is backed up first: save-sync/backups in Reprimed's folder.");
         }
         ImGui::Spacing();
         if (ImGui::Button(keep ? "Keep it" : "Use it", ImVec2(220 * sc, 0))) {
@@ -1536,40 +1543,95 @@ static void save_sync_section(float sc, const RecompSavesStatus &ss) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        ImGui::SetItemDefaultFocus();
         if (ImGui::Button("Cancel", ImVec2(220 * sc, 0)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             ImGui::CloseCurrentPopup();
+        ImGui::SetItemDefaultFocus();  // (Cancel, the button just drawn)
         ImGui::EndPopup();
     }
 }
 
 static void prelaunch_tab(float sc) {
-    auto heading = [&](const char *t) {
-        ImGui::PushFont(g_font_menu);
-        ImGui::TextColored(theme::heading, "%s", t);
-        ImGui::PopFont();
-        ImGui::Separator();
-        ImGui::Spacing();
-    };
-    heading("Game files");
     static double gb = -1;
     if (gb < 0) gb = rt_game_files_size(g_root.c_str()) / 1e9;
+    bool ask_delete = false;
+    char v[64], d[900];
+    opt_begin("##prelaunch", ImGui::GetFontSize() / 34);  // (as the other tabs)
+    opt_section("Game files");
 #ifdef _WIN32
-    if (ImGui::Button("Show in Explorer")) reveal_folder(g_root);
+    static const char *const show = "Show in Explorer";
 #elif defined(__linux__)
-    if (ImGui::Button("Open folder")) reveal_folder(g_root);
+    static const char *const show = "Open folder";
 #else
-    if (ImGui::Button("Show in Finder")) reveal_folder(g_root);
+    static const char *const show = "Show in Finder";
 #endif
-    ImGui::SameLine();
+    if (opt_action(show, "", "Opens the folder with Reprimed's copy of the game files.")) reveal_folder(g_root);
+    snprintf(v, sizeof v, "%.1f GB", gb);
+    if (opt_action("Delete game files", v, "Frees the space Reprimed's copy of the game files takes. Asks first.\n\nSaves and "
+                                           "settings are kept, and your own game files aren't touched."))
+        ask_delete = true;
+    if (opt_toggle("Use all processor cores to set up", &g_settings.setup_all_cores, true,
+                   "Setup finishes sooner.\n\nTurn it off if setup fails, or your PC freezes or restarts during it."))
+        settings_save();
+    opt_section("Saves");
+    saves_rows();
+    RecompSavesStatus ss;
+    recomp_saves_status(&ss);
+    if (ss.phase != RECOMP_SAVES_OFF) {
+        opt_section("Save sync");
+        save_sync_rows(ss);
+    }
+    opt_section("Updates");  // (runtime/update.c)
+    {
+        UpdateInfo u;
+        char msg[300];
+        int st = update_state(&u, NULL, msg, sizeof msg);
+        if (opt_toggle("Check for updates at start", &g_settings.check_updates, true,
+                       "Asks GitHub for the latest release when Reprimed starts; nothing else is sent.")) {
+            settings_save();
+            if (g_settings.check_updates) update_check_start(false);
+        }
+        bool working = st == UPD_CHECKING || st == UPD_DOWNLOADING || st == UPD_INSTALLING;
+        std::string tag = tag_label(u.tag);
+        snprintf(v, sizeof v, "%s", st == UPD_CHECKING ? "Checking..." : working ? "Working..." : st == UPD_AVAILABLE ? (tag + " is out").c_str()
+                                    : st == UPD_FAILED ? "Failed" : st == UPD_NONE && u.tag[0] ? "Up to date" : "");
+        snprintf(d, sizeof d, "Asks GitHub for the latest release now.%s%s", st == UPD_FAILED ? "\n\n" : "", st == UPD_FAILED ? msg : "");
+        if (working) opt_disable_next();
+        if (opt_action("Check now", v, d)) update_check_start(true);
+        if (st == UPD_AVAILABLE) {
+            snprintf(d, sizeof d, "%s is out: %s", tag.c_str(), u.name);
+            if (opt_action(u.installs ? "Update now" : "Open the download page", tag.c_str(), d)) {
+                if (u.installs) update_install_start();
+                else SDL_OpenURL(u.page);
+            }
+        }
+    }
+    opt_section("Links");
+    if (opt_action("Discord", "", "Opens the project's Discord server in your browser: chat and news.\n\nBug reports go on GitHub: "
+                                  "the Report bugs tab.")) {
+        fprintf(stderr, "[launcher] opening the Discord invite\n");
+        SDL_OpenURL(DISCORD_INVITE);
+    }
+    if (opt_action("Support this project", "", "Opens the project's support page (Buy Me a Coffee) in your browser.")) {
+        fprintf(stderr, "[launcher] opening the support page\n");
+        SDL_OpenURL(SUPPORT_URL);
+    }
+    opt_section("About");
+    opt_action("Reprimed", tag_label(LARECOMP_VERSION).c_str(),
+               "Metroid Prime Remastered, running natively on this computer.\n\nBuilt from your own copy of the game (Nintendo "
+               "Switch, v1.0.0); nothing of the game is included.");
+    opt_end();
+
+    // the questions, over the page
+    saves_popups(sc);
+    if (ss.phase != RECOMP_SAVES_OFF) save_sync_popup(sc, ss);
     static bool shot_del = getenv("LARECOMP_LAUNCHER_SHOT") && strstr(getenv("LARECOMP_LAUNCHER_SHOT"), ":askdelete");
-    if (ImGui::Button("Delete game files") || shot_del) ImGui::OpenPopup("##delfiles"), shot_del = false;  // (test: :askdelete)
+    if (ask_delete || shot_del) ImGui::OpenPopup("##delfiles"), shot_del = false;  // (test: :askdelete)
     if (ImGui::BeginPopupModal("##delfiles", NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
         ImGui::PushFont(g_font_menu);
         ImGui::TextColored(theme::warn, "Are you sure?");
         ImGui::PopFont();
-        ImGui::Text("This deletes PrimeRecomp's copy of the game files (%.1f GB).", gb);
+        ImGui::Text("This deletes Reprimed's copy of the game files (%.1f GB).", gb);
         ImGui::TextDisabled("Saves and settings are kept. Your own game files aren't touched.");
         if (rt_dev_mode()) {  // (a source checkout: the files are the project's own extracted/)
             bool abs = !g_root.empty() && (g_root[0] == '/' || (g_root.size() > 1 && g_root[1] == ':'));
@@ -1579,75 +1641,266 @@ static void prelaunch_tab(float sc) {
         ImGui::Spacing();
         if (ImGui::Button("Delete", ImVec2(220 * sc, 0))) {
             bool ok = rt_remove_game_files(g_root.c_str());  // (runtime/paths.c: only what the extraction made)
-            set_job(ok ? "Game files deleted." : "Could not delete the game files (not in PrimeRecomp's data folder?).", !ok);
+            set_job(ok ? "Game files deleted." : "Could not delete the game files (not in Reprimed's data folder?).", !ok);
             g_files_deleted = true, gb = -1;
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        ImGui::SetItemDefaultFocus();
         if (ImGui::Button("Cancel", ImVec2(220 * sc, 0)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
             ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             ImGui::CloseCurrentPopup();
+        ImGui::SetItemDefaultFocus();  // (Cancel, the button just drawn)
         ImGui::EndPopup();
     }
-    {
-        bool on = g_settings.setup_all_cores;
-        if (ImGui::Checkbox("Use all processor cores to set up", &on)) g_settings.setup_all_cores = on, settings_save();
-        ImGui::TextDisabled("Setup finishes sooner. Turn it off if setup fails, or your PC freezes or restarts during it.");
+}
+
+// ------------------------------------------------------------------ Samus' costume
+// Beside the logo: Samus in the costume she'll wear, its name between two arrows, its game under it
+// (runtime/costumes.c). The arrows, L1 / R1 (Q / E) and the mouse wheel go through them; the last one is "Add a game".
+// Up from the buttons selects it: left / right then step, A opens Settings > Costumes.
+struct PickPlace { float cx, w, top, bottom, k; };  // the column: its middle and width, and what 1080 lines would be
+static struct {
+    int cur, from, dir;   // shown now, the one before it and which way it went
+    double moved, step;   // when (moved 0: not yet)
+    bool focused, dirty, away;  // selected; a choice not saved yet; Settings > Costumes was opened from here
+    ImGuiID row;          // the button the cursor was on
+} g_pick = {-1, -1, 0, -1, 0, false, false, false, 0};
+
+static int pick_count(void) { return costumes_count() + (costumes_can_add() ? 1 : 0); }
+static bool pick_there(void) { return pick_count() > 1; }  // (Android without any costume: nothing to pick)
+
+static void pick_save(void) {
+    if (g_pick.dirty) g_pick.dirty = false, settings_save();
+}
+
+static void pick_step(int by) {
+    int n = pick_count(), to = (g_pick.cur + by + n) % n;
+    if (to == g_pick.cur) return;
+    g_pick.from = g_pick.cur, g_pick.cur = to, g_pick.dir = by, g_pick.moved = g_pick.step = ImGui::GetTime();
+    Costume c;
+    if (costumes_info(to, &c) && strcmp(g_settings.costume, c.id)) {  // ("Add a game" leaves her as she is)
+        snprintf(g_settings.costume, sizeof g_settings.costume, "%s", c.id);
+        g_pick.dirty = true;
     }
-    ImGui::Spacing();
-    ImGui::Spacing();
-    heading("Saves");
-    saves_section(sc);
-    {
-        RecompSavesStatus ss;
-        recomp_saves_status(&ss);
-        if (ss.phase != RECOMP_SAVES_OFF) {
-            ImGui::Spacing();
-            ImGui::Spacing();
-            heading("Save sync");
-            save_sync_section(sc, ss);
-        }
+}
+
+// Light fading out to nothing from the middle
+static void pick_light(ImDrawList *dl, ImVec2 c, float rx, float ry, ImU32 in, ImU32 out) {
+    const int n = 48;
+    ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+    dl->PrimReserve(n * 3, n + 1);
+    ImDrawIdx at = (ImDrawIdx)dl->_VtxCurrentIdx;
+    dl->PrimWriteVtx(c, uv, in);
+    for (int i = 0; i < n; i++) {
+        float a = i * 2 * IM_PI / n;
+        dl->PrimWriteVtx(ImVec2(c.x + cosf(a) * rx, c.y + sinf(a) * ry), uv, out);
     }
-    ImGui::Spacing();
-    ImGui::Spacing();
-    heading("Updates");  // (runtime/update.c)
-    {
-        UpdateInfo u;
-        char msg[300];
-        int st = update_state(&u, NULL, msg, sizeof msg);
-        bool on = g_settings.check_updates;
-        if (ImGui::Checkbox("Check for updates when PrimeRecomp starts", &on)) {
-            g_settings.check_updates = on;
-            settings_save();
-            if (on) update_check_start(false);
-        }
-        ImGui::TextDisabled("Asks GitHub for the latest release; nothing else is sent.");
-        ImGui::PushTextWrapPos(0);
-        if (st == UPD_CHECKING) ImGui::Text("Checking...");
-        else if (st == UPD_AVAILABLE) ImGui::TextColored(theme::accent, "%s is out: %s", tag_label(u.tag).c_str(), u.name);
-        else if (st == UPD_NONE && u.tag[0]) ImGui::Text("PrimeRecomp is up to date (the latest is %s).", tag_label(u.tag).c_str());
-        else if (st == UPD_FAILED) ImGui::TextColored(theme::warn, "%s", msg);
-        ImGui::PopTextWrapPos();
-        if (st != UPD_CHECKING && st != UPD_DOWNLOADING && st != UPD_INSTALLING) {
-            if (ImGui::Button("Check now")) update_check_start(true);
-            if (st == UPD_AVAILABLE) {
-                ImGui::SameLine();
-                if (ImGui::Button(u.installs ? "Update now" : "Open the download page")) {
-                    if (u.installs) update_install_start();
-                    else SDL_OpenURL(u.page);
-                }
+    for (int i = 0; i < n; i++)
+        dl->PrimWriteIdx(at), dl->PrimWriteIdx((ImDrawIdx)(at + 1 + i)),
+            dl->PrimWriteIdx((ImDrawIdx)(at + 1 + (i + 1) % n));
+}
+
+// A line of the picker's in the game's font (without its art: ours), centered on cx, no wider than `room`
+static float pick_text(ImDrawList *dl, float cx, float cap_y, float em, float room, ImU32 col, const char *t) {
+    float al = (col >> IM_COL32_A_SHIFT & 255) / 255.0f;
+    if (g_title) {
+        float w = art_text_w(t, em, 0), fit = w > room ? room / w : 1;
+        float cap = (g_art.cap_top - g_art.cap_bottom) / 32, y = cap_y + em * cap * (1 - fit) * 0.5f;
+        art_text(dl, cx - w * fit * 0.5f, y, em * fit, IM_COL32(0, 0, 0, (int)(200 * al)), t, 0, true);
+        art_text(dl, cx - w * fit * 0.5f, y, em * fit, col, t, 0, false);
+        return w * fit;
+    }
+    ImFont *f = g_font_small;
+    float px = em * 1.15f, w = f->CalcTextSizeA(px, FLT_MAX, 0, t).x, fit = w > room ? room / w : 1;
+    ImVec2 p(cx - w * fit * 0.5f, cap_y - px * 0.18f);
+    dl->AddText(f, px * fit, ImVec2(p.x + 1.5f, p.y + 1.5f), IM_COL32(0, 6, 14, (int)(200 * al)), t);
+    dl->AddText(f, px * fit, p, col, t);
+    return w * fit;
+}
+
+// What one of them is, its picture at an offset (sliding in or out)
+static void pick_draw(ImDrawList *dl, const PickPlace &pl, int i, float dx, float alpha) {
+    if (alpha <= 0.01f) return;
+    Costume c;
+    ImVec2 a(pl.cx - pl.w * 0.5f + dx, pl.top), b(pl.cx + pl.w * 0.5f + dx, pl.bottom);
+    if (costumes_info(i, &c)) costume_picture(c, dl, a, b, alpha);
+    else costume_disc(dl, ImVec2((a.x + b.x) * 0.5f, a.y + (b.y - a.y) * 0.54f), pl.w * 0.33f, alpha);
+}
+
+// The whole of it; busy: a panel in front has the input. True: open Settings > Costumes.
+static bool costume_picker(const PickPlace &pl, bool enabled) {
+    ImGuiIO &io = ImGui::GetIO();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    double now = ImGui::GetTime();
+    int n = pick_count(), chosen = costumes_index(g_settings.costume);
+    if (g_pick.cur < 0) g_pick.cur = chosen < 0 ? 0 : chosen;
+    if (g_pick.cur >= n) g_pick.cur = n - 1;
+    static int count;  // (a costume was added or its folder removed: on the chosen one again)
+    if (count && count != costumes_count() && g_pick.cur < costumes_count())
+        g_pick.cur = chosen < 0 ? 0 : chosen, g_pick.moved = -1;
+    count = costumes_count();
+
+    bool open = false;
+    bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+    if (enabled && !popup) {
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1) || ImGui::IsKeyPressed(ImGuiKey_Q)) pick_step(-1);
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1) || ImGui::IsKeyPressed(ImGuiKey_E)) pick_step(1);
+    }
+    // the plate with the name, and under it the game; the arrows at its ends
+    float ph = 62 * pl.k, py = pl.bottom + 4 * pl.k, aw = 58 * pl.k;
+    ImVec2 pa(pl.cx - pl.w * 0.5f + aw, py), pb(pl.cx + pl.w * 0.5f - aw, py + ph);
+    ImGui::BeginDisabled(!enabled);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0, 0, 0, 0));
+    bool hot[2];
+    for (int side = 0; side < 2; side++) {
+        ImGui::SetCursorScreenPos(ImVec2(side ? pb.x : pa.x - aw, pa.y - 6 * pl.k));
+        ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+        if (ImGui::InvisibleButton(side ? "##next costume" : "##costume before", ImVec2(aw, ph + 12 * pl.k)))
+            pick_step(side ? 1 : -1);
+        ImGui::PopItemFlag();
+        hot[side] = ImGui::IsItemHovered();
+    }
+    // Samus and the plate are one button. Up from the buttons gets there by hand, so that left and right along them
+    // don't end up here
+    ImGui::SetCursorScreenPos(ImVec2(pa.x, pl.top));
+    ImGui::PushItemFlag(ImGuiItemFlags_NoNav, !g_pick.focused);
+    bool clicked = ImGui::InvisibleButton("##costume", ImVec2(pb.x - pa.x, pb.y - pl.top), ImGuiButtonFlags_EnableNav);
+    ImGui::PopItemFlag();
+    ImGuiID id = ImGui::GetItemID();
+    bool hov = ImGui::IsItemHovered();
+    if (clicked) open = true;
+    if (g_pick.away && enabled) {  // (back from there)
+        g_pick.away = false, g_pick.focused = true;
+        g_pick.cur = chosen < 0 ? 0 : chosen, g_pick.moved = -1;
+        ImGui::SetFocusID(id, ImGui::GetCurrentWindow());
+    }
+    const ImGuiKey up[] = {ImGuiKey_GamepadDpadUp, ImGuiKey_UpArrow},
+                   down[] = {ImGuiKey_GamepadDpadDown, ImGuiKey_DownArrow},
+                   left[] = {ImGuiKey_GamepadDpadLeft, ImGuiKey_LeftArrow},
+                   right[] = {ImGuiKey_GamepadDpadRight, ImGuiKey_RightArrow};
+    auto pressed = [](const ImGuiKey (&k)[2]) { return ImGui::IsKeyPressed(k[0]) || ImGui::IsKeyPressed(k[1]); };
+    auto own = [&](const ImGuiKey(&k)[2], ImGuiID who) {
+        ImGui::SetKeyOwner(k[0], who), ImGui::SetKeyOwner(k[1], who);
+    };
+    ImGuiContext &g = *ImGui::GetCurrentContext();
+    bool here = g_pick.focused;
+    if (enabled && !popup) {
+        if (g_pick.focused) {
+            if (g.NavId != id && g.NavId) g_pick.focused = false;  // (the mouse took the cursor elsewhere)
+            if (pressed(left)) pick_step(-1);
+            if (pressed(right)) pick_step(1);
+            own(left, id), own(right, id), own(up, id), own(down, id);
+            // (without the title art the buttons are a list at the left: Up and Down go there too)
+            if (pressed(down) || (!g_title && pressed(up)) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+                g_pick.focused = false;
+                if (g_pick.row) ImGui::SetFocusID(g_pick.row, ImGui::GetCurrentWindow());
+                ImGui::SetNavCursorVisible(true);
+            }
+        } else if (g.NavId && g.NavId != id && g.NavWindow == ImGui::GetCurrentWindow()) {
+            g_pick.row = g.NavId;
+            const ImGuiKey(&go)[2] = g_title ? up : right;
+            own(go, id);
+            if (pressed(go)) {
+                g_pick.focused = true;
+                ImGui::SetFocusID(id, ImGui::GetCurrentWindow());
+                ImGui::SetNavCursorVisible(true);
             }
         }
+        if (io.MouseWheel != 0 && (hov || hot[0] || hot[1])) pick_step(io.MouseWheel > 0 ? -1 : 1);
     }
-    ImGui::Spacing();
-    ImGui::Spacing();
-    heading("About");
-    ImGui::PushTextWrapPos(0);
-    ImGui::Text("PrimeRecomp %s - Metroid Prime Remastered, recompiled to run natively on this computer.",
-                tag_label(LARECOMP_VERSION).c_str());
-    ImGui::TextDisabled("Built from your own copy of the game (Nintendo Switch, v1.0.0); nothing of the game is included.");
-    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor();
+    ImGui::EndDisabled();
+    if (g_pick.dirty && now - g_pick.step > 0.8) pick_save();
+
+    // her, in a red light; the one before slides out
+    bool lit = here || hov;
+    float t = g_pick.moved < 0 ? 1 : (float)((now - g_pick.moved) / 0.26), h = pl.bottom - pl.top;
+    if (t >= 1) t = 1, g_pick.moved = -1;
+    float e = 1 - (1 - t) * (1 - t) * (1 - t), far = pl.w * 0.30f;
+    ImVec2 mid(pl.cx, pl.top + h * 0.52f);
+    pick_light(dl, mid, pl.w * 0.72f, h * 0.60f, IM_COL32(150, 26, 6, lit ? 150 : 105), IM_COL32(150, 26, 6, 0));
+    pick_light(dl, ImVec2(pl.cx, pl.top + h * 0.34f), pl.w * 0.34f, h * 0.30f, IM_COL32(255, 96, 44, lit ? 96 : 66),
+               IM_COL32(255, 96, 44, 0));
+    if (t < 1) pick_draw(dl, pl, g_pick.from, -g_pick.dir * far * e, 1 - e);
+    pick_draw(dl, pl, g_pick.cur, g_pick.dir * far * (1 - e), e);
+    Costume c;
+    for (int by : {1, n - 1})  // (the ones beside it: read now, so they're there when they slide in)
+        if (costumes_info((g_pick.cur + by) % n, &c)) costume_picture(c, dl, mid, mid, 0);
+
+    // the plate
+    bool add = !costumes_info(g_pick.cur, &c);
+    const char *name = add ? "Add a game" : c.name, *game = add ? "Costumes from your own copies" : c.game;
+    if (g_title) {
+        if (lit) {
+            float m = ph * 0.54f;
+            art_slices(dl, ART_GLOW, ImVec2(pa.x - m, pa.y - m), ImVec2(pb.x + m, pb.y + m), IM_COL32_WHITE);
+            art_slices(dl, ART_FILL, pa, pb, IM_COL32_WHITE);
+        } else
+            dl->AddRectFilled(ImVec2(pa.x + ph * 0.1f, pa.y + ph * 0.1f), ImVec2(pb.x - ph * 0.1f, pb.y - ph * 0.1f),
+                              IM_COL32(10, 1, 0, 130));
+        art_slices(dl, lit ? ART_LIT : ART_FRAME, pa, pb, IM_COL32_WHITE);
+    } else {
+        theme::chamfer_fill(dl, pa, pb, ph * 0.26f, IM_COL32(4, 14, 24, 215));
+        theme::chamfer_line(dl, pa, pb, ph * 0.26f, theme::u32(theme::accent, lit ? 1 : 0.5f),
+                            (lit ? 2.2f : 1.4f) * pl.k);
+    }
+    float cap = g_title ? (g_art.cap_top - g_art.cap_bottom) / 32 : 0.72f, em = 33 * pl.k;
+    ImU32 warm = g_title ? IM_COL32(255, 156, 120, 255) : theme::u32(theme::accent);
+    pick_text(dl, pl.cx, (pa.y + pb.y - cap * em) * 0.5f, em, pb.x - pa.x - ph * 0.5f,
+              lit ? IM_COL32_WHITE : IM_COL32(236, 222, 214, 255), name);
+    bool pad = menu_uses_pad();
+    for (int side = 0; side < 2; side++) {
+        bool down_now = enabled && (side ? ImGui::IsKeyDown(ImGuiKey_GamepadR1) || ImGui::IsKeyDown(ImGuiKey_E)
+                                         : ImGui::IsKeyDown(ImGuiKey_GamepadL1) || ImGui::IsKeyDown(ImGuiKey_Q));
+        bool on = hot[side] || down_now;
+        float s = side ? 1 : -1, x = side ? pb.x : pa.x, cy = (pa.y + pb.y) * 0.5f, r = (on ? 15 : 13) * pl.k;
+        float nudge = here ? 3 * pl.k * (0.5f + 0.5f * sinf((float)now * 5)) : 0;
+        float tip = x + s * (38 * pl.k + nudge);
+        ImU32 col = on || here ? IM_COL32(255, 236, 222, 255) : warm;
+        dl->AddTriangleFilled(ImVec2(tip + s * 2 * pl.k, cy), ImVec2(tip - s * r * 1.25f, cy - r * 1.2f),
+                              ImVec2(tip - s * r * 1.25f, cy + r * 1.2f), IM_COL32(0, 0, 0, 120));
+        dl->AddTriangleFilled(ImVec2(tip, cy), ImVec2(tip - s * r * 1.2f, cy - r), ImVec2(tip - s * r * 1.2f, cy + r),
+                              col);
+        int fam = input_pad_family();
+        const char *key =
+            !pad ? (side ? "E" : "Q")
+                 : bind_pad_label(side ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, fam);
+        pick_text(dl, tip - s * r * 0.55f, pb.y + 13 * pl.k, 19 * pl.k, aw,
+                  on ? IM_COL32_WHITE : IM_COL32(190, 160, 148, 255), key);
+    }
+    // its game - or the disc being read, and for a while how that went
+    CostumeJob job;
+    costumes_job(&job);
+    static unsigned ended;
+    static double ended_at = -100;
+    static bool first = true;
+    if (first) ended = job.ended, first = false;
+    if (job.ended != ended) ended = job.ended, ended_at = now;
+    float ly = pb.y + 13 * pl.k, room = pl.w - 2 * aw - 8 * pl.k, sem = 24 * pl.k;
+    if (job.running) {
+        float bw = room * 0.5f;
+        costume_progress(dl, ImVec2(pl.cx - bw, ly + 1 * pl.k), ImVec2(pl.cx + bw, ly + 15 * pl.k), job.f, pl.k);
+        char line[440];
+        snprintf(line, sizeof line, "%s  %d%%", job.text, (int)(job.f * 100));
+        pick_text(dl, pl.cx, ly + 27 * pl.k, 21 * pl.k, pl.w, IM_COL32(236, 214, 200, 255), line);
+        return open;
+    }
+    pick_text(dl, pl.cx, ly, sem, room, IM_COL32(214, 196, 190, 255), game);
+    if (now - ended_at < 12 && job.text[0]) {
+        pick_text(dl, pl.cx, ly + 27 * pl.k, 21 * pl.k, pl.w,
+                  job.failed ? theme::u32(theme::warn) : IM_COL32(150, 235, 150, 255),
+                  job.failed ? "The disc didn't work: see Settings, Costumes" : job.text);
+        return open;
+    }
+    float dots = 15 * pl.k, x = pl.cx - (n - 1) * dots * 0.5f, dy = ly + 36 * pl.k;  // (which of how many)
+    for (int i = 0; i < n; i++, x += dots) {
+        bool at = i == g_pick.cur;
+        ImU32 col = at ? IM_COL32(255, 236, 222, 255) : (warm & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 120);
+        if (i == n - 1 && add) at = true;
+        dl->AddCircleFilled(ImVec2(x, dy), (at ? 4.2f : 3.2f) * pl.k, col, 16);
+    }
+    return open;
 }
 
 // Everything dimmed, a panel in front: a title, a progress bar (f: 0..1), a line under it and notes under that
@@ -1744,7 +1997,7 @@ extern "C" void launcher_run(const char *root) {
     if (status.empty()) load_background(), rt_note_copy();
     Page page = status.empty() ? MAIN : SETUP;
     if (was_package && !status.empty())
-        set_job("Game packages can't be used anymore", true, "PrimeRecomp takes the game's extracted exefs and romfs "
+        set_job("Game packages can't be used anymore", true, "Reprimed takes the game's extracted exefs and romfs "
                 "folders now: choose the folder that holds them, then Set up. Your saves and settings stay.");
     if (status == FILES_INCOMPLETE) set_failure(FAIL_MISSING, incomplete);  // (not set up by itself: it'd fail the same)
     if (*gamelib_failure() && !status.empty())  // (back from PLAY: the game code didn't load - issue #148)
@@ -1814,6 +2067,8 @@ extern "C" void launcher_run(const char *root) {
     }
     while (!play) {
         menu_apply_window_requests(win);  // (the Display tab's Fullscreen)
+        if (status.empty() && page == MAIN && !wait_shaders)
+            costumes_own_picture();  // (hers as the game has her: once)
         vk_preload_start();  // (on from the start, or just turned on in Settings: starts now, once)
         if (g_files_deleted) {  // (Settings > Prelaunch deleted them)
             g_files_deleted = false;
@@ -1828,7 +2083,7 @@ extern "C" void launcher_run(const char *root) {
             if (!io.WantTextInput && menu_key_event(&e, [](ImGuiKey k, bool down, void *) { ImGui::GetIO().AddKeyEvent(k, down); }, NULL))
                 continue;
             if (!launcher_pad_event(e)) ImGui_ImplSDL3_ProcessEvent(&e);
-            if (e.type == SDL_EVENT_QUIT) exit(0);
+            if (e.type == SDL_EVENT_QUIT) pick_save(), exit(0);
         }
         // extraction finished: re-check, load the background
         pthread_mutex_lock(&g_lock);
@@ -1845,6 +2100,7 @@ extern "C" void launcher_run(const char *root) {
             // one frame per refresh of the window's display: the swapchain presents without waiting (mailbox, for the
             // game's own pacing: device.c), so the start screen alone would draw as fast as the GPU goes
             static uint64_t next_frame;
+            display_rate_update(win);
             const SDL_DisplayMode *dm = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
             uint64_t period = (uint64_t)(1e9 / (dm && dm->refresh_rate > 1 ? dm->refresh_rate : 60.0f)), now = plat_now_ns();
             bool on_time = next_frame > now && next_frame - now <= period;  // (else late, or the rate changed: start over)
@@ -1859,9 +2115,10 @@ extern "C" void launcher_run(const char *root) {
             // controller is connected
             if (SDL_HasGamepad()) io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
             {   // (test) LARECOMP_LAUNCHER_KEYS=<frame>:<key>[,...]: a controller press at that start-screen frame,
-                // let go the frame after (key: up, down, left, right, a, b, l1, r1); or a keyboard key as SDL events
-                // (space, lalt, enter, esc: through the event loop, as typed)
-                static struct { long at; ImGuiKey k; int sc; } tk[32];
+                // let go the frame after (key: up, down, left, right, a, b, x, l1, r1); or a keyboard key as SDL events
+                // (space, lalt, enter, esc, del, kk - the letter K: through the event loop, as typed); m<x>x<y> moves
+                // the mouse there, click presses it, wup / wdown turn its wheel
+                static struct { long at; ImGuiKey k; int sc; char mouse; int x, y; } tk[32];
                 static int ntk = -1;
                 static long tframe;
                 static ImGuiKey held = ImGuiKey_None;
@@ -1879,14 +2136,20 @@ extern "C" void launcher_run(const char *root) {
                         char name[16] = "";
                         long at = 0;
                         if (sscanf(e, "%ld:%15[a-z0-9]", &at, name) == 2) {
+                            int x = 0, y = 0;
+                            char m = sscanf(name, "m%dx%d", &x, &y) == 2 ? 'm' : !strcmp(name, "click") ? 'c'
+                                     : !strcmp(name, "wup") ? 'u' : !strcmp(name, "wdown") ? 'd' : 0;
+                            if (m)
+                                tk[ntk].at = at, tk[ntk].k = ImGuiKey_None, tk[ntk].mouse = m, tk[ntk].x = x,
+                                tk[ntk++].y = y;
                             static const struct { const char *n; ImGuiKey k; } map[] = {
                                 {"up", ImGuiKey_GamepadDpadUp}, {"down", ImGuiKey_GamepadDpadDown},
                                 {"left", ImGuiKey_GamepadDpadLeft}, {"right", ImGuiKey_GamepadDpadRight},
                                 {"a", ImGuiKey_GamepadFaceDown}, {"b", ImGuiKey_GamepadFaceRight},
-                                {"l1", ImGuiKey_GamepadL1}, {"r1", ImGuiKey_GamepadR1}};
+                                {"l1", ImGuiKey_GamepadL1}, {"r1", ImGuiKey_GamepadR1}, {"x", ImGuiKey_GamepadFaceUp}};
                             static const struct { const char *n; int sc; } kmap[] = {
                                 {"space", SDL_SCANCODE_SPACE}, {"lalt", SDL_SCANCODE_LALT}, {"enter", SDL_SCANCODE_RETURN},
-                                {"esc", SDL_SCANCODE_ESCAPE}};
+                                {"esc", SDL_SCANCODE_ESCAPE}, {"del", SDL_SCANCODE_DELETE}, {"kk", SDL_SCANCODE_K}};
                             for (auto &m : map) if (!strcmp(name, m.n)) tk[ntk].at = at, tk[ntk].sc = 0, tk[ntk++].k = m.k;
                             for (auto &m : kmap) if (!strcmp(name, m.n)) tk[ntk].at = at, tk[ntk].k = ImGuiKey_None, tk[ntk++].sc = m.sc;
                         }
@@ -1897,9 +2160,14 @@ extern "C" void launcher_run(const char *root) {
                 tframe++;
                 if (held != ImGuiKey_None) io.AddKeyEvent(held, false), held = ImGuiKey_None;
                 if (held_sc) key_ev(held_sc, false), held_sc = 0;
+                static bool held_mouse;
+                if (held_mouse) io.AddMouseButtonEvent(0, false), held_mouse = false;
                 for (int i = 0; i < ntk; i++)
                     if (tk[i].at == tframe) {
-                        if (tk[i].sc) key_ev(tk[i].sc, true), held_sc = tk[i].sc;
+                        if (tk[i].mouse == 'm') io.AddMousePosEvent((float)tk[i].x, (float)tk[i].y);
+                        else if (tk[i].mouse == 'c') io.AddMouseButtonEvent(0, true), held_mouse = true;
+                        else if (tk[i].mouse) io.AddMouseWheelEvent(0, tk[i].mouse == 'u' ? 1 : -1);
+                        else if (tk[i].sc) key_ev(tk[i].sc, true), held_sc = tk[i].sc;
                         else io.AddKeyEvent(tk[i].k, true), held = tk[i].k;
                     }
                 if (ntk > 0) io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
@@ -1915,11 +2183,25 @@ extern "C" void launcher_run(const char *root) {
             // a tenth above the window's - the logo higher, room under it for the menu. In the picture the logo
             // reaches down to REMASTERED's bottom at 0.73 of its height.
             float mh = fminf(ds.y, ds.x * 9 / 16), mw = mh * 16 / 9, mx = (ds.x - mw) * 0.5f, my = -0.10f * mh;
+            // with Samus beside it (costume_picker): the logo and she are centered together, the picture further left
+            bool picks = page == MAIN && status.empty() && !busy && pick_there();
+            PickPlace pick = {ds.x * 0.80f, 0.42f * ds.y, 0.07f * ds.y, 0.66f * ds.y, s / 1.5f};
+            if (picks && g_title) {
+                mx = ds.x * 0.5f - 0.6156f * mw;
+                pick = {mx + 0.967f * mw, 0.225f * mw, -0.015f * mh, 0.625f * mh, mh / 1080};
+            }
             if (g_bg && g_title) {
                 ImU32 black = IM_COL32(0, 0, 0, 255), clear = IM_COL32(0, 0, 0, 0), dim = IM_COL32(0, 0, 0, 175);
                 bg->AddRectFilled(ImVec2(0, 0), ds, black);
                 bg->AddImage(BG_TEXID, ImVec2(mx, my), ImVec2(mx + mw, my + mh));
-                if (mx > 0.5f) {  // (its sides fade into the black)
+                if (picks) {  // (on behind her: its right end mirrored, as far as the logo isn't in it, into the black)
+                    float w = 0.15f * mw, x = mx + mw;
+                    bg->AddImage(BG_TEXID, ImVec2(x, my), ImVec2(x + w, my + mh), ImVec2(1, 0), ImVec2(0.85f, 1));
+                    bg->AddRectFilledMultiColor(ImVec2(x, 0), ImVec2(x + w, ds.y), clear, black, black, clear);
+                    if (mx > 0.5f)
+                        bg->AddRectFilledMultiColor(ImVec2(mx, 0), ImVec2(mx + mw * 0.06f, ds.y), black, clear, clear,
+                                                    black);
+                } else if (mx > 0.5f) {  // (its sides fade into the black)
                     float f = mw * 0.06f;
                     bg->AddRectFilledMultiColor(ImVec2(mx, 0), ImVec2(mx + f, ds.y), black, clear, clear, black);
                     bg->AddRectFilledMultiColor(ImVec2(mx + mw - f, 0), ImVec2(mx + mw, ds.y), clear, black, black, clear);
@@ -1963,19 +2245,19 @@ extern "C" void launcher_run(const char *root) {
             ImGui::SetCursorPos(ImVec2(x0, 120 * s));
             ImGui::PushFont(g_font_title);
             if (page == MAIN && g_title) {
-                // the logo is the title loop's; under its REMASTERED, RECOMPILED in the front end's lit brackets,
+                // the logo is the title loop's; under its REMASTERED, REPRIMED in the front end's lit brackets,
                 // spaced out as REMASTERED is
                 ImDrawList *dl = ImGui::GetWindowDrawList();
-                float th = 0.05f * mh, em = th * 0.5f, sp = em * 0.55f, tw = art_text_w("RECOMPILED", em, sp);
+                float th = 0.05f * mh, em = th * 0.5f, sp = em * 0.55f, tw = art_text_w("REPRIMED", em, sp);
                 float cx = mx + mw * 0.5f, ty = my + 0.745f * mh, pad = th * 1.1f;
                 ImVec2 a(cx - tw * 0.5f - pad, ty), b(cx + tw * 0.5f + pad, ty + th);
                 art_slices(dl, ART_FRAME, a, b, IM_COL32_WHITE);
                 art_slices(dl, ART_LIT, a, b, IM_COL32(255, 255, 255, 230));
                 float cy = ty + (th - (g_art.cap_top - g_art.cap_bottom) * em / 32) * 0.5f;
-                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(40, 4, 0, 200), "RECOMPILED", sp, true);
-                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(255, 156, 120, 255), "RECOMPILED", sp, false);
+                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(40, 4, 0, 200), "REPRIMED", sp, true);
+                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(255, 156, 120, 255), "REPRIMED", sp, false);
             } else if (page == MAIN) {  // (not behind the Settings / Game Files windows)
-                // METROID PRIME in brushed silver, REMASTERED in Samus's orange under it, a cyan rule, RECOMPILED in
+                // METROID PRIME in brushed silver, REMASTERED in Samus's orange under it, a cyan rule, REPRIMED in
                 // the visor's cyan
                 ImDrawList *dl = ImGui::GetWindowDrawList();
                 ImFont *f = ImGui::GetFont();
@@ -1991,7 +2273,7 @@ extern "C" void launcher_run(const char *root) {
                 dl->AddRectFilledMultiColor(ImVec2(p.x + 4 * s, ry), ImVec2(p.x + 4 * s + fmaxf(wr, tsz.x * 0.62f), ry + 2 * s),
                                             theme::u32(theme::accent, 0.9f), theme::u32(theme::accent, 0.0f),
                                             theme::u32(theme::accent, 0.0f), theme::u32(theme::accent, 0.9f));
-                text_spaced(dl, f, sub * 0.62f, ImVec2(p.x + 4 * s, ry + 8 * s), theme::u32(theme::accent), "RECOMPILED",
+                text_spaced(dl, f, sub * 0.62f, ImVec2(p.x + 4 * s, ry + 8 * s), theme::u32(theme::accent), "REPRIMED",
                             sub * 0.5f, 1.0f * s);
                 ImGui::Dummy(ImVec2(tsz.x, ry + 8 * s + sub - p.y));
             }
@@ -2012,7 +2294,7 @@ extern "C" void launcher_run(const char *root) {
                 bool upd_item = upd_s == UPD_AVAILABLE || (upd_s == UPD_FAILED && upd.tag[0]);
                 bool setup_item = !status.empty() || busy;
                 std::string upd_label = std::string("UPDATE TO ") + (upd.tag[0] == 'v' ? upd.tag + 1 : upd.tag);
-                // With the title loop: the items in a row under the logo, as the game's buttons, centred under it
+                // With the title loop: the items in a row under the logo, as the game's buttons, in the window's middle
                 // (narrowed to fit the window). Otherwise a list down the left.
                 std::vector<std::pair<ImVec2, ImVec2>> slots;
                 if (g_title) {
@@ -2020,28 +2302,27 @@ extern "C" void launcher_run(const char *root) {
                     if (upd_item) labels.push_back(upd_label.c_str());
                     labels.push_back("SETTINGS");
                     if (setup_item) labels.push_back("SET UP GAME FILES");
-                    labels.push_back("DISCORD");
-                    labels.push_back("BUY ME A COFFEE");
                     labels.push_back("QUIT");
                     float bh = 0.062f * mh, gap = bh * 0.32f, total = gap * (labels.size() - 1);
                     std::vector<float> w;
                     for (const char *l : labels)
                         w.push_back(fmaxf(bh * 3.6f, art_text_w(l, bh * 0.5f, bh * 0.03f) + bh * 1.5f)), total += w.back();
                     float fit = fminf(1.0f, fminf(ds.x, mw) * 0.92f / total);
-                    float x = mx + mw * 0.5f - total * fit * 0.5f, y = my + 0.865f * mh - bh * fit * 0.5f;
+                    float x = ds.x * 0.5f - total * fit * 0.5f, y = my + 0.865f * mh - bh * fit * 0.5f;
                     for (float wi : w)
                         slots.push_back({ImVec2(x, y), ImVec2(x + wi * fit, y + bh * fit)}), x += (wi + gap) * fit;
                 } else {  // the items close together, the block anchored where QUIT always was (the gap to the status
-                          // line stays). Above QUIT: PLAY, SETTINGS, DISCORD, BUY ME A COFFEE, and UPDATE / SET UP GAME
-                          // FILES when they're shown - closer together then, rather than the block up into the title
+                          // line stays). Above QUIT: PLAY, SETTINGS, and UPDATE / SET UP GAME FILES when they're shown -
+                          // closer together then, rather than the block up into the title
                     ImGui::PushFont(g_font_menu);
                     float h = ImGui::CalcTextSize("A").y, sp = ImGui::GetStyle().ItemSpacing.y;
                     ImGui::PopFont();
                     auto pitch = [&](float gap) { return h + 6 + gap * h + (gap >= 0 ? 2 : 1) * sp; };
-                    int above = 4 + upd_item + setup_item;
+                    int above = 2 + upd_item + setup_item;
                     // (the room under the title: four and a half items)
-                    float room = 4.5f * pitch(-0.18f), step = fminf(pitch(-0.18f), room / above);
-                    g_menu_gap = (step - h - 6 - sp) / h;  // (pitch() solved for the gap)
+                    float room = 4.5f * pitch(-0.18f), step = fminf(pitch(0.35f), room / above);
+                    g_menu_gap = (step - h - 6 - 2 * sp) / h;  // (pitch() solved for the gap)
+                    if (g_menu_gap < 0) g_menu_gap = fminf((step - h - 6 - sp) / h, -0.001f);
                     ImGui::SetCursorPosY(285 * s + 3 * pitch(0.35f) - above * step);
                 }
                 size_t slot = 0;
@@ -2113,35 +2394,29 @@ extern "C" void launcher_run(const char *root) {
                     if (g_refocus == SETUP) ImGui::SetKeyboardFocusHere(), g_refocus = MAIN;
                     if (item("SET UP GAME FILES", !busy)) page = SETUP;
                 }
-                if (item("DISCORD", true)) {  // (the project's server, as the README links it: chat and news)
-                    fprintf(stderr, "[launcher] opening the Discord invite\n");
-                    SDL_OpenURL(DISCORD_INVITE);
-                }
-                if (item("BUY ME A COFFEE", true)) {  // (supporting the project, as the README's badge links it)
-                    fprintf(stderr, "[launcher] opening Buy Me a Coffee\n");
-                    SDL_OpenURL(SUPPORT_URL);
-                }
-                if (item("QUIT", true)) exit(0);
+                if (item("QUIT", true)) pick_save(), exit(0);
                 g_menu_gap = 0.35f;
+                if (picks && costume_picker(pick, !wait_shaders && !updating)) {
+                    pick_save();
+                    g_tab_request_ext = 16;  // (Costumes)
+                    costumes_tab_cursor(g_pick.cur >= costumes_count());
+                    g_pick.away = true;
+                    page = SETTINGS;
+                }
                 ImGui::EndDisabled();
             } else if (page == SETTINGS) {
-                // the in-game menu's tabs (runtime/ui/menu.mm), in a window like the in-game one; tabs that need a
-                // loaded game say so
-                float sc = ds.y / 1080.0f, w = fminf(ds.x * 0.9f, 1500 * sc), h = ds.y - 2 * 18 * sc;  // (all the height: a slim margin)
-                ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetWindowPos(), ImVec2(ImGui::GetWindowPos().x + ds.x,
-                                                          ImGui::GetWindowPos().y + ds.y), IM_COL32(0, 0, 0, 110));
-                ImVec2 wp = ImGui::GetWindowPos();
-                ImGui::SetCursorScreenPos(ImVec2(wp.x + (ds.x - w) * 0.5f, wp.y + (ds.y - h) * 0.5f));
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));  // (menu_window_header draws the panel)
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(28 * sc, 24 * sc));
-                ImGui::BeginChild("##settings", ImVec2(w, h), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NavFlattened);
+                // the in-game menu (runtime/ui/menu.mm), over the whole screen; tabs that need a loaded game say so
+                float sc = ds.y / 1080.0f;
+                ImGui::SetCursorScreenPos(ImGui::GetWindowPos());
+                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));  // (menu_backdrop draws it)
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+                ImGui::BeginChild("##settings", ds, ImGuiChildFlags_AlwaysUseWindowPadding,
+                                  ImGuiWindowFlags_NavFlattened | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
                 ImGui::PopStyleVar();
                 ImGui::PopStyleColor();
                 ImGui::PushFont(g_font_small);
-                // the in-game menu's look: the frame, the title and a close X in the corner (B / Esc too)
-                bool back = menu_window_header(sc, g_font_menu);
                 bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);  // (before the pages run, like the menu)
-                menu_tabs_draw(sc, g_font_small, g_font_menu, false, prelaunch_tab);
+                bool back = menu_tabs_draw(sc, g_font_small, g_font_menu, false, prelaunch_tab);  // (B / Esc too)
                 int cap_dev;
                 bind_capture_active(&cap_dev, NULL, NULL);
                 if (!popup && !typing && cap_dev < 0 && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
@@ -2152,43 +2427,24 @@ extern "C" void launcher_run(const char *root) {
                 if (back) {
                     bind_capture_cancel();
                     settings_save();
-                    page = MAIN, g_refocus = SETTINGS;
+                    page = MAIN, g_refocus = g_pick.away ? MAIN : SETTINGS;
                 }
             } else {
-                // SETUP: the game files, in a window like Settings (option rows: runtime/ui/option_rows.h) - choose the
+                // SETUP: the game files, over the whole screen like Settings (option rows: runtime/ui/option_rows.h) - choose the
                 // folder with the game files, set up; once set up, delete. Each row's explanation on the right.
-                float sc = ds.y / 1080.0f, w = fminf(ds.x * 0.9f, 1500 * sc), h = ds.y - 2 * 18 * sc;
-                ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetWindowPos(), ImVec2(ImGui::GetWindowPos().x + ds.x,
-                                                          ImGui::GetWindowPos().y + ds.y), IM_COL32(0, 0, 0, 110));
-                ImVec2 wp = ImGui::GetWindowPos();
-                ImGui::SetCursorScreenPos(ImVec2(wp.x + (ds.x - w) * 0.5f, wp.y + (ds.y - h) * 0.5f));
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, theme::panel);
-                ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 14 * sc);
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(28 * sc, 24 * sc));
-                ImGui::BeginChild("##setup", ImVec2(w, h), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NavFlattened);
-                ImGui::PopStyleVar(2);
-                ImGui::PopStyleColor();
+                float sc = ds.y / 1080.0f;
+                ImGui::SetCursorScreenPos(ImGui::GetWindowPos());
+                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+                ImGui::BeginChild("##setup", ds, ImGuiChildFlags_AlwaysUseWindowPadding,
+                                  ImGuiWindowFlags_NavFlattened | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                ImGui::PopStyleVar();
                 ImGui::PushFont(g_font_small);
-                ImGui::PushFont(g_font_menu);
-                ImGui::TextColored(theme::heading, "Game Files");
-                ImGui::PopFont();
-                bool back = false;
-                if (!busy) {  // close: the drawn X in the corner, as Settings (B / Esc too)
-                    float bx = 44 * sc;
-                    ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - bx);
-                    ImVec2 p = ImGui::GetCursorScreenPos();
-                    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0, 0, 0, 0));
-                    back = ImGui::InvisibleButton("##close", ImVec2(bx, bx), ImGuiButtonFlags_EnableNav);
-                    ImGui::PopStyleColor();
-                    bool hot = ImGui::IsItemHovered() || ImGui::IsItemFocused();
-                    ImU32 col = hot ? theme::u32(theme::accent) : theme::u32(theme::text);
-                    float m = bx * 0.3f, t = (hot ? 3.0f : 2.4f) * sc * 1.5f;
-                    ImDrawList *dl = ImGui::GetWindowDrawList();
-                    if (hot) dl->AddRectFilled(p, ImVec2(p.x + bx, p.y + bx), IM_COL32(255, 255, 255, 20), 8 * sc);
-                    dl->AddLine(ImVec2(p.x + m, p.y + m), ImVec2(p.x + bx - m, p.y + bx - m), col, t);
-                    dl->AddLine(ImVec2(p.x + bx - m, p.y + m), ImVec2(p.x + m, p.y + bx - m), col, t);
-                }
-                ImGui::Spacing();
+                ImVec2 pa, ps;
+                bool back = menu_page_frame(sc, g_font_menu, "Game files", !busy, &pa, &ps);
+                ImGui::SetCursorScreenPos(pa);
+                ImGui::BeginChild("##files", ps, ImGuiChildFlags_None, ImGuiWindowFlags_NavFlattened);
+                ImGui::PopStyleColor();
 
                 pthread_mutex_lock(&g_lock);
                 std::string src = g_src, job = g_job, job_hint = g_job_hint;
@@ -2211,22 +2467,22 @@ extern "C" void launcher_run(const char *root) {
                 };
                 bool src_pkg = !src.empty() && !is_dir(src);  // (a package chosen, not a folder)
                 std::string src_d = "The folder with your own game folders (exefs/romfs) of Metroid Prime Remastered for "
-                                    "Nintendo Switch, version 1.0.0. The game isn't included with PrimeRecomp.";
+                                    "Nintendo Switch, version 1.0.0. The game isn't included with Reprimed.";
                 std::string pkg_d = "Or your own game package (.nup) of Metroid Prime Remastered for Nintendo Switch, "
                                     "version 1.0.0: the game files are unpacked from it.";
                 if (!src.empty()) (src_pkg ? pkg_d : src_d) += "\n\nChosen: " + src;
                 // the step that's running / its result, under the rows and in the Set up row's explanation
                 const std::string &job_line = job;
-                std::string ex_d = "Copies the game files PrimeRecomp needs and recompiles the game from them. This only "
+                std::string ex_d = "Copies the game files Reprimed needs and builds the game from them. This only "
                                    "needs to be done once and may take a while. Your own files aren't changed.";
                 if (src.empty() && !g_earlier.empty())
-                    ex_d = "Uses the game files of your earlier copy of PrimeRecomp, in " + g_earlier + " (that copy stays "
+                    ex_d = "Uses the game files of your earlier copy of Reprimed, in " + g_earlier + " (that copy stays "
                            "as it is), and brings over its saves and settings.";
                 else if (src.empty() && status == FILES_INCOMPLETE)
                     ex_d = "Choose your game files folder above first: some of the game's files are missing from "
-                           "PrimeRecomp's copy.";
+                           "Reprimed's copy.";
                 else if (src.empty() && check_copied_files(g_root).empty())
-                    ex_d = "Recompiles the game for this version of PrimeRecomp. Your game files and saves stay as they are.";
+                    ex_d = "Builds the game again for this version of Reprimed. Your game files and saves stay as they are.";
                 if (!job.empty()) ex_d += "\n\n" + job + (job_hint.empty() ? "" : ".\n" + job_hint);
 
                 // the controller's cursor starts on the first row (not the X), a few frames while the window lays out
@@ -2236,31 +2492,31 @@ extern "C" void launcher_run(const char *root) {
                 auto first_row = [&] {
                     if (focus_first > 0 && focus_first--) ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
                 };
-                opt_begin("##files", sc);
+                opt_begin("##files", ImGui::GetFontSize() / 34);
                 if (!ready) {
                     opt_section("Your copy of the game");
                     if (busy) opt_disable_next();
                     std::string folder_v = src_pkg ? "Choose..." : src_v, pkg_v = src_pkg ? src_v : "Choose...";
-                    if (opt_action("Game files folder", folder_v.c_str(), src_d.c_str(), true))
+                    if (opt_action("Game files folder", folder_v.c_str(), src_d.c_str()))
                         SDL_ShowOpenFolderDialog(picked, NULL, win, NULL, false);
                     check_left_of_value(folder_v);
                     first_row();
                     if (busy) opt_disable_next();
                     static const SDL_DialogFileFilter nup_filter[] = {{"Switch game package (.nup)", "nup"}};
-                    if (opt_action("Game package (.nup)", pkg_v.c_str(), pkg_d.c_str(), true))
+                    if (opt_action("Game package (.nup)", pkg_v.c_str(), pkg_d.c_str()))
                         SDL_ShowOpenFileDialog(picked, NULL, win, nup_filter, 1, NULL, false);
                     check_left_of_value(pkg_v);
                     opt_section("Set up");
                     if (busy) opt_disable_next();
                     if (opt_toggle("Use all processor cores", &g_settings.setup_all_cores, true,
-                                   "Recompiles on every core of your processor, so setup finishes sooner.\n\nTurn it off "
+                                   "Builds on every core of your processor, so setup finishes sooner.\n\nTurn it off "
                                    "if setup fails, or your PC freezes or restarts during it: half the cores, slower but "
                                    "easier on the processor."))
                         settings_save();
                     if (busy || (src.empty() && g_earlier.empty() &&
                                  (!check_copied_files(g_root).empty() || status == FILES_INCOMPLETE)))
                         opt_disable_next();
-                    if (opt_action("Set up game files", busy ? "Working..." : "", ex_d.c_str(), true)) {
+                    if (opt_action("Set up game files", busy ? "Working..." : "", ex_d.c_str())) {
                         pthread_mutex_lock(&g_lock);
                         g_busy = true;
                         pthread_mutex_unlock(&g_lock);
@@ -2270,29 +2526,29 @@ extern "C" void launcher_run(const char *root) {
                     }
                     files_gb = -1;  // (re-measured after a setup)
                 } else {
-                    // DELETE: frees PrimeRecomp's copy (runtime/paths.c removes only what the setup made, only inside
+                    // DELETE: frees Reprimed's copy (runtime/paths.c removes only what the setup made, only inside
                     // the data root). Saves, settings and the user's own files stay.
                     if (files_gb < 0) files_gb = rt_game_files_size(g_root.c_str()) / 1e9;
                     char gb[32];
                     snprintf(gb, sizeof gb, "%.1f GB", files_gb);
                     opt_section("Game files");
                     if (!g_confirm_delete) {
-                        if (opt_action("Delete game files", gb, "Frees the space PrimeRecomp's copy of the game files takes. "
+                        if (opt_action("Delete game files", gb, "Frees the space Reprimed's copy of the game files takes. "
                                        "Saves and settings are kept, and your own game files aren't touched: you can "
-                                       "set the game files up again from them.", true))
+                                       "set the game files up again from them."))
                             g_confirm_delete = true;
                         first_row();
                     } else {
-                        if (opt_action("Yes, delete them", gb, "Deletes the extracted game files now.", true)) {
+                        if (opt_action("Yes, delete them", gb, "Deletes the extracted game files now.")) {
                             bool ok = rt_remove_game_files(g_root.c_str());
                             status = check_game_files(g_root);
                             if (ok) set_job("Game files deleted.");
-                            else set_job("Couldn't delete the game files", true, "They aren't in PrimeRecomp's data folder, "
+                            else set_job("Couldn't delete the game files", true, "They aren't in Reprimed's data folder, "
                                          "so they were left alone.");
                             if (!status.empty()) bg_close(), g_bg = 0, g_title = false;
                             g_confirm_delete = false, files_gb = -1;
                         }
-                        if (opt_action("Cancel", "", "Keeps the game files.", true)) g_confirm_delete = false;
+                        if (opt_action("Cancel", "", "Keeps the game files.")) g_confirm_delete = false;
                     }
                 }
                 if (!job_line.empty()) {  // the current step / result
@@ -2310,6 +2566,7 @@ extern "C" void launcher_run(const char *root) {
                 else if (!busy && !typing && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
                                               ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
                     back = true;
+                ImGui::EndChild();
                 ImGui::PopFont();
                 ImGui::EndChild();
                 if (back && !busy) {
@@ -2323,10 +2580,10 @@ extern "C" void launcher_run(const char *root) {
                     // (while the game code is built: what's happening, on whose files - runtime/gamebuild.c)
                     bool recompiling = g_build_frac >= 0;
                     int kind = test_busy ? SETUP_NEW : (int)g_setup_kind;
-                    const char *title = recompiling ? (kind == SETUP_NEW ? "Recompiling the game" : "Updating the game")
+                    const char *title = recompiling ? (kind == SETUP_NEW ? "Building the game" : "Updating the game")
                                         : kind == SETUP_EARLIER ? "Bringing over your game files" : "Setting up the game files";
                     const char *notes[] = {
-                        !recompiling ? "From your earlier copy of PrimeRecomp, which stays as it is."
+                        !recompiling ? "From your earlier copy of Reprimed, which stays as it is."
                         : kind == SETUP_NEW ? "This only needs to be done once and may take a while."
                                             : "Once for this version; it may take a while. Your game files and saves stay."};
                     char line[200];
@@ -2339,7 +2596,7 @@ extern "C" void launcher_run(const char *root) {
             // status (lower left) and version (lower right) - not under the Settings / Game Files windows
             if (page == MAIN && g_title) {  // (in Deface, within the picture's width)
                 ImDrawList *dl = ImGui::GetWindowDrawList();
-                float l = fmaxf(mx, 0.0f) + mw * 0.045f, r = fminf(mx + mw, ds.x) - mw * 0.045f;
+                float left = (ds.x - mw) * 0.5f, l = left + mw * 0.045f, r = left + mw - mw * 0.045f;
                 float em = 0.032f * mh, ch = (g_art.cap_top - g_art.cap_bottom) * em / 32;
                 float y1 = ds.y - 0.115f * mh, y2 = y1 + ch * 2.1f;  // (the two lines' capitals' tops)
                 auto line = [&](float x, float y, float size, ImU32 col, const char *t) {
@@ -2362,10 +2619,10 @@ extern "C" void launcher_run(const char *root) {
                 bool sync_warn;
                 if (const char *t = save_sync_line(&sync_warn))  // (above them: save sync, while it's on)
                     line(l, y1 - ch * 2.1f, em, sync_warn ? theme::u32(theme::warn) : IM_COL32(214, 196, 190, 255), t);
-                std::string ver = tag_label(LARECOMP_VERSION);  // PrimeRecomp's version, larger, on the first line's baseline
-                float vem = em * 1.5f, vw = art_text_w(ver.c_str(), vem, 0), nw = art_text_w("PrimeRecomp", em, 0);
+                std::string ver = tag_label(LARECOMP_VERSION);  // Reprimed's version, larger, on the first line's baseline
+                float vem = em * 1.5f, vw = art_text_w(ver.c_str(), vem, 0), nw = art_text_w("Reprimed", em, 0);
                 line(r - vw, y1 + ch - ch * 1.5f, vem, IM_COL32(255, 255, 255, 255), ver.c_str());
-                line(r - nw, y2, em, IM_COL32(255, 156, 120, 255), "PrimeRecomp");
+                line(r - nw, y2, em, IM_COL32(255, 156, 120, 255), "Reprimed");
             } else if (page == MAIN) {
             ImGui::PushFont(g_font_small);
             bool sync_warn;
@@ -2396,7 +2653,7 @@ extern "C" void launcher_run(const char *root) {
                 ImGui::GetWindowDrawList()->AddText(ImVec2(ImGui::GetWindowPos().x + 20 * s, ImGui::GetWindowPos().y + 16 * s),
                                                     IM_COL32(255, 255, 255, 255), b ? b + 1 : f);
             }
-            {  // PrimeRecomp and the build (lower right), on the shadow banner from the right
+            {  // Reprimed and the build (lower right), on the shadow banner from the right
                 ImDrawList *dl = ImGui::GetWindowDrawList();
                 ImFont *font = ImGui::GetFont();
                 float fs = ImGui::GetFontSize(), right = ImGui::GetWindowPos().x + ds.x - 60 * s;
@@ -2408,7 +2665,7 @@ extern "C" void launcher_run(const char *root) {
                 float vs = fs * 1.4f, y = ImGui::GetWindowPos().y + ds.y - 134 * s;
                 ImVec2 vsz = font->CalcTextSizeA(vs, FLT_MAX, 0, ver.c_str());
                 text(ImVec2(right - vsz.x, y), vs, IM_COL32(255, 255, 255, 255), ver.c_str());
-                const char *name = "PrimeRecomp";
+                const char *name = "Reprimed";
                 ImVec2 nsz = font->CalcTextSizeA(fs, FLT_MAX, 0, name);
                 text(ImVec2(right - nsz.x, y + vsz.y + 2 * s), fs, theme::u32(theme::accent), name);
             }
@@ -2473,6 +2730,7 @@ extern "C" void launcher_run(const char *root) {
     // play: hand the window to the game
     settings_save();
     bg_close();
+    costume_pictures_end();
     vk_imgui_backend_shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext(ctx);

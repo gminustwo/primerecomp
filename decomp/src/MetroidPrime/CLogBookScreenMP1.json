@@ -1,0 +1,17 @@
+{
+  "functions": {"_ZN4rstl4sortINS_16pointer_iteratorIN17CLogBookScreenMP110SScanEntryENS_6vectorIS3_NS_17rmemory_allocatorEEES5_EEN12_GLOBAL__N_114CScanEntryLessEEEvT_SA_RKT0_": ["0xe6c020", 960]},
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZZN17CLogBookScreenMP129InitializeFrameScreenSpecificER13CStateManagerE15skLogBookLights": "0x4b2be18",
+    "_ZGVZN17CLogBookScreenMP129InitializeFrameScreenSpecificER13CStateManagerE15skLogBookLights": "0x4b2be28"
+  },
+  "dead": {
+    "_ZN17CLogBookScreenMP119InitializeRightMenuEv": [
+      ["0x174", "0x224", "the optional was made empty right before: nothing in it"],
+      ["0x278", "0x280", "the optional was made empty right before: nothing in it"],
+      ["0x290", "0x310", "the optional was made empty right before: nothing in it"]
+    ]
+  }
+}

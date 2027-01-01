@@ -8,8 +8,10 @@
 // on, registers cleared before each run. Memory is the guest's at its own addresses: main is at MAIN_BASE (region 0,
 // also the address space's start: region 3), the heap at HEAP_BASE (1), the alias region at ALIAS_BASE (2) - what
 // GetInfo tells the game. A cheat that writes main's code can't run here: that code is compiled ahead of time (its
-// bytes in memory are only the original's); such cheats and those with opcodes the VM doesn't run (0xC.. and 0xF..
-// extensions) are listed but can't be switched on. Switches are kept by "<mod>/<cheat name>" (cheats_on).
+// bytes in memory are only the original's). An address in main is the console's own program's: with the decompiled one
+// running it is translated (main_at below). Cheats that write code, those with a place that can't be found and those
+// with opcodes the VM doesn't run (0xC.. and 0xF.. extensions) are listed but can't be switched on. Switches are kept
+// by "<mod>/<cheat name>" (cheats_on).
 #include "atmocheats.h"
 
 #include <ctype.h>
@@ -38,13 +40,18 @@ static int g_n;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;  // (the list: the menu's thread loads / switches, the game's runs)
 static char g_file[32];  // "<build id>.txt"
 
+static bool main_path(char *path, size_t size) {  // the player's own main: the exefs folder beside the romfs one
+    snprintf(path, size, "%s", g_romfs_dir);
+    size_t l = strlen(path);
+    if (l < 5 || strcmp(path + l - 5, "romfs")) return false;
+    snprintf(path + l - 5, size - (l - 5), "exefs/main");
+    return true;
+}
+
 const char *atmo_cheats_file(void) {
     if (g_file[0] || !g_romfs_dir) return g_file;
-    char path[1100];  // (the exefs folder beside the romfs one: exefs/main's NSO header, the build id at 0x40)
-    snprintf(path, sizeof path, "%s", g_romfs_dir);
-    size_t l = strlen(path);
-    if (l < 5 || strcmp(path + l - 5, "romfs")) return g_file;
-    memcpy(path + l - 5, "exefs/main", 11);
+    char path[1100];  // (its NSO header, the build id at 0x40)
+    if (!main_path(path, sizeof path)) return g_file;
     FILE *f = fopen(path, "rb");
     uint8_t head[0x48];
     if (f && fread(head, 1, sizeof head, f) == sizeof head && !memcmp(head, "NSO0", 4)) {
@@ -58,6 +65,94 @@ const char *atmo_cheats_file(void) {
 static const Module *main_module(void) {
     for (int i = 0; i < g_nmodules; i++) if (!strcmp(g_modules[i].name, "main")) return &g_modules[i];
     return NULL;
+}
+
+// ---- the original program's addresses
+// Cheat files name places in the console's own main. The program built from decomp/ has the same variables at other
+// addresses, so there a place is looked up by name: the variable it's in, from the symbol table of the player's own
+// main, then that variable in the running program. A place in no named variable can't be found: such a cheat can't run.
+typedef struct {
+    uint64_t at, size, ours;  // (ours: its address in the running program, once looked up; 1 = it has none)
+    const char *name;
+} Variable;
+static struct {
+    Variable *v;
+    int n;
+    uint64_t text_off, text_size;
+    bool read;
+} g_original;
+
+static int by_address(const void *a, const void *b) {
+    uint64_t x = ((const Variable *)a)->at, y = ((const Variable *)b)->at;
+    return x < y ? -1 : x > y;
+}
+
+static void read_original(void) {
+    if (g_original.read) return;
+    g_original.read = true;
+    char path[1100];
+    uint64_t size = 0, sym = 0, str = 0, hash = 0;
+    uint32_t seg[3][3];
+    uint8_t *im = g_romfs_dir && main_path(path, sizeof path) ? loader_nso_image(path, &size, seg) : NULL;
+    if (!im) return;
+    g_original.text_off = seg[0][1], g_original.text_size = seg[0][2];
+    uint32_t mod;
+    int32_t rel;
+    memcpy(&mod, im + 4, 4);
+    if ((uint64_t)mod + 8 > size) { free(im); return; }
+    memcpy(&rel, im + mod + 4, 4);
+    for (uint64_t d = (uint64_t)((int64_t)mod + rel); d + 16 <= size; d += 16) {
+        uint64_t tag, val;
+        memcpy(&tag, im + d, 8);
+        memcpy(&val, im + d + 8, 8);
+        if (!tag) break;
+        if (tag == 4) hash = val;
+        else if (tag == 5) str = val;
+        else if (tag == 6) sym = val;
+    }
+    uint32_t n = 0;
+    if (hash && hash + 8 <= size) memcpy(&n, im + hash + 4, 4);
+    if (!sym || !str || !n || sym + 24ull * n > size) { free(im); return; }
+    g_original.v = calloc(n, sizeof *g_original.v);
+    for (uint32_t i = 1; i < n && g_original.v; i++) {  // (im stays: the names are in it)
+        const uint8_t *s = im + sym + 24ull * i;
+        uint32_t name;
+        uint16_t section;
+        Variable v = {0};
+        memcpy(&name, s, 4);
+        memcpy(&section, s + 6, 2);
+        memcpy(&v.at, s + 8, 8);
+        memcpy(&v.size, s + 16, 8);
+        if (!section || (s[4] & 0xF) != 1 || !v.size || str + name >= size) continue;
+        v.name = (const char *)im + str + name;
+        g_original.v[g_original.n++] = v;
+    }
+    if (g_original.v) qsort(g_original.v, (size_t)g_original.n, sizeof *g_original.v, by_address);
+}
+
+static uint64_t main_at(uint64_t off) {  // where main + off is in the running program; 0: nowhere
+    if (!loader_decompiled()) return MAIN_BASE + off;
+    read_original();
+    int lo = 0, hi = g_original.n;
+    while (lo < hi) {
+        int mid = (lo + hi) / 2;
+        if (g_original.v[mid].at <= off) lo = mid + 1;
+        else hi = mid;
+    }
+    if (!lo) return 0;
+    Variable *v = &g_original.v[lo - 1];
+    if (off >= v->at + v->size) return 0;
+    if (!v->ours && !(v->ours = loader_find_symbol(v->name))) v->ours = 1;
+    return v->ours == 1 ? 0 : v->ours + (off - v->at);
+}
+
+static bool in_code(uint64_t off) {  // main + off is the program's code
+    const Module *m = main_module();
+    if (loader_decompiled()) {
+        read_original();
+        return off >= g_original.text_off && off < g_original.text_off + g_original.text_size;
+    }
+    return m && off >= m->text_off && off < m->text_off + m->text_size;
 }
 
 // ---- opcodes (as dmnt_cheat_vm: the first word's top nibble the type, the next the width T)
@@ -82,7 +177,6 @@ static void classify(Cheat *c) {
     c->info.kind = c->n ? ATMO_DATA : ATMO_HEADING;
     if (!c->n) return;
 check:;
-    const Module *m = main_module();
     for (int i = 0; i < c->n;) {
         int len = op_len(c->words + i, c->n - i);
         uint32_t f = c->words[i];
@@ -103,12 +197,20 @@ check:;
             c->info.kind = ATMO_UNSUPPORTED;
             return;
         }
-        if (t == 0 && ((f >> 20) & 0xF) == 0 && m) {  // (a store into main: its code?)
-            uint64_t off = ((uint64_t)(f & 0xFF) << 32) | c->words[i + 1];
-            if (off >= m->text_off && off < m->text_off + m->text_size) {
+        // a place in main (region 0, or 3: the address space's start, where main is)
+        int reg = t == 0xA ? (f >> 4) & 0xF : (f >> 20) & 0xF, o = (f >> 8) & 0xF;
+        if ((reg == 0 || reg == 3) && (t <= 1 || (t == 5 && !((f >> 12) & 0xF)) || (t == 0xA && o >= 3))) {
+            uint64_t off = ((uint64_t)(f & (t == 0xA ? 0xF : 0xFF)) << 32) | (len > 1 ? c->words[i + 1] : 0);
+            if (t == 0 && in_code(off)) {  // (a store into its code)
                 snprintf(c->info.note, sizeof c->info.note, "it changes the game's code, which is compiled ahead of "
                          "time here");
                 c->info.kind = ATMO_CODE;
+                return;
+            }
+            if (!main_at(off)) {
+                snprintf(c->info.note, sizeof c->info.note, "it's made for the console's own program: main+%llX has no "
+                         "counterpart in the decompiled one", (unsigned long long)off);
+                c->info.kind = ATMO_UNSUPPORTED;
                 return;
             }
         }
@@ -125,6 +227,8 @@ static uint64_t region(int m) {
     default: return 0;
     }
 }
+
+static uint64_t place(int m, uint64_t off) { return m == 0 || m == 3 ? main_at(off) : region(m) + off; }
 
 static bool mem_ok(uint64_t a, int n) { return a >= GUEST_LO && a + (uint64_t)n <= GUEST_HI && a + (uint64_t)n > a; }
 
@@ -204,10 +308,10 @@ static void run(const Cheat *c, uint64_t keys) {
         uint64_t rel = ((uint64_t)(f & 0xFF) << 32) | (len > 1 ? w[i + 1] : 0), v;
         switch (t) {
         case 0:  // 0TMR00AA AAAAAAAA V..: a value at region M + A + register R
-            wr(region(x) + rel + r[y], width, width == 8 ? imm64(w + i + 2) : w[i + 2]);
+            wr(place(x, rel) + r[y], width, width == 8 ? imm64(w + i + 2) : w[i + 2]);
             break;
         case 1:  // 1TMC00AA AAAAAAAA V..: if (region M + A) <cond C> V
-            if (!rd(region(x) + rel, width, &v) || !compare(y, v, width == 8 ? imm64(w + i + 2) : w[i + 2])) {
+            if (!rd(place(x, rel), width, &v) || !compare(y, v, width == 8 ? imm64(w + i + 2) : w[i + 2])) {
                 i = skip(w, n, i + len, true);
                 continue;
             }
@@ -231,7 +335,7 @@ static void run(const Cheat *c, uint64_t keys) {
             r[y] = imm64(w + i + 1);
             break;
         case 5:  // 5TMRI0AA AAAAAAAA: R = [(I ? R : region M) + A]
-            if (!rd(z ? r[y] + rel : region(x) + rel, width, &v)) return;  // (a broken pointer chain: nothing more)
+            if (!rd(z ? r[y] + rel : place(x, rel), width, &v)) return;  // (a broken pointer chain: nothing more)
             r[y] = v;
             break;
         case 6: {  // 6T0RIor0 V V: V at R (+ register r); I: R += width
@@ -261,9 +365,9 @@ static void run(const Cheat *c, uint64_t keys) {
             case 0: a = r[y]; break;
             case 1: a = r[y] + r[m]; break;
             case 2: a = r[y] + imm; break;
-            case 3: a = region(m) + r[y]; break;
-            case 4: a = region(m) + imm; break;
-            default: a = region(m) + r[y] + imm; break;
+            case 3: a = place(m, 0) + r[y]; break;
+            case 4: a = place(m, imm); break;
+            default: a = place(m, imm) + r[y]; break;
             }
             wr(a, width, r[x]);
             if (z) r[y] += (uint64_t)width;

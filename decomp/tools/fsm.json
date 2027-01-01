@@ -1,0 +1,871 @@
+{
+ "SLdrFSMEditorFloatValueOperation": {
+  "0xc": [
+   "mVariable",
+   "uint"
+  ],
+  "0x10": [
+   "mOperation",
+   "uint"
+  ],
+  "0x14": "mValue"
+ },
+ "SLdrFSMEditorFloatVarOperation": {
+  "0xc": [
+   "mVariable",
+   "uint"
+  ],
+  "0x10": [
+   "mOperation",
+   "uint"
+  ],
+  "0x14": [
+   "mOtherVariable",
+   "uint"
+  ]
+ },
+ "SLdrFSMEditorFloatDataEnumOperation": {
+  "0xc": [
+   "mVariable",
+   "uint"
+  ],
+  "0x10": "mValue"
+ },
+ "SLdrFSMEditorStateDelayVar": {
+  "0xc": "mVariable"
+ },
+ "SLdrFSMEditorStateDelay": {
+  "0xc": [
+   "mDelay",
+   "float"
+  ]
+ },
+ "SLdrFSMEditorTriggerWithReal32Data": {
+  "0xc": "mValue"
+ },
+ "SLdrFSMEditorTriggerWithIntegerData": {
+  "0xc": "mValue"
+ },
+ "SLdrFSMEditorAutoVarFunction": {
+  "0xc": "mVariable"
+ },
+ "SLdrFSMEditorAutoVarRandomRange": {
+  "0xc": "mVariable",
+  "0x10": [
+   "mMin",
+   "float"
+  ],
+  "0x14": [
+   "mMax",
+   "float"
+  ],
+  "0x18": "mWhole"
+ },
+ "SLdrFSMEditorRandomRangeVar": {
+  "0xc": "mVariable",
+  "0x10": "mMinVariable",
+  "0x14": "mMaxVariable",
+  "0x18": "mWhole"
+ },
+ "SLdrFSMEditorGetDebugMenuValue": {
+  "0x28": "mVariable",
+  "0x2c": "mDefaultVariable"
+ },
+ "SLdrFSMEditorCycle": {
+  "0xc": "mEnter",
+  "0x10": "mCycle",
+  "0x14": "mExit",
+  "0x18": "mFaceDirection",
+  "0x1c": "mMirroring",
+  "0x20": "mBreakWhenOver"
+ },
+ "SLdrFSMEditorMasterSlaveCycle": {
+  "0xc": "mEnter",
+  "0x10": "mCycle",
+  "0x14": "mExit",
+  "0x18": "mSlaveEnter",
+  "0x1c": "mSlaveCycle",
+  "0x20": "mSlaveExit",
+  "0x24": "mFaceDirection",
+  "0x28": "mMirroring",
+  "0x2c": "mBreakWhenOver"
+ },
+ "SLdrFSMEditorPASCycle": {
+  "0xc": "mEnter",
+  "0x54": "mCycle",
+  "0x9c": "mExit",
+  "0xe4": "mFaceDirection",
+  "0xe8": "mMirroring",
+  "0xec": "mBreakWhenOver"
+ },
+ "SLdrFSMEditorPASMasterSlaveCycle": {
+  "0xc": "mEnter",
+  "0x54": "mCycle",
+  "0x9c": "mExit",
+  "0xe4": "mSlaveEnter",
+  "0x12c": "mSlaveCycle",
+  "0x174": "mSlaveExit",
+  "0x1bc": "mFaceDirection",
+  "0x1c0": "mMirroring",
+  "0x1c4": "mBreakWhenOver"
+ },
+ "SLdrFSMEditorForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mForward",
+  "0x14": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x18": "mMirroring",
+  "0x1c": "mUseAlternatives",
+  "0x1d": "mNeverLoop"
+ },
+ "SLdrFSMEditorMasterSlaveForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mForward",
+  "0x14": "mSlaveIdle",
+  "0x18": "mSlaveForward",
+  "0x1c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x20": "mMirroring",
+  "0x24": "mUseAlternatives",
+  "0x25": "mNeverLoop"
+ },
+ "SLdrFSMEditorPASForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mForward",
+  "0x9c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0xa0": "mMirroring",
+  "0xa4": "mUseAlternatives",
+  "0xa5": "mNeverLoop"
+ },
+ "SLdrFSMEditorPASMasterSlaveForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mForward",
+  "0x9c": "mSlaveIdle",
+  "0xe4": "mSlaveForward",
+  "0x12c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x130": "mMirroring",
+  "0x134": "mUseAlternatives",
+  "0x135": "mNeverLoop"
+ },
+ "SLdrFSMEditorTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mWalk",
+  "0x14": "mJog",
+  "0x18": "mRun",
+  "0x1c": "mSprint",
+  "0x20": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x24": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x28": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x2c": [
+   "mMinJogRate",
+   "float"
+  ],
+  "0x30": [
+   "mMaxJogRate",
+   "float"
+  ],
+  "0x34": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x38": [
+   "mMaxRunRate",
+   "float"
+  ],
+  "0x3c": [
+   "mMinSprintRate",
+   "float"
+  ],
+  "0x40": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x44": "mMirroring",
+  "0x48": "mUseAlternatives",
+  "0x49": "mScaleSpeed",
+  "0x4a": "mNeverLoop"
+ },
+ "SLdrFSMEditorMasterSlaveTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mWalk",
+  "0x14": "mJog",
+  "0x18": "mRun",
+  "0x1c": "mSprint",
+  "0x20": "mSlaveIdle",
+  "0x24": "mSlaveWalk",
+  "0x28": "mSlaveJog",
+  "0x2c": "mSlaveRun",
+  "0x30": "mSlaveSprint",
+  "0x34": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x38": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x3c": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x40": [
+   "mMinJogRate",
+   "float"
+  ],
+  "0x44": [
+   "mMaxJogRate",
+   "float"
+  ],
+  "0x48": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x4c": [
+   "mMaxRunRate",
+   "float"
+  ],
+  "0x50": [
+   "mMinSprintRate",
+   "float"
+  ],
+  "0x54": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x58": "mMirroring",
+  "0x5c": "mUseAlternatives",
+  "0x5d": "mScaleSpeed",
+  "0x5e": "mNeverLoop"
+ },
+ "SLdrFSMEditorPASTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mWalk",
+  "0x9c": "mJog",
+  "0xe4": "mRun",
+  "0x12c": "mSprint",
+  "0x174": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x178": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x17c": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x180": [
+   "mMinJogRate",
+   "float"
+  ],
+  "0x184": [
+   "mMaxJogRate",
+   "float"
+  ],
+  "0x188": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x18c": [
+   "mMaxRunRate",
+   "float"
+  ],
+  "0x190": [
+   "mMinSprintRate",
+   "float"
+  ],
+  "0x194": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x198": "mMirroring",
+  "0x19c": "mUseAlternatives",
+  "0x19d": "mScaleSpeed",
+  "0x19e": "mNeverLoop"
+ },
+ "SLdrFSMEditorPASMasterSlaveTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mWalk",
+  "0x9c": "mJog",
+  "0xe4": "mRun",
+  "0x12c": "mSprint",
+  "0x174": "mSlaveIdle",
+  "0x1bc": "mSlaveWalk",
+  "0x204": "mSlaveJog",
+  "0x24c": "mSlaveRun",
+  "0x294": "mSlaveSprint",
+  "0x2dc": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x2e0": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x2e4": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x2e8": [
+   "mMinJogRate",
+   "float"
+  ],
+  "0x2ec": [
+   "mMaxJogRate",
+   "float"
+  ],
+  "0x2f0": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x2f4": [
+   "mMaxRunRate",
+   "float"
+  ],
+  "0x2f8": [
+   "mMinSprintRate",
+   "float"
+  ],
+  "0x2fc": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x300": "mMirroring",
+  "0x304": "mUseAlternatives",
+  "0x305": "mScaleSpeed",
+  "0x306": "mNeverLoop"
+ },
+ "SLdrFSMEditorHalfCycleLocomotion": {
+  "0xc": "mIdleLeft",
+  "0x10": "mIdleRight",
+  "0x14": "mWalkLeft",
+  "0x18": "mWalkRight",
+  "0x1c": "mRunLeft",
+  "0x20": "mRunRight",
+  "0x24": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x28": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x2c": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x30": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x34": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x38": "mMirroring"
+ },
+ "SLdrFSMEditorMasterSlaveHalfCycleLocomotion": {
+  "0xc": "mIdleLeft",
+  "0x10": "mIdleRight",
+  "0x14": "mWalkLeft",
+  "0x18": "mWalkRight",
+  "0x1c": "mRunLeft",
+  "0x20": "mRunRight",
+  "0x24": "mSlaveIdleLeft",
+  "0x28": "mSlaveIdleRight",
+  "0x2c": "mSlaveWalkLeft",
+  "0x30": "mSlaveWalkRight",
+  "0x34": "mSlaveRunLeft",
+  "0x38": "mSlaveRunRight",
+  "0x3c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x40": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x44": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x48": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x4c": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x50": "mMirroring"
+ },
+ "SLdrFSMEditorPASHalfCycleLocomotion": {
+  "0xc": "mIdleLeft",
+  "0x54": "mIdleRight",
+  "0x9c": "mWalkLeft",
+  "0xe4": "mWalkRight",
+  "0x12c": "mRunLeft",
+  "0x174": "mRunRight",
+  "0x1bc": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x1c0": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x1c4": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x1c8": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x1cc": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x1d0": "mMirroring"
+ },
+ "SLdrFSMEditorPASMasterSlaveHalfCycleLocomotion": {
+  "0xc": "mIdleLeft",
+  "0x54": "mIdleRight",
+  "0x9c": "mWalkLeft",
+  "0xe4": "mWalkRight",
+  "0x12c": "mRunLeft",
+  "0x174": "mRunRight",
+  "0x1bc": "mSlaveIdleLeft",
+  "0x204": "mSlaveIdleRight",
+  "0x24c": "mSlaveWalkLeft",
+  "0x294": "mSlaveWalkRight",
+  "0x2dc": "mSlaveRunLeft",
+  "0x324": "mSlaveRunRight",
+  "0x36c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x370": [
+   "mMinWalkRate",
+   "float"
+  ],
+  "0x374": [
+   "mMaxWalkRate",
+   "float"
+  ],
+  "0x378": [
+   "mMinRunRate",
+   "float"
+  ],
+  "0x37c": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x380": "mMirroring"
+ },
+ "SLdrFSMEditorFlyerForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mForward",
+  "0x14": "mAscend",
+  "0x18": "mDescend",
+  "0x1c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x20": "mMirroring",
+  "0x24": "mUseAlternatives"
+ },
+ "SLdrFSMEditorMasterSlaveFlyerForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mForward",
+  "0x14": "mAscend",
+  "0x18": "mDescend",
+  "0x1c": "mSlaveIdle",
+  "0x20": "mSlaveForward",
+  "0x24": "mSlaveAscend",
+  "0x28": "mSlaveDescend",
+  "0x2c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x30": "mMirroring",
+  "0x34": "mUseAlternatives"
+ },
+ "SLdrFSMEditorPASFlyerForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mForward",
+  "0x9c": "mAscend",
+  "0xe4": "mDescend",
+  "0x12c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x130": "mMirroring",
+  "0x134": "mUseAlternatives"
+ },
+ "SLdrFSMEditorPASMasterSlaveFlyerForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mForward",
+  "0x9c": "mAscend",
+  "0xe4": "mDescend",
+  "0x12c": "mSlaveIdle",
+  "0x174": "mSlaveForward",
+  "0x1bc": "mSlaveAscend",
+  "0x204": "mSlaveDescend",
+  "0x24c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x250": "mMirroring",
+  "0x254": "mUseAlternatives"
+ },
+ "SLdrFSMEditorFlyerTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mSlow",
+  "0x14": "mMedium",
+  "0x18": "mFast",
+  "0x1c": "mAscend",
+  "0x20": "mDescend",
+  "0x24": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x28": [
+   "mMinSlowRate",
+   "float"
+  ],
+  "0x2c": [
+   "mMaxSlowRate",
+   "float"
+  ],
+  "0x30": [
+   "mMinMediumRate",
+   "float"
+  ],
+  "0x34": [
+   "mMaxMediumRate",
+   "float"
+  ],
+  "0x38": [
+   "mMinFastRate",
+   "float"
+  ],
+  "0x3c": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x40": "mMirroring",
+  "0x44": "mUseAlternatives"
+ },
+ "SLdrFSMEditorMasterSlaveFlyerTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x10": "mSlow",
+  "0x14": "mMedium",
+  "0x18": "mFast",
+  "0x1c": "mAscend",
+  "0x20": "mDescend",
+  "0x24": "mSlaveIdle",
+  "0x28": "mSlaveSlow",
+  "0x2c": "mSlaveMedium",
+  "0x30": "mSlaveFast",
+  "0x34": "mSlaveAscend",
+  "0x38": "mSlaveDescend",
+  "0x3c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x40": [
+   "mMinSlowRate",
+   "float"
+  ],
+  "0x44": [
+   "mMaxSlowRate",
+   "float"
+  ],
+  "0x48": [
+   "mMinMediumRate",
+   "float"
+  ],
+  "0x4c": [
+   "mMaxMediumRate",
+   "float"
+  ],
+  "0x50": [
+   "mMinFastRate",
+   "float"
+  ],
+  "0x54": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x58": "mMirroring",
+  "0x5c": "mUseAlternatives"
+ },
+ "SLdrFSMEditorPASFlyerTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mSlow",
+  "0x9c": "mMedium",
+  "0xe4": "mFast",
+  "0x12c": "mAscend",
+  "0x174": "mDescend",
+  "0x1bc": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x1c0": [
+   "mMinSlowRate",
+   "float"
+  ],
+  "0x1c4": [
+   "mMaxSlowRate",
+   "float"
+  ],
+  "0x1c8": [
+   "mMinMediumRate",
+   "float"
+  ],
+  "0x1cc": [
+   "mMaxMediumRate",
+   "float"
+  ],
+  "0x1d0": [
+   "mMinFastRate",
+   "float"
+  ],
+  "0x1d4": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x1d8": "mMirroring",
+  "0x1dc": "mUseAlternatives"
+ },
+ "SLdrFSMEditorPASMasterSlaveFlyerTimeScaledForwardLocomotion": {
+  "0xc": "mIdle",
+  "0x54": "mSlow",
+  "0x9c": "mMedium",
+  "0xe4": "mFast",
+  "0x12c": "mAscend",
+  "0x174": "mDescend",
+  "0x1bc": "mSlaveIdle",
+  "0x204": "mSlaveSlow",
+  "0x24c": "mSlaveMedium",
+  "0x294": "mSlaveFast",
+  "0x2dc": "mSlaveAscend",
+  "0x324": "mSlaveDescend",
+  "0x36c": [
+   "mMinSpeed",
+   "float"
+  ],
+  "0x370": [
+   "mMinSlowRate",
+   "float"
+  ],
+  "0x374": [
+   "mMaxSlowRate",
+   "float"
+  ],
+  "0x378": [
+   "mMinMediumRate",
+   "float"
+  ],
+  "0x37c": [
+   "mMaxMediumRate",
+   "float"
+  ],
+  "0x380": [
+   "mMinFastRate",
+   "float"
+  ],
+  "0x384": [
+   "mMinStateTime",
+   "float"
+  ],
+  "0x388": "mMirroring",
+  "0x38c": "mUseAlternatives"
+ },
+ "SLdrFSMEditorOneShot": {
+  "0xc": "mAnim",
+  "0x10": "mFaceDirection",
+  "0x14": "mMirroring"
+ },
+ "SLdrFSMEditorLooping": {
+  "0xc": "mAnim",
+  "0x10": "mFaceDirection",
+  "0x14": "mMirroring"
+ },
+ "SLdrFSMEditorPASOneShot": {
+  "0x54": "mFaceDirection",
+  "0x58": "mMirroring"
+ },
+ "SLdrFSMEditorPASLooping": {
+  "0x54": "mFaceDirection",
+  "0x58": "mMirroring"
+ },
+ "SLdrFSMEditorMasterSlaveOneShot": {
+  "0xc": "mAnim",
+  "0x10": "mSlaveAnim",
+  "0x14": "mFaceDirection",
+  "0x18": "mMirroring"
+ },
+ "SLdrFSMEditorMasterSlaveLooping": {
+  "0xc": "mAnim",
+  "0x10": "mSlaveAnim",
+  "0x14": "mFaceDirection",
+  "0x18": "mMirroring"
+ },
+ "SLdrFSMEditorPASMasterSlaveOneShot": {
+  "0xc": "mParameters",
+  "0x54": "mSlaveParameters",
+  "0x9c": "mFaceDirection",
+  "0xa0": "mMirroring"
+ },
+ "SLdrFSMEditorPASMasterSlaveLooping": {
+  "0xc": "mParameters",
+  "0x54": "mSlaveParameters",
+  "0x9c": "mFaceDirection",
+  "0xa0": "mMirroring"
+ },
+ "SLdrFSMEditorPASMasterSlaveOneShotWithPASEnum": {
+  "0x14": "mParameters",
+  "0x5c": "mSlaveParameters",
+  "0xa4": "mFaceDirection",
+  "0xa8": "mMirroring"
+ },
+ "SLdrFSMEditorPASMasterSlaveLoopingWithPASEnum": {
+  "0x14": "mParameters",
+  "0x5c": "mSlaveParameters",
+  "0xa4": "mFaceDirection",
+  "0xa8": "mMirroring"
+ },
+ "SLdrFSMEditorJump": {
+  "0xc": "mLaunch",
+  "0x10": "mArc",
+  "0x14": "mLoop",
+  "0x18": "mLand",
+  "0x1c": "mFaceDirectionLaunch",
+  "0x1d": "mFaceDirectionArc",
+  "0x1e": "mFaceDirectionLoop",
+  "0x1f": "mFaceDirectionLand",
+  "0x20": "mMirroringLaunch",
+  "0x24": "mMirroringArc",
+  "0x28": "mMirroringLoop",
+  "0x2c": "mMirroringLand"
+ },
+ "SLdrFSMEditorMasterSlaveJump": {
+  "0xc": "mLaunch",
+  "0x10": "mArc",
+  "0x14": "mLoop",
+  "0x18": "mLand",
+  "0x1c": "mSlaveLaunch",
+  "0x20": "mSlaveArc",
+  "0x24": "mSlaveLoop",
+  "0x28": "mSlaveLand",
+  "0x2c": "mFaceDirectionLaunch",
+  "0x2d": "mFaceDirectionArc",
+  "0x2e": "mFaceDirectionLoop",
+  "0x2f": "mFaceDirectionLand",
+  "0x30": "mMirroringLaunch",
+  "0x34": "mMirroringArc",
+  "0x38": "mMirroringLoop",
+  "0x3c": "mMirroringLand"
+ },
+ "SLdrFSMEditorPASJump": {
+  "0xc": "mLaunch",
+  "0x54": "mArc",
+  "0x9c": "mLoop",
+  "0xe4": "mLand",
+  "0x12c": "mFaceDirectionLaunch",
+  "0x12d": "mFaceDirectionArc",
+  "0x12e": "mFaceDirectionLoop",
+  "0x12f": "mFaceDirectionLand",
+  "0x130": "mMirroringLaunch",
+  "0x134": "mMirroringArc",
+  "0x138": "mMirroringLoop",
+  "0x13c": "mMirroringLand"
+ },
+ "SLdrFSMEditorPASMasterSlaveJump": {
+  "0xc": "mLaunch",
+  "0x54": "mArc",
+  "0x9c": "mLoop",
+  "0xe4": "mLand",
+  "0x12c": "mSlaveLaunch",
+  "0x174": "mSlaveArc",
+  "0x1bc": "mSlaveLoop",
+  "0x204": "mSlaveLand",
+  "0x24c": "mFaceDirectionLaunch",
+  "0x24d": "mFaceDirectionArc",
+  "0x24e": "mFaceDirectionLoop",
+  "0x24f": "mFaceDirectionLand",
+  "0x250": "mMirroringLaunch",
+  "0x254": "mMirroringArc",
+  "0x258": "mMirroringLoop",
+  "0x25c": "mMirroringLand"
+ },
+ "SLdrFSMEditorPASParkourJump": {
+  "0xc": "mGroundLaunch",
+  "0x54": "mGroundToWallArc",
+  "0x9c": "mGroundToWallLoop",
+  "0xe4": "mWallLand",
+  "0x12c": "mWallLaunch",
+  "0x174": "mWallToGroundArc",
+  "0x1bc": "mWallToGroundLoop",
+  "0x204": "mGroundLand",
+  "0x24c": "mWallToWallArc",
+  "0x294": "mWallToWallLoop",
+  "0x2dc": "mWallToWallInitialLaunch",
+  "0x324": "mWallToWallRepeatLaunch",
+  "0x36c": "mWallToWallLand"
+ },
+ "SLdrFSMEditorHasPASAnimation": {
+  "0x54": "mWeight"
+ },
+ "SLdrFSMEditorIsAnimActive": {
+  "0x54": "mWeight"
+ },
+ "SLdrFSMEditorUpdateGridXY": {
+  "0x54": "mWeight",
+  "0x58": "mVariableX",
+  "0x5c": "mVariableY"
+ },
+ "SLdrFSMEditorDirectUpdateGridXY": {
+  "0xc": "mAnim",
+  "0x10": "mVariableX",
+  "0x14": "mVariableY"
+ },
+ "SLdrFSMEditorPlayDirectAnim": {
+  "0xc": "mAnim",
+  "0x10": "mRate",
+  "0x14": "mLoop"
+ },
+ "SLdrFSMEditorStopDirectAnim": {
+  "0xc": "mAnim"
+ },
+ "SLdrFSMEditorPlayAnim": {
+  "0x54": "mRate",
+  "0x58": "mLoop"
+ },
+ "SLdrFSMEditorGetAnimationDuration": {
+  "0x54": "mWeight",
+  "0x58": "mVariable"
+ }
+}

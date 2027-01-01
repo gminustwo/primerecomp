@@ -1,0 +1,17 @@
+{
+  "seconds": 25,
+  "functions": {
+    "_ZNK18CParticleSceneNode17WriteSwooshCustomIN12_GLOBAL__N_113SSwooshVertexEEEvR13CDataStreamerRK25SSwooshParticleRenderDataRKT_jf": [
+      "0x2b6c70",
+      272
+    ],
+    "_ZNK18CParticleSceneNode11WriteSwooshIN12_GLOBAL__N_113SSwooshVertexEEEvR13CDataStreamerRK25SSwooshParticleRenderDataRKT_jf": [
+      "0x2b6d80",
+      716
+    ],
+    "_ZNK12_GLOBAL__N_116SSwooshEndSetter3SetEii": [
+      "0x2b70e0",
+      388
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZN8NFactionL12sNoResponsesE": "0x4592e40",
+    "_ZGVZN8NFaction20ConvertEnumToFactionENS_8EFactionEE10skFactions": "0x4592e08",
+    "_ZZN8NFaction20ConvertEnumToFactionENS_8EFactionEE10skFactions": "0x4592e50",
+    "_ZGVZN8NFaction6PlayerERK13CStateManagerE6skNone": "0x4592e10",
+    "_ZZN8NFaction6PlayerERK13CStateManagerE6skNone": "0x4592e78",
+    "_ZGVZN8NFaction10AllEnemyAIERK13CStateManagerE6skNone": "0x4592e18",
+    "_ZZN8NFaction10AllEnemyAIERK13CStateManagerE6skNone": "0x4592ee0",
+    "_ZGVZN8NFaction9AmbientAIERK13CStateManagerE6skNone": "0x4592e20",
+    "_ZZN8NFaction9AmbientAIERK13CStateManagerE6skNone": "0x4592f48",
+    "_ZGVZN8NFaction11GetFactionsERK19CStateManagerObjectRK10CEntityGOCE6skNone": "0x4592e28",
+    "_ZZN8NFaction11GetFactionsERK19CStateManagerObjectRK10CEntityGOCE6skNone": "0x4592fb0"
+  }
+}

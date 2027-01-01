@@ -1,0 +1,15 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_114CManagedBucketE": "0x209eca8"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_114CManagedBucketD0Ev": [
+      "0x3ce4a8",
+      36
+    ],
+    "_ZL10HasCacheIdPK10IAllocatorPv": [
+      "0x3cdcd0",
+      20
+    ]
+  }
+}

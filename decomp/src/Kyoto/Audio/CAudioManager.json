@@ -1,0 +1,40 @@
+{
+  "statics": {
+    "_ZL18sWantedMusicVolume": "0x20662c8",
+    "_ZL25sWantedSoundEffectsVolume": "0x20662cc",
+    "_ZL19sWantedSpeechVolume": "0x20662d0",
+    "_ZL12sMusicVolume": "0x20662d4",
+    "_ZL19sSoundEffectsVolume": "0x20662d8",
+    "_ZL13sSpeechVolume": "0x20662dc",
+    "_ZL13sDopplerScale": "0x20662e0",
+    "_ZL13sSpeedOfSound": "0x20662e4",
+    "_ZL17sVolumeCategories": "0x20662e8",
+    "_ZL12sk3DPanBlend": "0x2066230",
+    "_ZL20sNextSoundToObstruct": "0x454362c",
+    "_ZL16sListenerChanged": "0x4543630",
+    "_ZL15sListenerFrozen": "0x4543634",
+    "_ZL12sReverbKnown": "0x4543635",
+    "_ZL20sHasListenerPosition": "0x4543636",
+    "_ZL22sCameraPositionChanged": "0x4543637",
+    "_ZL10sInitCount": "0x4543638",
+    "_ZL17sListenerVelocity": "0x454363c",
+    "_ZL15sCameraPosition": "0x4543648",
+    "_ZL13sListenerArea": "0x4543654",
+    "_ZL14sReverbWeights": "0x4543668",
+    "_ZL9sEmitters": "0x4543678",
+    "_ZL9sListener": "0x45436a0",
+    "_ZL18sFlattenedListener": "0x45436d0",
+    "_ZL15sListenerReverb": "0x4543700"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "dead": {
+    "_ZN13CAudioManager19RegisterLeafEmitterEN13NAudioManager16EEmitterCategoryEjRK9CObjectIdRK12CTransform4ff": [
+      ["0x3ac", "0x440", "a list of the object that is just being made (count 0): nothing to move over"],
+      ["0x45c", "0x4f4", "a list of the object that is just being made (count 0): nothing to move over"],
+      ["0x53c", "0x550", "a list of the object that is just being made (count 0): nothing to move over"],
+      ["0x574", "0x5a8", "a list of the object that is just being made (count 0): nothing to move over"]
+    ]
+  }
+}

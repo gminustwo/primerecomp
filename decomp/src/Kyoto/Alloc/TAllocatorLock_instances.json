@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZN18SLockedEnumeration8CallbackEiRKN19IAllocatorEnumerate10SAllocInfoEPKv": [
+      "0x576e0",
+      68
+    ],
+    "_ZN12SLockedPrint8CallbackEiN20IAllocatorStatistics5EFlagEPKvPKcz": [
+      "0x57810",
+      172
+    ]
+  }
+}

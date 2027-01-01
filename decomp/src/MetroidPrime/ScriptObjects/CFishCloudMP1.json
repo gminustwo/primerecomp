@@ -1,0 +1,10 @@
+{
+  "dead": {
+    "_ZN13CFishCloudMP119UpdatePartitionListEv": [
+      ["0x48", "0x134", "the list was emptied and gets no more items than there is room for"]
+    ],
+    "_ZNK13CFishCloudMP137QueueRenderStaticBoidThermalInstancesERK13CStateManagerRK14CModelFlagsMPT": [
+      ["0x90", "0x19c", "a list made here (count 0) that nobody else gets: no items to destroy"]
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "_ZL19load_vertex_buffersR12CInputStreamR22SGraphicsModelLoadDataRN4rstl6vectorINS3_8ncrc_ptrI26CGraphicsVertexBufferTokenEENS3_17rmemory_allocatorEEEN24SBuildVertexBufferParams10ECPUAccessE": ["0x350a20", 2064],
+    "_ZL12build_bufferR19CGraphicsDevice_NVNRKN4rstl8ncrc_ptrI18IGraphicsPoolAllocEE": ["0x351970", 316]
+  }
+}

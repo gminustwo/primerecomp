@@ -1,0 +1,10 @@
+{
+  "dead": {
+    "_ZN15CFSMStateObject10FromStreamER12CInputStreamRK9TFunctorRIK14CFSMPropertiesJS1_EE": [
+      ["0x11c", "0x1c4", "only when the member at this+0x58 is the local at sp (self-assignment test at 3c); and the local is empty after the move"]
+    ],
+    "_ZN17CFSMTriggerObject10FromStreamER12CInputStreamRK9TFunctorRIK14CFSMPropertiesJS1_EE": [
+      ["0x150", "0x1cc", "only when the member at this+0x60 is the local at sp (self-assignment test at 9c)"]
+    ]
+  }
+}

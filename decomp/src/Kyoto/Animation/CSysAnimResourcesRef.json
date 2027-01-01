@@ -1,0 +1,13 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL10sResources": "0x459b970",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_default_control_blockIN12_GLOBAL__N_117SUnloadedResourceEEE": "0x20da4d0"
+  },
+  "functions": {
+    "_ZN4rstl14rc_ptr_private28rc_ptr_default_control_blockIN12_GLOBAL__N_117SUnloadedResourceEE7releaseEv": ["0xbcb068", 12],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_default_control_blockIN12_GLOBAL__N_117SUnloadedResourceEE7destroyEv": ["0xbcb074", 20],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_default_control_blockIN12_GLOBAL__N_117SUnloadedResourceEED2Ev": ["0xbcb088", 68],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_default_control_blockIN12_GLOBAL__N_117SUnloadedResourceEED0Ev": ["0xbcb0cc", 68]
+  }
+}

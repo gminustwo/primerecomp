@@ -1,0 +1,24 @@
+{
+ "functions": {
+  "_ZN12_GLOBAL__N_127CModConModelDataSourceOwnerD0Ev": [
+   "0x1baa6c",
+   36
+  ],
+  "_ZN12_GLOBAL__N_127CModConModelDataSourceOwner16AddDataExclusionEN4rstl14enum_bit_fieldI15EMaterialDataIdA_mLS3_116EEE": [
+   "0x1baa90",
+   8
+  ],
+  "_ZN12_GLOBAL__N_127CModConModelDataSourceOwner19RemoveDataExclusionEN4rstl14enum_bit_fieldI15EMaterialDataIdA_mLS3_116EEE": [
+   "0x1baa98",
+   8
+  ],
+  "_ZNK12_GLOBAL__N_127CModConModelDataSourceOwner9GetBoundsEv": [
+   "0x1baaa0",
+   24
+  ],
+  "_ZN12_GLOBAL__N_127CModConModelDataSourceOwner15SetBoundPaddingERK9CVector3f": [
+   "0x1baab8",
+   4
+  ]
+ }
+}

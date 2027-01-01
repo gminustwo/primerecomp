@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZZN34NMaterialBakedLightingProbeTexture17get_function_descEvE6skDesc": "0x45633b0",
+    "_ZGVZN34NMaterialBakedLightingProbeTexture17get_function_descEvE6skDesc": "0x45633a8"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

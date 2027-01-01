@@ -1,0 +1,11 @@
+{
+  "dead": {
+    "_ZN16CSplineMotionGOC23HandleConstrainToVolumeER13CStateManager": [
+      ["0x148", "0x190", "a list of shapes made empty for the call, which only reads it: no shapes to destroy"],
+      ["0x1d8", "0x22c", "a list of shapes made empty for the call, which only reads it: no shapes to destroy"],
+      ["0x240", "0x290", "a list of shapes made empty for the call, which only reads it: no shapes to destroy"],
+      ["0x308", "0x314", "a list of shapes made empty for the call, which only reads it: no shapes to destroy"],
+      ["0x328", "0x378", "a list of shapes made empty for the call, which only reads it: no shapes to destroy"]
+    ]
+  }
+}

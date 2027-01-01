@@ -1,4 +1,4 @@
-# Project sync: keeps the "PrimeRecomp issues" project (github.com/orgs/gminustwo/projects/1) in step with the issues -
+# Project sync: keeps the "Reprimed issues" project (github.com/orgs/gminustwo/projects/1) in step with the issues -
 # tools/project_sync.py says which statuses it sets and when (new issues added, waiting labels, reopened and closed
 # issues, fixes pushed to main); any other status set by hand is left alone. Runs every 30 minutes (GitHub may start a
 # scheduled run late), right away when an issue is opened, reopened, closed or (un)labeled, and on each push to main.

@@ -1,36 +1,29 @@
 # Coming next release
 
-Reported issues still being worked on. Each says what we know so far and what would help, so if you have the save
-or the screenshot we're asking for, please add it to the issue.
+Reported issues still being worked on. Each says what we know so far and what would help, so if you have the log or the
+save we're asking for, please add it to the issue.
 
-### Two button prompts may still show Switch buttons ([#52](https://github.com/gminustwo/primerecomp/issues/52))
+### The Phazon Beam does nothing to some enemies ([#216](https://github.com/gminustwo/reprimed/issues/216))
 
-v0.1.0 draws the hints that show two buttons in one picture ("X + d-pad", "ZR / A") with your buttons, which may
-cover the Charge Beam's "Press ZR / A to charge". If the Plated Beetle fight's lock-on hint or the Charge Beam's still
-shows Switch buttons, a save right before the Plated Beetle, run once with `LARECOMP_LOG_GLYPHS=1`, plus
-`primerecomp.log` and a screenshot of the hint, would help.
+With the **Phazon Beam anywhere** cheat, Metroids, Sheegoths, Thardus and the first Chozo Ghost take no damage. In the
+game itself the beam only appears in the Impact Crater, so enemies elsewhere may have no damage value for it. Nothing to
+send for this one.
 
-### Dark blocks around the map and dark edges in play on AMD RX 7000 / 9000 cards on Linux ([#53](https://github.com/gminustwo/primerecomp/issues/53), [#144](https://github.com/gminustwo/primerecomp/issues/144))
+### Frame rate drops with lightning on screen ([#215](https://github.com/gminustwo/reprimed/issues/215))
 
-On an RX 7600 XT with Linux's RADV driver, the map screen showed dark 8 x 8-pixel blocks along the map's edges. v0.1.2
-leaves out the map's edge-smoothing pass on RX 7000 cards with RADV, which made the map right for the reporter (its
-edges are a little rougher there). RX 9000 cards (RDNA 4) showed the same on the map, and in play: near-black
-stair-stepped pixels along every glowing edge - door rims, the arm cannon's stripes, holograms - from the
-edge-smoothing pass over the visor's glow. v0.2.0 leaves out the map's pass on RX 7000 and RX 9000 cards with
-RADV, and the glow's pass on RX 9000 cards; v0.2.1 leaves the glow's pass out on RX 7000 cards too
-([#155](https://github.com/gminustwo/primerecomp/issues/155)), and v0.2.2 on the RDNA 3 chips in laptops and handhelds
-(Radeon 780M and 890M: ROG Ally, Xbox Ally, [#179](https://github.com/gminustwo/primerecomp/issues/179),
-[#189](https://github.com/gminustwo/primerecomp/issues/189)), which newer Mesa versions name by code name. The cause in
-the driver is still unknown. If you still see the blocks or dark edges, please add your `primerecomp.log` to the issue.
+Reported with the Wave Beam and in the Power Bomb chamber, on a card whose video memory was nearly full. The whole
+`reprimed.log` of a run that goes there helps, and whether it still happens in v1.0.0.
 
-### Rising lava in Magmoor Caverns doesn't stop or burn ([#54](https://github.com/gminustwo/primerecomp/issues/54))
+### Music stops after loading a save ([#210](https://github.com/gminustwo/reprimed/issues/210))
 
-In the narrow section on the way to the Phendrana Drifts elevator, the lava keeps rising out of bounds and touching it
-does nothing. We're aware of it and know where it happens, so there's no need to send anything for this one.
+It happened once, and came back in another area. Since v0.2.4 the log says which music starts, stops or runs out of
+data. If it happens to you, please attach the `reprimed.log` of that run.
 
-### Audio pop going in and out of water ([#55](https://github.com/gminustwo/primerecomp/issues/55))
+### Stutter when a new room loads ([#160](https://github.com/gminustwo/reprimed/issues/160))
 
-Since v0.0.11 the underwater sound filter fades in and out over 5 ms instead of switching instantly, which should
-remove the pop. We couldn't hear or measure the pop in our own recordings, so please tell us whether it's gone.
-v0.2.1 also removes a loud burst when surfacing ([#107](https://github.com/gminustwo/primerecomp/issues/107)): the
-voice filters' state carried over when the underwater filter switched off.
+v0.2.4 made the stalls shorter on the Steam Deck. Larger rooms can still take 0.1 to 0.3 seconds.
+
+### No scan icon on the elevator in Biohazard Containment ([#158](https://github.com/gminustwo/reprimed/issues/158))
+
+Seen on a Radeon 890M with OpenGL. It would help to know whether the icon is there with **Graphics > Graphics API** on
+Vulkan, with the log of that run.

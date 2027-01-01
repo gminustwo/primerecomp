@@ -1,4 +1,4 @@
-# PrimeRecomp build
+# Reprimed build
 # macOS: clang, SDL3 / FFmpeg / the Vulkan loader + MoltenVK + shaderc from `make deps` (or Homebrew), Vulkan renderer.
 # Windows: MSYS2 UCRT64 shell (see docs/BUILD-windows.md), clang + Vulkan renderer (OpenGL where there's no Vulkan).
 # Linux: clang + Vulkan renderer, x86-64 or aarch64 (see docs/linux.md).
@@ -81,7 +81,7 @@ IMGUI_OBJ := $(B)/imgui/imgui.o $(B)/imgui/imgui_draw.o $(B)/imgui/imgui_tables.
 ifeq ($(PLATFORM),macos)
 SDL      := $(or $(DEPS),/opt/homebrew/opt/sdl3)
 FFMPEG   := $(or $(DEPS),/opt/homebrew/opt/ffmpeg)
-EXE      := $(B)/primerecomp
+EXE      := $(B)/reprimed
 DEPINC   := -I$(SDL)/include -I$(FFMPEG)/include
 LDFLAGS  := $(addprefix -L,$(sort $(SDL)/lib $(FFMPEG)/lib)) $(addprefix -Wl$(comma)-rpath$(comma),$(sort $(SDL)/lib $(FFMPEG)/lib)) \
             -lSDL3 -lavformat -lavcodec -lavutil -lswscale
@@ -125,7 +125,7 @@ GAMELIB  := $(B)/primegame.so
 GAMELIB_LDFLAGS := -shared -fuse-ld=lld $(EXE)
 GAMELIB_SHARED := -shared
 else ifeq ($(PLATFORM),linux)
-EXE      := $(B)/primerecomp
+EXE      := $(B)/reprimed
 DEPINC   := $(if $(DEPS),-I$(DEPS)/include)
 ifeq ($(ARCH),x86_64)
 GENARCH  ?= -march=x86-64-v3  # as on Windows: AVX2 + FMA for the lifted FP/SIMD code (checked at startup)
@@ -144,14 +144,14 @@ GAMELIB  := $(B)/primegame.so
 GAMELIB_LDFLAGS := -shared -fuse-ld=lld  # (the runtime functions it calls: the app's own, -rdynamic)
 GAMELIB_SHARED := -shared
 else
-EXE      := $(B)/primerecomp.exe
+EXE      := $(B)/reprimed.exe
 DEPINC   := $(if $(DEPS),-I$(DEPS)/include)
 OSFLAGS  := -D_FILE_OFFSET_BITS=64 -D_POSIX_THREAD_SAFE_FUNCTIONS -D_CRT_RAND_S -DWIN32_LEAN_AND_MEAN -DNOMINMAX
 GENARCH  ?= -march=x86-64-v3  # AVX2 + FMA for the lifted FP/SIMD code (simd.h); x86-64-v2 at setup without them
 GENFLAGS += -D_FILE_OFFSET_BITS=64 $(GENARCH)
 LDFLAGS  := -fuse-ld=lld -Wl,--stack,16777216 $(if $(DEPS),-L$(DEPS)/lib) -lSDL3 -lavformat -lavcodec -lavutil -lswscale \
             -lwinmm -lole32 -lshell32 -lcomdlg32 -luuid -lshaderc_shared -lcfgmgr32 -lws2_32 -liphlpapi \
-            $(if $(RELEASE),-Wl$(comma)--subsystem$(comma)windows)  # release: no console window (log -> primerecomp.log)
+            $(if $(RELEASE),-Wl$(comma)--subsystem$(comma)windows)  # release: no console window (log -> reprimed.log)
 BACKEND_SRC := $(wildcard runtime/nvn/vulkan/*.c) $(wildcard runtime/nvn/vulkan/*.cpp)
 BACKEND_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(patsubst runtime/%.c,$(B)/rt/%.o,$(BACKEND_SRC)))
 BACKEND_OBJ += $(B)/rt/platform/windows_rc.o  # the .exe's icon (Explorer, taskbar)
@@ -161,8 +161,8 @@ IMGUI_OBJ += $(B)/imgui/imgui_impl_vulkan.o
 UIFLAGS  := -x c++ $(OSFLAGS)  # the .mm UI sources are plain C++
 GAMELIB  := $(B)/primegame.dll
 # the runtime functions it calls: exported by the .exe, linked through its import library
-LDFLAGS  += -Wl,--export-all-symbols -Wl,--out-implib,$(B)/primerecomp.dll.a
-GAMELIB_LDFLAGS := -shared -fuse-ld=lld $(B)/primerecomp.dll.a
+LDFLAGS  += -Wl,--export-all-symbols -Wl,--out-implib,$(B)/reprimed.dll.a
+GAMELIB_LDFLAGS := -shared -fuse-ld=lld $(B)/reprimed.dll.a
 GAMELIB_SHARED := -shared  # (+ the import library: runtime/gamebuild.c)
 endif
 
@@ -187,12 +187,22 @@ endif
 GAMELIB_SRCS := tools/gen.py tools/lifter.py tools/analyze.py tools/nso.py tools/passes.py tools/patches.py \
                 tools/simd_c.py tools/gamelib_entry.c runtime/hle/hle_symbols.txt \
                 runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h
+# (the decompiled game itself, as releases carry it: tools/decomp_main.py)
+DECOMP_TEMPLATE := build/decomp/main.template
+GAMELIB_SDK_SRCS := $(GAMELIB_SRCS)
+GAMELIB_SRCS += $(wildcard $(DECOMP_TEMPLATE))
+# the same for x86-64 processors: the game itself compiled for them (make native), which needs no library of its own
+NATIVE_TEMPLATE := build/native/main.x86_64.template
 ifneq ($(WINDOWFLAG),)
 # (another guest window: libraries for different windows get different ids)
 GAMELIB_SRCS += tools/gen_window.py
+GAMELIB_SDK_SRCS += tools/gen_window.py
 GENFLAGS += $(WINDOWFLAG)
 endif
-GAMELIB_ID := $(shell (cat $(GAMELIB_SRCS); echo '$(GENFLAGS)') | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-16)
+# (and the program's name: on Windows the library takes its functions from reprimed.exe by that name)
+GAMELIB_ID := $(shell (cat $(GAMELIB_SRCS); echo '$(GENFLAGS) reprimed') | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-16)
+# (the system library's part alone, where the game is native: an update of the game's own code leaves it as it is)
+GAMELIB_SDK_ID := $(shell (cat $(GAMELIB_SDK_SRCS); echo '$(GENFLAGS) reprimed') | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-16)
 
 RT_OBJ   := $(patsubst runtime/%.c,$(B)/rt/%.o,$(RT_SRC))
 RTFLAGS  := -O2 -g -fno-strict-aliasing -Wall -Wno-unused-function -Iruntime -Iruntime/nvn $(DEPINC) $(OSFLAGS) $(WINDOWFLAG) $(VKGLFLAG)
@@ -211,7 +221,7 @@ $(B)/rt/gamelib.o: $(GAMELIB_SRCS)
 $(B)/rt/gamelib.o: RTFLAGS += -DGAMELIB_ID='"$(GAMELIB_ID)"'
 # the start screen's build of it (runtime/gamebuild.c) uses the same flags
 $(B)/rt/gamebuild.o: $(GAMELIB_SRCS) Makefile
-$(B)/rt/gamebuild.o: RTFLAGS += -DGAMELIB_ID='"$(GAMELIB_ID)"' -DGAMELIB_CFLAGS='"$(strip $(filter-out -Iruntime,$(GENFLAGS)))"' \
+$(B)/rt/gamebuild.o: RTFLAGS += -DGAMELIB_ID='"$(GAMELIB_ID)"' -DGAMELIB_SDK_ID='"$(GAMELIB_SDK_ID)"' -DGAMELIB_CFLAGS='"$(strip $(filter-out -Iruntime,$(GENFLAGS)))"' \
                                 -DGAMELIB_SHARED='"$(GAMELIB_SHARED)"'
 
 $(B)/rt/%.o: runtime/%.c $(RT_HDRS)
@@ -245,7 +255,7 @@ $(B)/rt/%.o: runtime/%.cpp $(RT_HDRS)
 
 # NVIDIA DLSS (runtime/nvn/dlss.h). NVIDIA's SDK has its own license: it is not in this repository and not shipped.
 # Linux: make NGX_SDK=<a clone of github.com/NVIDIA/DLSS> links it in. Windows: the executable needs nothing at build
-# time; tools/build_ngx_bridge_windows.bat builds primerecomp_ngx.dll (MSVC) from the same SDK, for next to the exe.
+# time; tools/build_ngx_bridge_windows.bat builds reprimed_ngx.dll (MSVC) from the same SDK, for next to the exe.
 NGX_SDK ?=
 ifneq ($(NGX_SDK),)
 ifeq ($(PLATFORM),linux)
@@ -284,9 +294,37 @@ $(B)/imgui/imgui_impl_%.o: $(IMGUI)/backends/imgui_impl_%.cpp
 # Python: tools/venv (macOS, Linux: bin/python, Windows: Scripts/python.exe)
 PY := $(firstword $(wildcard tools/venv/bin/python) $(wildcard tools/venv/Scripts/python.exe))
 
-gen:
-	cd tools && ../$(PY) $(GENPY) sdk ../extracted/exefs/sdk $(SDK_BASE) ../$(GEN)/sdk --hle ../runtime/hle/hle_symbols.txt $(GENSIMD)
-	cd tools && ../$(PY) $(GENPY) main ../extracted/exefs/main $(GUEST_WINDOW) ../$(GEN)/main $(GENSIMD)
+# The game itself is built from its decompiled source (decomp/), in three steps, each doing only what changed:
+# its units compiled for the console's processor (clang), linked into extracted/exefs/main.decomp with the few data tables
+# the source leaves out taken from your own exefs/main (lld), that program turned into C ($(GEN)/main). The console's
+# system library (exefs/sdk) isn't decompiled: `make gen` turns it into C once, `make decomp` the game after each change.
+DECOMP_CLANG ?= clang
+DECOMP_LLD   ?= ld.lld
+DECOMP_B     := build/decomp
+decomp:
+	$(PY) tools/decomp_units.py --out $(DECOMP_B)/obj --clang $(DECOMP_CLANG)
+	$(PY) tools/decomp_main.py --objs $(DECOMP_B)/obj --order decomp/config/order.txt --game extracted/exefs/main \
+	    --lld $(DECOMP_LLD) --clang $(DECOMP_CLANG) --work $(DECOMP_B) --out $(DECOMP_B)/main
+	@if [ ! -f $(GEN)/main/.decomp ] || ! cmp -s $(DECOMP_B)/main $(GEN)/main/.decomp; then \
+	    (cd tools && $(abspath $(PY)) $(GENPY) main ../$(DECOMP_B)/main $(GUEST_WINDOW) ../$(GEN)/main $(GENSIMD) --decomp) && \
+	    cp $(DECOMP_B)/main extracted/exefs/main.decomp && cp $(DECOMP_B)/main $(GEN)/main/.decomp; \
+	else echo "the game's program is unchanged"; fi
+
+# The same source for x86-64 processors (runtime/native.c): extracted/exefs/main.x86_64, which the game then runs instead,
+# and the program releases carry ($(NATIVE_TEMPLATE)). decomp/native/libc.c: the few C functions the console's library
+# has as its processor's own code.
+NATIVE_B := build/native
+native:
+	@mkdir -p $(NATIVE_B)/libc
+	$(PY) tools/decomp_units.py --arch x86_64 --out $(NATIVE_B)/obj --clang $(DECOMP_CLANG)
+	$(DECOMP_CLANG) --target=x86_64-none-elf -march=x86-64-v3 -O2 -ffreestanding -fPIE -mno-red-zone -fno-vectorize \
+	    -ffunction-sections -fno-omit-frame-pointer -c decomp/native/libc.c -o $(NATIVE_B)/libc/libc.o
+	$(PY) tools/decomp_main.py --arch x86_64 --objs $(NATIVE_B)/obj --port $(NATIVE_B)/libc --order decomp/config/order.txt \
+	    --game extracted/exefs/main --lld $(DECOMP_LLD) --clang $(DECOMP_CLANG) --work $(NATIVE_B) --out $(NATIVE_B)/main.x86_64
+	cp $(NATIVE_B)/main.x86_64 extracted/exefs/main.x86_64
+
+gen: decomp
+	cd tools && $(abspath $(PY)) $(GENPY) sdk ../extracted/exefs/sdk $(SDK_BASE) ../$(GEN)/sdk --hle ../runtime/hle/hle_symbols.txt $(GENSIMD)
 
 gen-objs: $(GEN_OBJ)
 
@@ -299,7 +337,7 @@ $(B)/rt/platform/windows_rc.o: runtime/platform/windows.rc docs/icon/icon.ico ru
 
 VERSION  := $(shell sed -n 's/^\#define LARECOMP_VERSION "\(.*\)"/\1/p' runtime/ui/launcher.mm)
 
-# macOS: build/PrimeRecomp.app, runs on macOS $(APP_MIN)+: the game rebuilt for that in build/mac15 against build/deps
+# macOS: build/Reprimed.app, runs on macOS $(APP_MIN)+: the game rebuilt for that in build/mac15 against build/deps
 # (`make deps`: SDL3, LGPL FFmpeg, the Vulkan loader, MoltenVK, shaderc, Python, from pinned sources), the generator
 # helper when built (`make gen-helper` after `make deps`), packaged by tools/bundle_macos.sh. No game files or fonts.
 APP_MIN  := 15.0
@@ -308,59 +346,68 @@ deps:
 	MACOS_MIN=$(APP_MIN) tools/build_deps_macos.sh
 app:
 	@[ -f build/deps/lib/libSDL3.0.dylib ] || { echo "make deps first"; exit 1; }
-	$(MAKE) B=$(APP_B) MACOS_MIN=$(APP_MIN) DEPS=$(CURDIR)/build/deps $(APP_B)/primerecomp
-	MACOS_MIN=$(APP_MIN) tools/bundle_macos.sh $(APP_B)/primerecomp
+	$(MAKE) B=$(APP_B) MACOS_MIN=$(APP_MIN) DEPS=$(CURDIR)/build/deps $(APP_B)/reprimed
+	MACOS_MIN=$(APP_MIN) tools/bundle_macos.sh $(APP_B)/reprimed
 
-# macOS release disk image (the .app + an Applications shortcut to drag it onto): build/dist/PrimeRecomp-<v>-macOS.dmg
+# macOS release disk image (the .app + an Applications shortcut to drag it onto): build/dist/Reprimed-<v>-macOS.dmg
 dmg: app
 	tools/make_dmg.sh
 
-# Windows: build/dist/PrimeRecomp-<version>-windows.zip, top folder "PrimeRecomp/": the exe, what the start screen
+# Windows: build/dist/Reprimed-<version>-windows-x64.zip, top folder "Reprimed/": the exe, what the start screen
 # builds the game code with on the player's machine (make gen-helper,
 # tools/fetch_zig.sh slimmed by tools/zig_slim.sh: its runtime built ahead of time, gamelib-src/, the exe's import library)
 # and the DLLs they load (runs without MSYS2). No game code. The exe is a release build in $(WIN_B):
 # linked against the LGPL FFmpeg from `make deps-windows` (MSYS2's is a GPLv3 build) and without a console window
-# (RELEASE=1: the log goes to primerecomp.log next to the exe, fatal errors show a message box). Its DLLs are looked up
+# (RELEASE=1: the log goes to reprimed.log next to the exe, fatal errors show a message box). Its DLLs are looked up
 # with build/deps-win/bin first (the FFmpeg DLL names are the same as MSYS2's GPL ones). vulkan-1.dll is left
 # out: every Vulkan driver installs the loader in System32. Saves and game files go next to the exe at run time.
 # The zip's exe is stripped (strip -s: no DWARF or COFF symbol table - 12 MB down to 3 MB, and no data appended after
 # its sections, which virus scanners' heuristics flag as an "overlay"); code, data, exports and relocations stay
-# byte for byte, so the game code's import library and a crash log's primerecomp+<offset> still match. The unstripped
-# exe is kept as build/symbols/primerecomp-<version>-windows.exe to read those offsets with:
-# addr2line -fpe build/symbols/primerecomp-<version>-windows.exe 0x<0x140000000 + offset>
+# byte for byte, so the game code's import library and a crash log's reprimed+<offset> still match. The unstripped
+# exe is kept as build/symbols/reprimed-<version>-windows.exe to read those offsets with:
+# addr2line -fpe build/symbols/reprimed-<version>-windows.exe 0x<0x140000000 + offset>
 # Needs: Windows 10+ x64, a Vulkan 1.1 driver or newer (runtime/nvn/vulkan/compat.c), an SSE4.2 CPU (checked at startup; GENARCH x86-64-v3, built as
 # x86-64-v2 on the player's PC without AVX2: runtime/gamebuild.c gamebuild_x86_level).
-DIST     := build/dist/PrimeRecomp
+# Also build/dist/PrimeRecomp-to-Reprimed-<version>-windows.zip, for the in-game update of copies from before v1.0.0,
+# when this was PrimeRecomp: they take the release's file that ends in "-windows.zip" and want PrimeRecomp/primerecomp.exe
+# in it. The same files, and the program a second time under that name, which starts reprimed.exe (runtime/platform/windows.c).
+DIST     := build/dist/Reprimed
+ZIP       = $(if $(shell command -v zip),zip -qr,/c/Windows/System32/tar.exe -a -cf)
 WIN_B    := build/win-release
 deps-windows:
 	tools/build_deps_windows.sh
 dist:
 	@[ -f build/deps-win/lib/libavcodec.dll.a ] || { echo "make deps-windows first (LGPL FFmpeg)"; exit 1; }
 	@[ -d build/helper/primegen ] || { echo "make gen-helper first (the game code generator)"; exit 1; }
+	@[ -f $(DECOMP_TEMPLATE) ] || { echo "make decomp first (the game's program)"; exit 1; }
+	@[ -f $(NATIVE_TEMPLATE) ] || { echo "make native first (the game's program for x86-64)"; exit 1; }
 	@[ -x build/zig/zig.exe ] || { echo "tools/fetch_zig.sh first (the compiler)"; exit 1; }
 	@[ -f build/ffx/amd_fidelityfx_upscaler_vk.dll ] || { echo "tools/fetch_ffx.sh first (AMD FSR 3 / 4)"; exit 1; }
-	$(MAKE) B=$(WIN_B) DEPS=$(CURDIR)/build/deps-win RELEASE=1 $(WIN_B)/primerecomp.exe
-	! nm $(WIN_B)/primerecomp.exe | grep ' f_70' >/dev/null  # (no game code inside)
+	$(MAKE) B=$(WIN_B) DEPS=$(CURDIR)/build/deps-win RELEASE=1 $(WIN_B)/reprimed.exe
+	! nm $(WIN_B)/reprimed.exe | grep ' f_70' >/dev/null  # (no game code inside)
 	rm -rf build/dist && mkdir -p "$(DIST)/gamelib-src"
-	strip -s -o "$(DIST)/primerecomp.exe" $(WIN_B)/primerecomp.exe  # (no debug info or symbols: see above)
-	mkdir -p build/symbols && cp $(WIN_B)/primerecomp.exe build/symbols/primerecomp-$(VERSION)-windows.exe
-	cp $(WIN_B)/primerecomp.dll.a "$(DIST)/"
+	strip -s -o "$(DIST)/reprimed.exe" $(WIN_B)/reprimed.exe  # (no debug info or symbols: see above)
+	mkdir -p build/symbols && cp $(WIN_B)/reprimed.exe build/symbols/reprimed-$(VERSION)-windows.exe
+	cp $(WIN_B)/reprimed.dll.a "$(DIST)/"
 	tools/zig_slim.sh $(strip $(filter-out -Iruntime,$(GENFLAGS)))  # (zig with its runtime built ahead of time)
 	cp -R build/helper/primegen "$(DIST)/"
 	cp -R build/zig-slim "$(DIST)/zig"
 	cp runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h tools/gamelib_entry.c runtime/hle/hle_symbols.txt \
 	    "$(DIST)/gamelib-src/"
+	cp $(DECOMP_TEMPLATE) "$(DIST)/gamelib-src/main.decomp"  # (without any game data: Setup adds the player's own)
+	cp $(NATIVE_TEMPLATE) "$(DIST)/gamelib-src/main.x86_64"  # (the same)
 	cp third_party/fonts/Baloo2/Baloo2-SemiBold.ttf "$(DIST)/"  # (start screen font, OFL)
 	cp third_party/fonts/Baloo2/OFL.txt "$(DIST)/Baloo2-OFL.txt"
 	cp recomplauncher.json "$(DIST)/"  # (the launcher's profile: setup, settings, saves)
 	cp README.md LICENSE "$(DIST)/"  # (licenses and source links of the bundled components: README "License")
 	cp build/ffx/amd_fidelityfx_loader_vk.dll build/ffx/amd_fidelityfx_upscaler_vk.dll build/ffx/AMD-FSR-LICENSE.md "$(DIST)/"  # (FSR 3 / 4)
-	PATH="$(CURDIR)/build/deps-win/bin:$$PATH" ldd $(WIN_B)/primerecomp.exe | awk '(/ucrt64/ || /deps-win/) && !/vulkan-1/ {print $$3}' | sort -u | \
+	PATH="$(CURDIR)/build/deps-win/bin:$$PATH" ldd $(WIN_B)/reprimed.exe | awk '(/ucrt64/ || /deps-win/) && !/vulkan-1/ {print $$3}' | sort -u | \
 	    xargs -I{} cp -u {} "$(DIST)/"
 	! ls "$(DIST)" | grep -iE 'x264|x265|xvid|postproc'  # (no GPL codec libraries in the release)
-	cd build/dist && if command -v zip >/dev/null; then zip -qr "PrimeRecomp-$(VERSION)-windows.zip" "PrimeRecomp"; \
-	    else /c/Windows/System32/tar.exe -a -cf "PrimeRecomp-$(VERSION)-windows.zip" "PrimeRecomp"; fi
-	@echo "build/dist/PrimeRecomp-$(VERSION)-windows.zip"
+	cd build/dist && $(ZIP) "Reprimed-$(VERSION)-windows-x64.zip" "Reprimed"
+	cd build/dist && mv Reprimed PrimeRecomp && cp PrimeRecomp/reprimed.exe PrimeRecomp/primerecomp.exe && \
+	    $(ZIP) "PrimeRecomp-to-Reprimed-$(VERSION)-windows.zip" "PrimeRecomp" && rm PrimeRecomp/primerecomp.exe && mv PrimeRecomp Reprimed
+	@echo "build/dist/Reprimed-$(VERSION)-windows-x64.zip"
 
 # The generator's helper is frozen by PyInstaller in its own venv (build/gen-venv). PyInstaller only builds for the
 # OS it runs on. Windows: a python.org CPython 3.12, e.g. make gen-helper GEN_PY="py -3.12".
@@ -372,21 +419,32 @@ GEN_PY  ?= py -3.12
 GEN_VPY := build/gen-venv/Scripts/python.exe
 endif
 
+# (the packages are part of the marker's name: a venv made for an older list gets the new ones too)
+GEN_PKGS := capstone==5.0.9 unicorn==2.1.4 lz4==4.4.5 pyinstaller==6.22.3 numpy==2.6.0 zstandard==0.26.0
+GEN_VOK  := build/gen-venv/.ok-$(shell echo '$(GEN_PKGS)' | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-8)
+
+COSTUME_LIB := $(if $(filter windows,$(PLATFORM)),costumes.dll,$(if $(filter macos,$(PLATFORM)),libcostumes.dylib,libcostumes.so))
 # The game code generator, the same way (tools/primegen.spec): build/helper/primegen/, shipped as primegen/ next to the exe or
 # in Contents/Resources. The start screen's setup runs it on the player's own game files (runtime/gamebuild.c).
-gen-helper: build/gen-venv/.ok
+gen-helper: $(GEN_VOK) build/helper/$(COSTUME_LIB)
 	$(if $(filter windows,$(PLATFORM)),USERPROFILE="$$(cygpath -w ~ 2>/dev/null || echo $$HOME)") \
 	$(GEN_VPY) -m PyInstaller --noconfirm --clean --log-level WARN --distpath build/helper --workpath build/pyinstaller \
 	    tools/primegen.spec
 	$(if $(filter windows,$(PLATFORM)),$(GEN_VPY) tools/pe_no_cfg.py build/helper/primegen/primegen.exe)
 	@du -sh build/helper/primegen
 
-build/gen-venv/.ok:
+# (the costume converter's slow parts, packed into the helper: tools/costumes/native.c)
+build/helper/$(COSTUME_LIB): tools/costumes/native.c runtime/nvn/astc.c runtime/nvn/astc.h
+	@mkdir -p $(@D)
+	$(CC) -O2 -shared $(if $(filter macos,$(PLATFORM)),-mmacosx-version-min=$(APP_MIN)) \
+	    $(if $(filter windows,$(PLATFORM)),-static,-fPIC) -o $@ tools/costumes/native.c
+
+$(GEN_VOK):
 	$(GEN_PY) -m venv build/gen-venv
-	$(GEN_VPY) -m pip install -q capstone==5.0.9 unicorn==2.1.4 lz4==4.4.5 pyinstaller==6.22.3
+	$(GEN_VPY) -m pip install -q $(GEN_PKGS)
 	touch $@
 
-# Linux: build/dist/PrimeRecomp-<version>-linux-<arch>.AppImage, built in Ubuntu 22.04 containers (podman) with SDL3, LGPL
+# Linux: build/dist/Reprimed-<version>-linux-<arch>.AppImage, built in Ubuntu 22.04 containers (podman) with SDL3, LGPL
 # FFmpeg, shaderc and the game code generator helper inside; the Vulkan loader and GPU drivers are the system's.
 # `make appimage` (ARCH: this machine's, or aarch64 cross-compiled), `make appimages` both. See docs/linux.md.
 appimage:
@@ -395,4 +453,4 @@ appimages:
 	tools/linux/appimage.sh x86_64
 	tools/linux/appimage.sh aarch64
 
-.PHONY: dmg all gen gen-helper gen-objs runtime-objs deps deps-windows app dist appimage appimages
+.PHONY: dmg all gen decomp native gen-helper gen-objs runtime-objs deps deps-windows app dist appimage appimages

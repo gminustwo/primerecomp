@@ -1,0 +1,10 @@
+{
+  "statics": {
+    "_ZZN22NMaterialProbeLighting17get_function_descEvE6skDesc": "0x4562598",
+    "_ZGVZN22NMaterialProbeLighting17get_function_descEvE6skDesc": "0x4562478",
+    "_ZN22NMaterialProbeLightingL7skBlackE": "0x1d0e680"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

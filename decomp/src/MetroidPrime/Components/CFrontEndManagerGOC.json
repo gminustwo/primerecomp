@@ -1,0 +1,9 @@
+{
+  "statics": {
+    "_ZL10skCopyText": "0x458e490",
+    "_ZL11skEraseText": "0x458e4a8",
+    "_ZZN19CFrontEndManagerGOC12RefreshLinksER13CStateManagerE7skLinks": "0x458e480",
+    "_ZGVZN19CFrontEndManagerGOC12RefreshLinksER13CStateManagerE7skLinks": "0x458e478"
+  },
+  "flags": ["-mno-global-merge"]
+}

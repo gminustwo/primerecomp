@@ -1,0 +1,18 @@
+{
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "statics": {
+    "_ZL13skFloorFilter": "0x4b2b2e0",
+    "_ZL22skFloorCollisionFilter": "0x4b2b328",
+    "_ZZN16CMetroidPrimeMP116LaunchEnergyBallER13CStateManagerE7locator": "0x4b2b27c",
+    "_ZL12skBodyFilter": "0x4b2b2c8",
+    "_ZL16skBillboardColor": "0x1d29af8",
+    "_ZL13skLocomotions": "0x1d29954",
+    "_ZL16skAttackSeverity": "0x1d29960",
+    "_ZL20skLocomotionSeverity": "0x1d29a08",
+    "_ZL23skAttackAnimationStates": "0x1d29ab0",
+    "_ZL8skTaunts": "0x1d0b9b4",
+    "_ZL14skPlasmaDamage": "0x4b2b2bc"
+  }
+}

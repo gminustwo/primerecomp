@@ -1,0 +1,1491 @@
+{
+  "SLdrAABoxShapeData": {
+    "0x8": "mCenter", "0x14": "mSize", "0x20": "mLocalOffset"
+  },
+  "SLdrAIPostCommonData": {
+    "0x0": "mTypes"
+  },
+  "SLdrAIPostScoringCriterionClosestToForward": {
+    "0x8": "mScore", "0xc": "mEnabled"
+  },
+  "SLdrAIPostScoringCriterionDistanceToPoint": {
+    "0x8": "mMaxScore", "0xc": "mMaxDistance"
+  },
+  "SLdrAIPostScoringCriterionDistanceToTarget": {
+    "0xc": "mDistance", "0x10": "mScore", "0x14": "mEnabled"
+  },
+  "SLdrAIPostScoringCriterionLinkedWanderPoint": {
+    "0x8": "mScore", "0xc": "mEnabled"
+  },
+  "SLdrAIPostScoringCriterionRandom": {
+    "0x8": "mMaxScore", "0xc": "mEnabled"
+  },
+  "SLdrARepulsorMP1": {
+    "0x8": "mRadius"
+  },
+  "SLdrAScriptBeamMP1": {
+    "0x8": "mWeaponDescId", "0x18": "mBeamInfo"
+  },
+  "SLdrAccumulatedTimeCameraDataInput": {
+    "0x8": ["mMaxTime", "float"], "0xc": "mLoop"
+  },
+  "SLdrActorActionConditionalData": {
+    "0x0": ["mActionIndex", "int"], "0x4": "mCondition"
+  },
+  "SLdrActorActionPlaylistConditional": {
+    "0x8": "mEntries"
+  },
+  "SLdrActorActionPlaylistSequential": {
+    "0x8": "mActionIndices"
+  },
+  "SLdrActorCollisionAABox": {
+    "0x8": "mSize", "0x14": "mOffset"
+  },
+  "SLdrActorCollisionCapsule": {
+    "0x8": "mOffset", "0x14": ["mHeight", "float"], "0x18": ["mRadius", "float"]
+  },
+  "SLdrActorCollisionDCLN": {
+    "0x8": "mCollisionModel"
+  },
+  "SLdrActorInformation_MP1Typedef": {
+    "0x0": "mXRayModel", "0x10": "mXRaySkin", "0x20": "mInfraModel", "0x30": "mInfraSkin", "0x40": "mFrozenModel", "0xc8": "mFadeInTime", "0xcc": "mFadeOutTime", "0xd0": "mThermalHeat", "0xd4": "mParticleThermalHeat", "0xd8": "mSortBias", "0xde": "mUseGlobalRenderTime", "0xe0": "mHotInThermal", "0xe1": "mForceRenderUnsorted", "0xe2": "mNoSortThermal"
+  },
+  "SLdrActorKeyframeMP1": {
+    "0x8": "mAnimation", "0x20": "mLifetime", "0x24": "mFadeOut", "0x28": "mPlaybackRate", "0x2c": "mLooping"
+  },
+  "SLdrActorMP1": {
+    "0x8": "mCollisionExtent", "0x14": "mCollisionOffset", "0x20": "mModel", "0x200": "mMass", "0x204": "mZMomentum", "0x20c": "mShaderIdx", "0x210": "mXrayAlpha", "0x21f": "mLooping", "0x220": "mImmovable", "0x221": "mSolid", "0x222": "mCameraPassthrough", "0x224": "mNoThermalHotZ", "0x227": "mScaleAdvancementDelta", "0x228": "mMaterialFlag54"
+  },
+  "SLdrActorRotateMP1": {
+    "0x8": "mRotation", "0x14": "mMaxTime", "0x18": "mUpdateOnCreation", "0x19": "mUpdateActors"
+  },
+  "SLdrAdoptCameraStateBehaviorData": {
+    "0x8": "mOffset", "0x14": ["mMinPitch", "float"], "0x18": ["mMaxPitch", "float"], "0x1c": "mAdoptPosition", "0x1d": "mLocalOffset", "0x1e": "mAdoptOrientation", "0x1f": "mLimitPitch", "0x20": "mAdoptFOV", "0x21": "mAdoptLookAt", "0x22": "mAdoptClipPlanes"
+  },
+  "SLdrAdoptSplineOrientationSplineControl": {
+    "0x84": "mUsePathTime"
+  },
+  "SLdrAiTargetManager": {
+    "0x8": "mPlayerType", "0x10": "mAiTypes", "0x78": "mProjectileTypes"
+  },
+  "SLdrAiTargetType": {
+    "0x0": "mTypes"
+  },
+  "SLdrAimTargetingMultiTargetCentroid": {
+    "0xc": ["mPullBackDistance", "float"], "0x10": "mMaxHeightDifference", "0x14": "mRadius"
+  },
+  "SLdrAmbientAIMP1": {
+    "0x8": "mCollisionExtent", "0x14": "mCollisionOffset", "0x1c8": "mMass", "0x1cc": "mAlertRange", "0x1d0": "mImpactRange", "0x1d4": "mAlertAnim", "0x1d8": "mImpactAnim"
+  },
+  "SLdrAmplitudeEnvelope_MP1Typedef": {
+    "0x0": "mAttackTime", "0x4": "mSustainTime", "0x8": "mDuration", "0xc": "mMagnitude"
+  },
+  "SLdrAmplitude_MP1Typedef": {
+    "0x4": "mAttackTime", "0x8": "mSustainTime", "0xc": "mDuration", "0x10": "mMagnitude"
+  },
+  "SLdrAngularSpeed2_MP1Typedef": {
+    "0x4": "mInput", "0x8": "mLowOut", "0xc": "mHighOut", "0x10": "mLowIn", "0x14": "mHighIn"
+  },
+  "SLdrAngularSpeed_MP1Typedef": {
+    "0x0": "mAnglePerSecond", "0x4": "mOverride"
+  },
+  "SLdrAnimGridAxisTrackingData": {
+    "0x0": ["mMaxDelta", "float"], "0x4": ["mNegativeExtent", "float"], "0x8": ["mPositiveExtent", "float"], "0xc": ["mSpeed", "float"], "0x10": ["mOffset", "float"]
+  },
+  "SLdrAnimGridDriverTrackObject": {
+    "0x4c": ["x4c_", "float"], "0x50": ["x50_", "float"]
+  },
+  "SLdrAnimSet_MP1Typedef": {
+    "0x0": "mACSFile", "0x10": "mCharacter", "0x28": "mDefaultAnim"
+  },
+  "SLdrAreaAttributesMP1": {
+    "0x8": "mSkybox", "0x18": "mFxType", "0x1c": "mEnvFxDensity", "0x20": "mEnvFxOpacity", "0x28": "mThermalHeat", "0x2c": "mXrayFogDistance", "0x30": "mWorldLightingLevel", "0x34": "mPhazonType", "0x38": "mShowSkybox"
+  },
+  "SLdrAtomicAlphaMP1": {
+    "0x300": "mBombWeapon", "0x310": "mModel", "0x320": "mBombDamage", "0x348": "mBombDropDelay", "0x34c": "mBombReappearDelay", "0x350": "mBombReappearTime", "0x354": "mInvisible", "0x355": "mApplyBeamAttraction"
+  },
+  "SLdrAtomicBetaMP1": {
+    "0x300": "mElectricId", "0x310": "mWeaponId", "0x320": "mParticleId", "0x360": "mProjectileDamage", "0x3fc": "mBeamFadeSpeed", "0x400": "mBeamRadius", "0x404": "mMoveSpeed", "0x408": "mMinSpeed", "0x40c": "mMaxSpeed", "0x410": "mSpeedStep", "0x414": "mBeamDamageInterval"
+  },
+  "SLdrAttackTypeTo4CC": {
+    "0x0": "mAttackType", "0x8": "mFourCC", "0x20": "mName"
+  },
+  "SLdrBabygothMP1": {
+    "0x300": "mFireballWeapon", "0x370": "mIntermediateCrackParticle", "0x380": "mCrackOneParticle", "0x390": "mCrackTwoParticle", "0x3a0": "mDestroyShellParticle", "0x3c0": "mCrackOneSfx", "0x3d0": "mCrackTwoSfx", "0x3e0": "mDestroyShellSfx", "0x430": "mFireballDamage", "0x458": "mAttackContactDamage", "0x480": "mFireBreathDamage", "0x4a8": "mMouthVulnerabilities", "0x51c": "mShellVulnerabilities", "0x5a0": "mShellHitPoints", "0x5b0": "mFireballAttackTime", "0x5b4": "mFireballAttackTimeVariance", "0x5b8": "mShellCrackSfx", "0x5bc": "mTimeUntilAttack", "0x5c0": "mAttackCooldownTime", "0x5c4": "mInterestTime"
+  },
+  "SLdrBallTriggerMP1": {
+    "0x8": "mForceAngle", "0x14": "mForce", "0x18": "mMinAngle", "0x1c": "mMaxDistance", "0x20": "mStopPlayer"
+  },
+  "SLdrBehaviour_MP1Typedef": {
+    "0x0": "mBehavior"
+  },
+  "SLdrBloodFlowerMP1": {
+    "0x300": "mPodEffectDescId", "0x310": "mProjectileDescId", "0x370": "mSoundId", "0x3a8": "mProjectileDamage", "0x3d0": "mPodDamage"
+  },
+  "SLdrBurrowerMP1": {
+    "0x300": "mJumpParticle", "0x310": "mTrailParticle", "0x320": "mProjectile", "0x330": "mVisorParticle", "0x340": "mVisorSfx", "0x350": "mDeathExplosionParticle", "0x360": "mProjectileDamage"
+  },
+  "SLdrCameraAdditiveFOV": {
+    "0x8": ["mAdditiveFOV", "float"]
+  },
+  "SLdrCameraBlurKeyframeMP1": {
+    "0x8": "mType", "0xc": "mAmount", "0x14": "mTimeIn", "0x18": "mTimeOut"
+  },
+  "SLdrCameraFilter": {
+    "0x2c": ["mEnableFilterTime", "float"], "0x30": ["mDisableFilterTime", "float"]
+  },
+  "SLdrCameraFilterKeyframeMP1": {
+    "0x28": "mTexture", "0x38": "mType", "0x3c": "mShape", "0x40": "mFilterIdx", "0x48": "mTimeIn", "0x4c": "mTimeOut"
+  },
+  "SLdrCameraFlags": {
+    "0x2": "mIncludePlatformMotion"
+  },
+  "SLdrCameraHintMP1": {
+    "0x8": "mBallToCam", "0x18": "mOverrideFlags", "0x30": "mMinDist", "0x38": "mMaxDist", "0x40": "mBackwardsDist", "0x48": "mLookAtOffset", "0x58": "mChaseLookAtOffset", "0x68": "mFov", "0x70": "mAttitudeRange", "0x78": "mAzimuthRange", "0x80": "mAnglePerSecond", "0x88": "mElevation", "0x90": "mPriority", "0x94": "mClampVelRange", "0x98": "mClampRotRange", "0x9c": "mClampVelTime", "0xa0": "mInterpolateTime", "0xa4": "mControlInterpDur"
+  },
+  "SLdrCameraHintTriggerMP1": {
+    "0xc": "mDeactivateOnEntered", "0xd": "mDeactivateOnExited"
+  },
+  "SLdrCameraInterpolation": {
+    "0x160": "mBehaviors", "0x188": "mEnabled", "0x189": "mUseBehaviors"
+  },
+  "SLdrCameraLetterBox": {
+    "0x1c": ["mEnableLetterboxTime", "float"], "0x20": ["mDisableLetterboxTime", "float"]
+  },
+  "SLdrCameraMP1": {
+    "0x8": "mShotDuration", "0xc": "mFov", "0x10": "mNearPlane", "0x14": "mFarPlane"
+  },
+  "SLdrCameraOverrideMP1": {
+    "0x8": ["mNearClipDistance", "float"], "0xc": ["mFarClipDistance", "float"]
+  },
+  "SLdrCameraPitchVolumeMP1": {
+    "0x8": "mUpPitch", "0xc": "mDownPitch", "0x10": "mMaxInterpDistance"
+  },
+  "SLdrCameraPointOfInterest": {
+    "0x8": ["mPriority", "float"], "0xc": "mMinRate", "0x10": "mMaxRate"
+  },
+  "SLdrCameraPredictivePitchHint": {
+    "0x8": ["mPitch", "float"], "0xc": "mPriority", "0x10": ["mMinRate", "float"], "0x14": "mMaxRate"
+  },
+  "SLdrCameraPredictiveYawHint": {
+    "0x8": ["mPriority", "float"], "0xc": "mMinRate", "0x10": "mMaxRate"
+  },
+  "SLdrCameraShakerNewMP1": {
+    "0x8": "mFlags", "0x14": "mShakerX", "0x40": "mShakerY", "0x6c": "mShakerZ"
+  },
+  "SLdrCameraShakerOldMP1": {
+    "0x20": "mDuration", "0x24": "mOverrideDuration", "0x28": "mOverrideDistance", "0x30": "mOverrideMagnitude", "0x34": "mOscillationMagnitude", "0x38": "mOscillationPeriod", "0x4c": "mUseOverride", "0x4d": "mUseRotation"
+  },
+  "SLdrCameraTarget": {
+    "0x8": "mLocatorName", "0x20": "mBoundsShape", "0x34": "mActive", "0x35": "mUseBoundsShape", "0x36": "mUseMovementHeading"
+  },
+  "SLdrCameraTargetCreature": {
+    "0x8": "mLookAtOffset", "0x48": "mBoundsShape", "0x58": "mBoundsPadding", "0x64": "mActive", "0x65": "mUseBoundsShape"
+  },
+  "SLdrCameraTargetOrientationBehaviorData": {
+    "0xc": "mOffset", "0x18": "mLocalOffset", "0x19": "mUseTargetUp"
+  },
+  "SLdrCameraTargetPlayer": {
+    "0x8": "mLookAtOffset", "0x78": "mBoundsShape", "0x88": "mBoundsPadding", "0xa0": "mSigma", "0xa8": "mUseBoundsShape"
+  },
+  "SLdrCameraWaypointMP1": {
+    "0x8": "mHfov"
+  },
+  "SLdrCappedCylinderShapeData": {
+    "0x8": "mOffset", "0x14": "mRotation", "0x20": "mRadius", "0x24": "mLength", "0x28": "mLocalOffset"
+  },
+  "SLdrCapsuleShapeData": {
+    "0x8": "mCenter", "0x14": "mRotation", "0x20": "mRadius", "0x24": "mLength", "0x28": "mLocalOffset"
+  },
+  "SLdrCharged_MP1Typedef": {
+    "0x0": "mPower", "0x4": "mIce", "0x8": "mWave", "0xc": "mPlasma", "0x10": ["mDeflection", "int"]
+  },
+  "SLdrChaseBehaviorData": {
+    "0x8": "mDistanceSpline", "0x40": "mHeightConvergence", "0x70": "mDesiredDistanceConvergence", "0xa0": "mDistanceConvergence", "0xd0": "mHeadingConvergence", "0x100": "mHeadingSpeedSpline", "0x138": "mHeadingAngleSpline", "0x170": "mHeadingTurnSpline", "0x1a8": ["mHeight", "float"], "0x1ac": ["mCombatHeight", "float"], "0x1b0": ["mDistance", "float"], "0x1b4": ["mCombatDistance", "float"], "0x1b8": ["mExtraCombatDistance", "float"], "0x1bc": "mMaxDistance", "0x1c0": "mRunAngle", "0x1c4": "mRunRate", "0x1c8": "mRunDelay", "0x1cc": "mMinHeadingAngle"
+  },
+  "SLdrChozoGhostMP1": {
+    "0x300": "mProjectile1", "0x310": "mProjectile2", "0x320": "mSoundImpact", "0x330": "mSfxFadeIn", "0x340": "mSfxFadeOut", "0x350": "mProjectileVisor", "0x360": "mSoundProjectileVisor", "0x370": "mProjectileDamage1", "0x398": "mProjectileDamage2", "0x3c0": "mBehaveChance3", "0x3e0": "mBehaveChance2", "0x400": "mBehaveChance1", "0x420": "mHearingRadius", "0x424": "mFadeOutDelay", "0x428": "mAttackDelay", "0x42c": "mFreezeTime", "0x434": "mBehaviorEnabled", "0x440": "mHurlRecoverTime", "0x44c": "mNearChance", "0x450": "mMidChance"
+  },
+  "SLdrColliderGroup": {
+    "0x0": "mColliderCount", "0x4": "mDistance", "0x8": "mCastsPerFrame", "0xc": "mObscuredCount", "0x10": "mLowerHeightFactor", "0x14": "mUpperHeightFactor"
+  },
+  "SLdrColliderPositionBehaviorData": {
+    "0x8": "mColliderGroups", "0x60": "mLookAtOffset", "0x70": "mInitialDistanceFactor", "0x74": "mObscuredHorizontalFactor", "0x78": "mObscuredVerticalFactor", "0x7c": "mObscuredTimeScale", "0x80": "mReturnTimeScale", "0x84": "mMaxVerticalOffset", "0x88": "mMaxHorizontalOffset", "0x8c": "mLookAtRingScale"
+  },
+  "SLdrCollisionBehaviorData": {
+    "0x8": "mOffset", "0x14": "mRadius"
+  },
+  "SLdrCollisionFilterAnd": {
+    "0x8": "mFirst", "0x18": "mSecond"
+  },
+  "SLdrCollisionFilterOr": {
+    "0x8": "mFirst", "0x18": "mSecond"
+  },
+  "SLdrCollisionProbe": {
+    "0x8": "mDirection", "0x28": "mLength", "0x2c": ["mTargetExtraLength", "float"],
+    "0x30": ["mStartOffset", "float"], "0x34": ["mRadius", "float"], "0x3c": ["mHitOffset", "float"],
+    "0x44": ["mMinTargetDistance", "float"], "0x48": "mMaxTargetDistance", "0x4c": "mMaxYaw",
+    "0x50": "mMaxPitch", "0x54": "mPeriod", "0x58": "mExcludeMaterial", "0x59": "mCheckTargetDistance",
+    "0x5a": "mCheckYaw", "0x5b": "mCheckPitch"
+  },
+  "SLdrColorModulateMP1": {
+    "0x8": "mColorA", "0x18": "mColorB", "0xa4": "mTimeA2B", "0xa8": "mTimeB2A", "0xac": "mDoReverse", "0xad": "mResetTargetWhenDone", "0xae": "mDepthCompare", "0xaf": "mDepthUpdate", "0xb0": "mDepthBackwards"
+  },
+  "SLdrColor_MP1Typedef": {
+    "0x0": "mR", "0x4": "mG", "0x8": "mB", "0xc": "mA"
+  },
+  "SLdrCombatPredictiveOrientationBehaviorData": {
+    "0x8": "mMotionPredictiveData", "0x18": "mTargetTypes", "0x44": "mMaxOffset", "0x48": ["mMinTargetDistance", "float"], "0x4c": "mMaxTargetDistance", "0x50": ["mSigma", "float"], "0x54": ["mTargetCount", "int"]
+  },
+  "SLdrCombatStateCondition_AND": {
+    "0x10": "mConditions"
+  },
+  "SLdrCombatStateCondition_EnemyCountAndProximity": {
+    "0x14": ["mProximity", "float"], "0x18": "mCheckProximity"
+  },
+  "SLdrCombatStateCondition_NOT": {
+    "0x10": "mCondition"
+  },
+  "SLdrCombatStateCondition_OR": {
+    "0x10": "mConditions"
+  },
+  "SLdrCommonActionData": {
+    "0x0": "mAction", "0x4": "mTokenType", "0x8": "mSelectConditions", "0x30": "mUseConditions", "0x58": "mCancelConditions", "0x84": ["mCooldown", "float"], "0x88": "mMaxUses", "0x8c": "mIdealDistance", "0x90": ["mHeight", "float"], "0x94": ["mPriority", "int"], "0x98": "mAttemptTimeout", "0x9c": "mEnabled"
+  },
+  "SLdrCommonPositioningData": {
+    "0x0": "mLogicType"
+  },
+  "SLdrConstantSpeedSplineControl": {
+    "0x8": ["mSpeed", "float"]
+  },
+  "SLdrContactDamage_MP1Typedef": {
+    "0x10": "mWeaponType", "0x14": "mDamage", "0x18": "mRadius", "0x1c": "mKnockback"
+  },
+  "SLdrContraptionMP1": {
+    "0x8": "mCollisionExtent", "0x14": "mCollisionOffset", "0x210": "mMass", "0x214": ["mZMomentum", "float"]
+  },
+  "SLdrControlCommandMappingsDefinition": {
+    "0x30": ["mPriority", "float"]
+  },
+  "SLdrControllerActionMP1": {
+    "0x8": "mCommand", "0xc": "mDeactivateOnClose"
+  },
+  "SLdrControllerCameraDataInput": {
+    "0x8": "mIncreaseSound", "0x18": "mDecreaseSound", "0x28": "mCommand", "0x2c": ["mInitialValue", "float"], "0x30": "mSpeed", "0x34": "mWrap"
+  },
+  "SLdrConvergeCameraDataInput": {
+    "0x8": "mInput"
+  },
+  "SLdrConvergence": {
+    "0x0": "mData"
+  },
+  "SLdrCounterMP1": {
+    "0x8": "mInitial", "0xc": "mMax", "0x10": "mAutoReset"
+  },
+  "SLdrCoverPointMP1": {
+    "0x8": "mFlags", "0xc": "mHorizontalAngle", "0x10": "mVerticalAngle", "0x14": "mCoverTime", "0x18": "mCrouch"
+  },
+  "SLdrCreatureActionAnimSequence": {
+    "0xa8": "mAnimations", "0xd0": "mFollowUpActions", "0xf8": "mFollowUpActionSelector", "0x108": "mActionAnimSet"
+  },
+  "SLdrCreatureActionCollection": {
+    "0x0": "mId", "0x8": "mActions", "0x30": "mSelector"
+  },
+  "SLdrCreatureActionExternalFSM": {
+    "0xa8": "mStateMachine", "0xb8": "mSubFlowName", "0xd0": "mConditions", "0xf8": "mFollowUpActions", "0x120": "mFollowUpActionSelector", "0x158": "mVariableOverrides", "0x180": "mActionAnimSet"
+  },
+  "SLdrCreatureActionLeap": {
+    "0xa8": "mCollisionFilter", "0xb8": "mFollowUpActions", "0xe0": "mFollowUpActionSelector", "0xf0": "mActionAnimSet", "0xf4": "mJumpHeight", "0xf8": "mTargetDistance", "0xfc": "mMinDistance", "0x100": "mMaxHeightDifference", "0x104": "mLaunchTime", "0x108": "mPredictionTime", "0x10c": "mJumpTime", "0x110": "mPredictTarget", "0x111": "mUseJumpTime"
+  },
+  "SLdrCreatureActionPatternRoundRobin": {
+    "0xa8": "mActions", "0xd0": "mSelector"
+  },
+  "SLdrCreatureActionPatternSequence": {
+    "0xa8": "mActions"
+  },
+  "SLdrCreatureActionReference": {
+    "0x8": "mAction"
+  },
+  "SLdrCreatureActionSelectorFirstUsable": {
+    "0x8": ["mCooldown", "float"]
+  },
+  "SLdrCreatureActionSelectorLeastRecentlyUsed": {
+    "0x8": ["mCooldown", "float"], "0xc": "mByPriority"
+  },
+  "SLdrCreatureActionSelectorRandom": {
+    "0x8": "mActions", "0x30": ["mCooldown", "float"], "0x34": "mMaxTimesInARow", "0x38": "mByPriority", "0x39": "mLimitTimesInARow"
+  },
+  "SLdrCreatureActionSelectorRandomAction": {
+    "0x0": "mAction", "0x8": "mChances"
+  },
+  "SLdrCreatureActionSelectorRandomActionChance": {
+    "0x0": "mCondition", "0x10": "mWeight"
+  },
+  "SLdrCreatureActionSequenceAnimation": {
+    "0x18": "mPlaybackRate", "0x1c": ["mDuration", "float"], "0x20": ["mLoopCount", "int"], "0x24": "mTargetDistance", "0x28": "mMinMovementScale", "0x2c": "mMaxMovementScale", "0x30": "mUseRandomLoopCount", "0x31": "mAssistDistance", "0x32": "mPredictTarget", "0x33": "mStayOnNavMesh"
+  },
+  "SLdrCreatureActionVariant": {
+    "0xa8": "mActions", "0xd0": "mSelector"
+  },
+  "SLdrCreatureAiming": {
+    "0xc4": ["mAimLeadTime", "float"]
+  },
+  "SLdrCreatureConditionAND": {
+    "0x8": "mConditions"
+  },
+  "SLdrCreatureConditionActionControlPoint": {
+    "0x8": "mActionTag"
+  },
+  "SLdrCreatureConditionActorType": {
+    "0x70": "mIncludeProjectiles", "0x71": "mIncludeProjectilesThatCannotBeEvaded"
+  },
+  "SLdrCreatureConditionAiming": {
+    "0x8": "mMinTime"
+  },
+  "SLdrCreatureConditionCollision": {
+    "0x8": "mShape", "0x18": "mIncludeFilters", "0x2e": "mExcludeFilters", "0x44": "mDirection", "0x54": "mDistance", "0x58": ["mDistanceFromTarget", "float"], "0x5c": "mSweep", "0x5d": "mUpToTarget"
+  },
+  "SLdrCreatureConditionFacingTarget": {
+    "0x10": "mMaxAngle", "0x14": "mPredictionTime", "0x1c": "mMinElevation", "0x20": "mMaxElevation", "0x24": "mUseMaxAngle", "0x25": "mPredictPlayer", "0x26": "mCheckElevation"
+  },
+  "SLdrCreatureConditionHealth": {
+    "0x10": "mValue", "0x14": "mIsFraction"
+  },
+  "SLdrCreatureConditionHealthDamagePreventedByArmor": {
+    "0xc": ["mValue", "float"], "0x10": "mIsFraction"
+  },
+  "SLdrCreatureConditionHealthPhase": {
+    "0x10": "mPhase"
+  },
+  "SLdrCreatureConditionIncomingProjectile": {
+    "0x8": "mOnlyWeaponTypes", "0x30": "mOnlyWeaponTypeSet", "0x98": "mIgnoredWeaponTypes", "0xc0": "mIgnoredWeaponTypeSet", "0x128": "mMaxTime", "0x12c": "mExtraRadius", "0x130": "mMaxDistanceAtRest", "0x134": "mUseOnlyWeaponTypes"
+  },
+  "SLdrCreatureConditionLineOfSight": {
+    "0x8": "mMinTime"
+  },
+  "SLdrCreatureConditionNOT": {
+    "0x8": "mCondition"
+  },
+  "SLdrCreatureConditionNearbyActors": {
+    "0x10": "mConditions", "0x3c": "mMinCount"
+  },
+  "SLdrCreatureConditionOR": {
+    "0x8": "mConditions"
+  },
+  "SLdrCreatureConditionOnPost": {
+    "0x8": "mPostTypes", "0x34": "mMaxDistance"
+  },
+  "SLdrCreatureConditionOnScreen": {
+    "0xc": "mMustBeVisible"
+  },
+  "SLdrCreatureConditionRecentlyAttacked": {
+    "0x8": "mMaxTime"
+  },
+  "SLdrCreatureConditionRecentlyDamaged": {
+    "0x8": ["mMaxTime", "float"]
+  },
+  "SLdrCreatureConditionRecentlyDamagedTarget": {
+    "0x8": "mMaxTime", "0xc": "mCurrentTargetOnly"
+  },
+  "SLdrCreatureConditionRecentlySelectedAction": {
+    "0x8": "mAction", "0xc": "mMaxActionsAgo"
+  },
+  "SLdrCreatureConditionRecentlyTurned": {
+    "0x10": "mMaxTime"
+  },
+  "SLdrCreatureConditionTargetVelocity": {
+    "0xc": "mMaxAngle"
+  },
+  "SLdrCreatureConditionTimeInCombat": {
+    "0x10": "mTime", "0x14": "mMaxTime", "0x18": "mRandomTime"
+  },
+  "SLdrCreatureConditionUnobstructedPath": {
+    "0x14": "mDirection", "0x88": "mMaxDistanceFromMesh", "0x8c": "mTolerance", "0x94": "mDistance", "0x9c": "mRadius", "0xa0": "mCheckMesh", "0xa1": "mUpToTarget", "0xa2": "mCheckCreatures"
+  },
+  "SLdrCreatureConditionWithinHeight": {
+    "0x8": ["mMinAbove", "float"], "0xc": "mMaxAbove", "0x10": ["mMinBelow", "float"], "0x14": "mMaxBelow", "0x18": "mCheckAbove", "0x19": "mCheckBelow"
+  },
+  "SLdrCreatureConditionWithinRange": {
+    "0x8": "mMinRange", "0xc": "mMaxRange", "0x10": "mPredictionTime", "0x14": "mPredictPlayer", "0x15": "mIgnoreHeight"
+  },
+  "SLdrCreatureConditionWithinRangeOfPlayer": {
+    "0x8": "mMinRange", "0xc": "mMaxRange", "0x10": "mPredictionTime", "0x14": "mPredictPlayer", "0x15": "mIgnoreHeight"
+  },
+  "SLdrCoverPoint": {
+    "0x9c": "mOnlyForFactions"
+  },
+  "SLdrCreatureCoverCombatBehavior": {
+    "0x8": "mActions", "0x30": "mActionSelector", "0x40": "mFiringOffset", "0x50": "mCoverPointConditions", "0x78": "mSearchRadius", "0x7c": "mMinTargetDistance", "0x80": "mTurnThreshold", "0x84": "mDirectionalTurnThreshold", "0x88": "mMaxTargetAngle", "0x8c": "mMaxTargetDistance", "0x90": "mDirectionalDistance", "0x94": "mPathObstructionRadius", "0x98": "mStartsEnabled", "0x99": "mAbandonWhenExposed", "0x9a": "mIgnoreCoverLimits"
+  },
+  "SLdrCreatureHitReactionBehavior": {
+    "0x20": ["mWallCheckDistance", "float"]
+  },
+  "SLdrCreatureFallBehavior": {
+    "0x8": ["mLiquidDrag", "float"]
+  },
+  "SLdrCreatureFireDamage": {
+    "0x84": ["mBurnTime", "float"]
+  },
+  "SLdrCreatureSpawnBehavior": {
+    "0x14": ["mInitialDelay", "float"], "0x18": ["mInitialDelayVariance", "float"], "0x1c": ["mJumpHeight", "float"]
+  },
+  "SLdrCreatureEvadeBehavior": {
+    "0x124": ["mCooldown", "float"], "0x128": ["mNumEvadesBeforeMajor", "int"], "0x12c": ["mNumEvadesTime", "float"]
+  },
+  "SLdrCreatureLeashBehavior": {
+    "0x8": ["mFixedDelay", "float"], "0xc": ["mTurnThreshold", "float"]
+  },
+  "SLdrCreatureNavigationLogic_Wall": {
+    "0x44": ["float"]
+  },
+  "SLdrCreaturePositionLogic_AnchorPoint": {
+    "0xc": "mLineOfSightOffset", "0x18": ["mMaxTimeWithoutLineOfSight", "float"], "0x1c": "mMoveWithAnchor"
+  },
+  "SLdrCreaturePositionLogic_Circle": {
+    "0xc": "mMoveTime", "0x14": "mPauseTime", "0x1c": "mFlipDirectionTime", "0x24": "mMinDistance", "0x28": "mMaxDistance", "0x2c": "mAnchorMinDistance", "0x30": "mAnchorMaxDistance", "0x34": "mArrivalDistance", "0x38": "mFaceTarget", "0x3a": "mFlipAtObstacles", "0x3b": "mStopAtWaypoints", "0x3c": "mFlipDirection"
+  },
+  "SLdrCreaturePositionLogic_MoveToTarget": {
+    "0x1c": "mDistance", "0x20": "mReservedRadius", "0x24": "mNeedsNavMeshLineOfSight", "0x25": "mReservePosition", "0x26": "mUseLocomotionModeControl"
+  },
+  "SLdrCreaturePositionLogic_RandomInDirection": {
+    "0xc": "mLineOfSightOffset", "0x28": "mDirection", "0x34": "mMinDistance", "0x38": "mMaxDistance", "0x3c": ["mMaxTimeWithoutLineOfSight", "float"], "0x40": "mReservedRadius", "0x44": "mNeedsNavMeshLineOfSight", "0x45": "mStayInDirection", "0x46": "mDirectionalLocomotion", "0x47": "mReservePosition"
+  },
+  "SLdrCreaturePositionLogic_Waypoint": {
+    "0xc": "mArrivalDistance", "0x10": "mIgnoreHeight"
+  },
+  "SLdrCreaturePositioning": {
+    "0x8": "mPositionLogics", "0x30": "mArrivalDistance", "0x34": "mMinTimeAtPosition", "0x38": ["mRandomTimeAtPosition", "float"], "0x3c": "mCollisionRadius",
+    "0x40": "mMaxTimeWithoutValidPosition", "0x44": "mIgnoreHeight"
+  },
+  "SLdrCreatureRuleSetData": {
+    "0x8": "mSelfAttackTypes", "0x30": "mOtherAttackTypes", "0x58": "mRuleConditions"
+  },
+  "SLdrDamageableTriggerMP1": {
+    "0x98": "mCanOrbit"
+  },
+  "SLdrDataEnumValueActionPayload": {
+    "0x8": "mValue"
+  },
+  "SLdrDebrisExtendedMP1": {
+    "0x8": "mColor", "0x18": "mEndsColor", "0x28": "mEndScale", "0x34": "mLocalOffset", "0x40": "mModel", "0x50": "mParticle0", "0x60": "mParticle0Scale", "0x6c": "mParticle1", "0x7c": "mParticle1Scale", "0x88": "mParticle2", "0x98": "mParticle2Scale", "0x1c8": "mLinConeAngle", "0x1cc": "mLinMinMag", "0x1d0": "mLinMaxMag", "0x1d4": "mAngMinMag", "0x1d8": "mAngMaxMag", "0x1dc": "mMinDuration", "0x1e0": "mMaxDuration", "0x1e4": "mColorInT", "0x1e8": "mColorOutT", "0x1ec": "mScaleOutStartT", "0x1f0": "mRestitution", "0x1f4": "mDownwardSpeed", "0x1f8": "mParticleOr0", "0x1fc": "mParticleOr1", "0x200": "mParticleOr2", "0x208": "mParticle1GlobalTranslation", "0x209": "mDeferDeleteTillParticle1Done", "0x20a": "mParticle2GlobalTranslation", "0x20b": "mDeferDeleteTillParticle2Done", "0x20c": "mSolid", "0x20d": "mDieOnProjectile", "0x20e": "mNoBounce"
+  },
+  "SLdrDebrisMP1": {
+    "0x8": "mVelocity", "0x14": "mEndsColor", "0x24": "mModel", "0x34": "mParticleId", "0x44": "mParticleScale", "0x138": "mZImpulse", "0x13c": "mMass", "0x140": "mRestitution", "0x144": "mDuration", "0x148": ["mScaleType", "int"], "0x14c": "mRandomAngImpulse"
+  },
+  "SLdrDebugMenuDataBool": {
+    "0x8": "mName", "0x20": "mDefault"
+  },
+  "SLdrDebugMenuDataInt": {
+    "0x8": "mName", "0x48": ["mDefault", "int"]
+  },
+  "SLdrDebugMenuDataMenu": {
+    "0x8": "mName", "0x20": "mEntries"
+  },
+  "SLdrDebugMenuDataProxy": {
+    "0x8": "mName"
+  },
+  "SLdrDebugMenuDataReal": {
+    "0x8": "mName", "0x20": "mDefault"
+  },
+  "SLdrDelayDecreaseCameraDataInput": {
+    "0x8": "mInput", "0x48": ["mDelay", "float"], "0x4c": "mResetDelayOnIncrease"
+  },
+  "SLdrDetectTargetInCombatBehaviorData": {
+    "0x8": "mScorableTypes", "0x30": ["mMinDistance", "float"], "0x34": "mMaxDistance", "0x38": ["mDelay", "float"]
+  },
+  "SLdrDirectionalForceField": {
+    "0x8": "mDirection", "0x14": "mLocalSpace"
+  },
+  "SLdrDisplacementFromCameraDataInput": {
+    "0x8": "mFrom", "0xc": "mTo"
+  },
+  "SLdrDistanceFogMP1": {
+    "0x18": "mRange", "0x20": "mRangeDelta", "0x28": ["mFogMode", "int"], "0x2c": ["mColorDelta", "float"], "0x30": "mExplicit"
+  },
+  "SLdrDoorMP1": {
+    "0x48": "mOrbitPos", "0x54": "mCollisionExtent", "0x60": "mCollisionOffset", "0x16c": "mAnimationLength", "0x170": "mOpen", "0x171": "mProjectilesCollide", "0x172": "mBallDoor"
+  },
+  "SLdrDragCoefficientForceField": {
+    "0x8": ["mDragCoefficient", "float"]
+  },
+  "SLdrDynamicAABox": {
+    "0x8": "mOffset", "0x14": ["mWidth", "float"], "0x18": ["mHeight", "float"], "0x1c": ["mDepth", "float"]
+  },
+  "SLdrDynamicCapsule": {
+    "0x8": "mOffset", "0x14": ["mHeight", "float"], "0x18": ["mRadius", "float"], "0x1c": "mRotatesWithObject"
+  },
+  "SLdrDynamicControlAdd": {
+    "0x8": "mFirst", "0x18": "mSecond"
+  },
+  "SLdrDynamicControlAnd": {
+    "0x8": "mFirst", "0x18": "mSecond"
+  },
+  "SLdrDynamicControlDebugMenuBoolean": {
+    "0x8": "mName", "0x20": "mWhenEqual", "0x30": "mOtherwise", "0x40": "mAddToDebugMenu", "0x41": "mDefault", "0x42": "mValue"
+  },
+  "SLdrDynamicControlDebugMenuInt": {
+    "0x8": "mName", "0x20": "mMenuData", "0x30": "mWhenEqual", "0x40": "mOtherwise", "0x50": ["mValue", "int"], "0x54": "mAddToDebugMenu"
+  },
+  "SLdrDynamicControlDebugMenuRealEvaluator": {
+    "0x8": "mName", "0x20": "mMenuData", "0x30": "mControl", "0x40": "mAddToDebugMenu"
+  },
+  "SLdrDynamicControlDebugMenuRealMultiplier": {
+    "0x8": "mName", "0x20": "mMenuData", "0x30": "mControl", "0x40": "mAddToDebugMenu"
+  },
+  "SLdrDynamicControlMultiply": {
+    "0x8": "mFirst", "0x18": "mSecond"
+  },
+  "SLdrDynamicControlNegate": {
+    "0x8": "mControl"
+  },
+  "SLdrDynamicControlNot": {
+    "0x8": "mControl"
+  },
+  "SLdrDynamicControlOr": {
+    "0x8": "mFirst", "0x18": "mSecond"
+  },
+  "SLdrDynamicControlReference": {
+    "0x8": "mCommand"
+  },
+  "SLdrDynamicControlScriptedReal": {
+    "0x8": "mScriptedReal"
+  },
+  "SLdrDynamicControlSpline": {
+    "0x40": "mControl"
+  },
+  "SLdrDynamicCylinderBox": {
+    "0x8": "mOffset", "0x14": ["mRadius", "float"], "0x18": ["mHeight", "float"]
+  },
+  "SLdrDynamicSphere": {
+    "0x8": "mOffset", "0x14": ["mRadius", "float"]
+  },
+  "SLdrEffect": {
+    "0x5c": ["mUpdateTimeOffset", "float"]
+  },
+  "SLdrEffectMP1": {
+    "0x8": "mPartId", "0x18": "mElscId", "0xb0": "mRateInverseCamDist", "0xb4": "mRateInverseCamDistRate", "0xb8": "mDuration", "0xbc": "mDurationResetWhileVisible", "0xc0": "mRateCamDistRangeMin", "0xc4": "mRateCamDistRangeMax", "0xc8": ["mRateCamDistRangeFarRate", "float"], "0xd0": "float", "0xdc": "mHotInThermal", "0xdf": "mNoTimerUnlessAreaOccluded", "0xe0": "mRebuildSystemsOnActivate", "0xe1": "mUseRateInverseCamDist", "0xe2": "mUseRateCamDistRange", "0xe3": "mCombatVisorVisible", "0xe4": "mThermalVisorVisible", "0xe5": "mXrayVisorVisible", "0xe6": "mDieWhenSystemsDone"
+  },
+  "SLdrElectroMagneticPulseMP1": {
+    "0x8": "mParticleDesc", "0x18": "mInitialRadius", "0x1c": "mFinalRadius", "0x20": "mDuration", "0x24": "mInterferenceDur", "0x2c": "mInterferenceMag"
+  },
+  "SLdrElitePirateMP1": {
+    "0x300": "mEnergyAbsorbParticleDescId", "0x310": "mEnergyAbsorbSfxId", "0x320": "mLauncherAnimParams", "0x360": "mLauncherParticleGenDescId", "0x370": "mLauncherSfxId", "0x380": "mGrenadeModelId", "0x390": "mGrenadeElementGenDescId1", "0x3a0": "mGrenadeElementGenDescId2", "0x3b0": "mGrenadeElementGenDescId3", "0x3c0": "mGrenadeElementGenDescId4", "0x3d0": "mGrenadeBounceSfxId", "0x3e0": "mGrenadeExplodeSfxId", "0x3f0": "mShockwaveParticleDescId", "0x400": "mShockwaveElectrocuteSfxId", "0x420": "mLauncherActParams", "0x508": "mGrenadeDamageInfo", "0x530": "mShockwaveDamageInfo", "0x558": "mShockwaveWeaponDescId", "0x568": "mTauntInterval", "0x56c": "mTauntVariance", "0x578": "mAttackChance", "0x57c": "mShotAtTime", "0x580": "mShotAtTimeVariance", "0x584": "mProjectileAttractionRadius", "0x588": "mLauncherHp", "0x58c": "mGrenadeMass", "0x590": "mGrenadeSpeed", "0x594": "mGrenadeVelocityMin", "0x598": "mGrenadeVelocityMax", "0x59c": "mGrenadeAngleMin", "0x5a0": "mGrenadeAngleMax", "0x5a4": "mGrenadeNumBounces", "0x5a8": "mCanCallForBackup", "0x5a9": "mFastWhenAttractingEnergy"
+  },
+  "SLdrEnvFxDensityControllerMP1": {
+    "0x8": "mDensity", "0xc": "mMaxDensityDeltaSpeed"
+  },
+  "SLdrEulerOrientationSplineControl": {
+    "0x8": "mX", "0x40": "mY", "0x78": "mZ"
+  },
+  "SLdrEyeBallMP1": {
+    "0x8": "mProjectile", "0x18": "mBeamContactFxId", "0x28": "mBeamPulseFxId", "0x38": "mBeamTextureId", "0x48": "mBeamGlowTextureId", "0x58": "mAnim0", "0x70": "mAnim1", "0x88": "mAnim2", "0xa0": "mAnim3", "0xb8": "mBeamSfx", "0x3c0": "mProjectileDamage", "0x3f8": ["mFlavor", "int"], "0x3fc": "mAttackDelay", "0x400": "mAttackStartTime", "0x404": "mAttackDisabled"
+  },
+  "SLdrFOVInputBehaviorData": {
+    "0x8": "mInput"
+  },
+  "SLdrFSMController": {
+    "0x8": "mStateMachine", "0x18": "mVariableOverrides"
+  },
+  "SLdrFSMHotSwapper": {
+    "0x8": "mHotSwaps"
+  },
+  "SLdrFSMVariableOverride": {
+    "0x0": "mVariable", "0x4": ["mValue", "float"]
+  },
+  "SLdrFaceReflectionParameters_MP1TypeDef": {
+    "0x38": ["mIntensity", "float"], "0x3c": ["mMaxDistance", "float"]
+  },
+  "SLdrFactionFlags": {
+    "0x0": "mFactions"
+  },
+  "SLdrFar_MP1Typedef": {
+    "0x0": "mLurk", "0x4": "mTaunt", "0x8": "mAttack", "0xc": "mMove", "0x10": "mLurkTime", "0x14": "mChargeAttack", "0x18": "mNumBolts"
+  },
+  "SLdrFieldOfView_MP1Typedef": {
+    "0x0": "mFov", "0x4": "mOverride"
+  },
+  "SLdrFirstPersonAimBehaviorData": {
+    "0x8": "mStickSpline", "0x40": "mYawBoostSpline", "0x78": "mPitchBoostSpline", "0x190": "mYawSpeed", "0x194": "mPitchSpeed", "0x198": "mMaxBoostAngle", "0x19c": "mMinPitch", "0x1a0": "mMaxPitch", "0x1a4": ["mInitialPitch", "float"], "0x1a8": "mUseBoost", "0x1a9": "mResetPitch", "0x1ae": "mIgnoreHeldPitch"
+  },
+  "SLdrFirstPersonFreeBehaviorData": {
+    "0x8": "mForwardCommand", "0xc": "mSideCommand", "0x10": "mYawCommand", "0x14": "mPitchCommand", "0x18": "mUpModifierCommand", "0x1c": "mFastCommand", "0x20": "mSpeed", "0x24": "mFastSpeed", "0x28": "mYawSpeed", "0x2c": "mPitchSpeed"
+  },
+  "SLdrFishCloudMP1": {
+    "0x8": "mModel", "0x68": "mPart1", "0x78": "mPart2", "0x88": "mPart3", "0x98": "mPart4", "0xa8": "mDeathSfx", "0xd4": "mNumBoids", "0xd8": "mSpeed", "0xe0": "mSeparationRadius", "0xe4": "mCohesionMagnitude", "0xe8": "mAlignmentWeight", "0xec": "mSeparationMagnitude", "0xf0": "mWeaponRepelMagnitude", "0xf4": "mPlayerRepelMagnitude", "0xf8": "mContainmentMagnitude", "0xfc": "mScatterVel", "0x100": "mMaxScatterAngle", "0x104": "mWeaponRepelDampingSpeed", "0x108": "mPlayerRepelDampingSpeed", "0x10c": "mContainmentRadius", "0x110": "mUpdateShift", "0x114": "mWeaponKillRadius", "0x118": "mPartCount1", "0x11c": "mPartCount2", "0x120": "mPartCount3", "0x124": "mPartCount4", "0x148": "mKillable", "0x149": "mRepelFromThreats", "0x14a": "mHotInThermal"
+  },
+  "SLdrFishCloudModifierMP1": {
+    "0x8": "mRadius", "0xc": "mPriority", "0x10": "mIsRepulsor", "0x11": "mSwirl"
+  },
+  "SLdrFlaahgraMP1": {
+    "0x300": "mProjectileRes", "0x310": "mChargedProjectileRes", "0x320": "mGrowingPlantsRes", "0x330": "mAnimationParameters", "0x380": "mSnakeVulnerability", "0x3f4": "mProjectileDamage", "0x41c": "mChargedProjectileDamage", "0x444": "mBombSlotDamage", "0x46c": "mActorParameters", "0x560": "mFaintToSmallHP"
+  },
+  "SLdrFlameThrowerInfo_MP1Typedef": {
+    "0x0": "mFlameFxId", "0x20": ["mAttributes", "int"], "0x24": "mLength"
+  },
+  "SLdrFlare1_MP1Typedef": {
+    "0x0": "mTexture", "0x20": "mPosition", "0x24": "mScale"
+  },
+  "SLdrFlickerBatMP1": {
+    "0x300": ["mFlavor", "int"], "0x305": "mStartsVisible", "0x306": "mEnableLineOfSight"
+  },
+  "SLdrFlyingPirateMP1": {
+    "0x300": "mGunProjectile", "0x310": "mGunSfx", "0x320": "mAltProjectile1", "0x330": "mAltProjectile2", "0x340": "mParticleGenDesc", "0x350": "mRagDollSfx1", "0x360": "mRagDollSfx2", "0x370": "mParticleGen1", "0x380": "mParticleGen2", "0x390": "mParticleGen3", "0x3a0": "mKnockBackSfx", "0x3b0": "mDeathSfx", "0x3c0": "mGunProjectileDamage", "0x3e8": "mAltProjectileDamage", "0x4e8": "mMaxCoverDistance", "0x4ec": "mHearingDistance", "0x4f0": "mType", "0x4f4": "mKnockBackDelay", "0x4f8": "mFlyingHeight", "0x50c": "mCoverCheckChance", "0x518": "mAggressionChance", "0x520": "mProjectileHomingDistance"
+  },
+  "SLdrFollowLocatorCameraBehaviorData": {
+    "0x8": "mLocatorName"
+  },
+  "SLdrFrameGroundPositionBehaviorData": {
+    "0x8": "mHeightAboveGround", "0xc": "mDepthBelowGround", "0x14": "mIgnorePathLimits"
+  },
+  "SLdrFrameTargetBoundsPositionBehaviorData": {
+    "0x8": "mLeadSpeedSpline", "0x40": "mLeadAngleSpline", "0x78": "mLeadTurnSpline", "0xb0": "mLeadConvergence", "0xe0": "mLeadRateSpeedSpline", "0x118": "mLeadRateTurnSpline", "0x150": "mPitchSpline", "0x188": "mDistanceConvergence", "0x1c4": "mBoundsBlendTime", "0x1d0": "mFrameBottom", "0x1d4": "mFrameTop", "0x1d8": ["mFrameLeft", "float"], "0x1dc": "mFrameRight", "0x1e0": "mCombatFrameBottom", "0x1e4": "mCombatFrameTop", "0x1e8": ["mCombatFrameLeft", "float"], "0x1ec": "mCombatFrameRight", "0x1f0": "mMaxCombatLead", "0x1f4": "mCombatLeadRate", "0x1f8": ["mMinDistance", "float"], "0x1fc": "mMoveInRate", "0x200": "mMoveOutRate", "0x204": "mUseCombatFrame", "0x205": "mLeadTarget", "0x206": "mLeadVertically", "0x207": "mFrameSecondaryTargets"
+  },
+  "SLdrFrameTargetsData": {
+    "0x0": ["mBias", "float"], "0x4": ["mMaxOffset", "float"], "0x8": "mLimitOffset"
+  },
+  "SLdrFrameTargetsPositionBehaviorData": {
+    "0x14": "mHorizontal", "0x15": "mVertical"
+  },
+  "SLdrFramingEnforcementBehaviorData": {
+    "0xc": "mEnforceSides", "0xd": "mEnforceHeight"
+  },
+  "SLdrFreeLookDeactivateData": {
+    "0x0": ["mAngle", "float"], "0x4": "mCheckBothWays"
+  },
+  "SLdrFreelookBehaviorData": {
+    "0x8": "mYawSpeedSpline", "0x40": "mPitchSpline", "0x78": "mHeightSpline", "0xe8": "mDistance", "0xec": "mCanDeactivate", "0xed": "mIgnoreLastLookAt"
+  },
+  "SLdrFreelookOverrideBehaviorData": {
+    "0x8": "mBehaviors", "0x30": "mFreelookBehaviors", "0x90": "mRecenterDelay"
+  },
+  "SLdrFreelookPitchBehaviorData": {
+    "0x38": "mMinPitch", "0x3c": "mMaxPitch", "0x40": "mInitialPitch"
+  },
+  "SLdrGameHintData": {
+    "0x0": "mPriority"
+  },
+  "SLdrGameSurfaceTrapezoid": {
+    "0x8": "mTopWidth"
+  },
+  "SLdrGarBeetleMP1": {
+    "0x8": "mTailAimReference", "0x14": "mTailModel", "0x320": "mTouchDamage", "0x348": "mTailVuln", "0x3bc": "mPlatingVuln", "0x430": "mFlavor", "0x438": "mEntranceType", "0x43c": ["mInitialAttackDelay", "float"], "0x440": "mRetreatTime"
+  },
+  "SLdrGaussianConvergenceData": {
+    "0x8": "mSigma"
+  },
+  "SLdrGeemerMP1": {
+    "0x300": "mHaltSfx", "0x310": "mGetUpSfx", "0x320": "mCrouchSfx", "0x330": "mAdvanceWpRadius", "0x338": "mAlignAngVel", "0x340": "mPlayerObstructionMinDist", "0x344": "mHaltDelay", "0x348": "mForwardMoveWeight", "0x34c": "float"
+  },
+  "SLdrGeneralData_MP1Typedef": {
+    "0x0": "mDuration", "0x4": "mSfxDist"
+  },
+  "SLdrGeneratorMP1": {
+    "0x8": "mOffset", "0x14": "mSpawnCount", "0x18": "mMinScale", "0x1c": "mMaxScale", "0x20": "mNoReuseFollowers", "0x21": "mNoInheritXf"
+  },
+  "SLdrGrappleInfo_MP1Typedef": {
+    "0x24": "float", "0x28": "float", "0x2d": "mLockSwingTurn"
+  },
+  "SLdrGunTurretMP1": {
+    "0x8": "mCollisionExtent", "0x14": "mCollisionOffset", "0x60": "mProjectileRes", "0x70": "mIdleLightRes", "0x80": "mDeactivateLightRes", "0x90": "mTargetingLightRes", "0xa0": "mChargingEffectRes", "0xb0": "mPanningEffectRes", "0xc0": "mVisorEffectRes", "0xd0": "mTrackingSoundId", "0xe0": "mLockOnSoundId", "0xf0": "mUnfreezeSoundId", "0x100": "mStopClankSoundId", "0x110": "mChargingSoundId", "0x120": "mVisorSoundId", "0x130": "mExtensionModelResId", "0x2a8": "mProjectileDamage", "0x2d0": "mComponent", "0x2d4": "mIntoDeactivateDelay", "0x2d8": "mIntoActivateDelay", "0x2dc": "mReloadTime", "0x2e0": "mReloadTimeVariance", "0x2e4": "mPanStartTime", "0x2e8": "mPanHoldTime", "0x2ec": "mLeftMaxAngle", "0x2f0": "mRightMaxAngle", "0x2f4": "mDownMaxAngle", "0x2f8": "mTurnSpeed", "0x2fc": "mDetectionRange", "0x300": "mDetectionZRange", "0x304": "mFreezeDuration", "0x308": "mFreezeVariance", "0x30c": "mExtensionDropDownDist", "0x310": "mNumInitialShots", "0x314": "mInitialShotTableIndex", "0x318": "mNumSubsequentShots", "0x31c": "mFrenzyDuration", "0x320": "mFreezeTimeout", "0x322": "mScriptedStartOnly"
+  },
+  "SLdrHUDMemoMP1": {
+    "0x8": "mMessage", "0x18": "mDisplayTime", "0x1c": "mDisplayType", "0x24": "mClearMemoWindow"
+  },
+  "SLdrHeadTrackingConstraints": {
+    "0x0": ["mUp", "float"], "0x4": ["mDown", "float"], "0x8": ["mSide", "float"]
+  },
+  "SLdrHeadTrackingSetup": {
+    "0x0": "mHeadLocator", "0x30": "mLimits", "0x3c": "mLoseLimits", "0x48": "mRegainLimits", "0x54": "mLookAwayTime", "0x5c": "mPoiDistance", "0x64": "mBlendSpeed", "0x68": "mHeightOffset", "0x6c": "mStillSpeed", "0x70": "mStillTime", "0x74": "mPoiSearchInterval", "0x7c": "mEnabled", "0x7d": "mTrackTarget", "0x7e": "mLooksAway", "0x7f": "mTrackPois"
+  },
+  "SLdrHealth_MP1Typedef": {
+    "0x0": "mHealth", "0x4": "mKnockbackResistance"
+  },
+  "SLdrHitReactionLogic_Creature": {
+    "0x8": "mProceduralKnockbackDuration", "0xc": "mSnap", "0xd": "mUseProceduralKnockback"
+  },
+  "SLdrHitReactionLogic_FrontBack": {
+    "0x8": "mSnap"
+  },
+  "SLdrHitReactionLogic_FrontSnapTopAllowed": {
+    "0x8": "mSnap", "0x9": "mSnapTop"
+  },
+  "SLdrHitReactionLogic_StdSnapAI": {
+    "0x8": "mSnap"
+  },
+  "SLdrHorizontalLeadPositionBehaviorData": {
+    "0x40": "mNeutralPosition", "0x44": "mNeutralAngle", "0x48": "mReturnToNeutral", "0x49": "mReturnOnlyOnGround"
+  },
+  "SLdrHorizontalMotion2_MP1Typedef": {
+    "0x4": "mAM", "0x18": "mFM"
+  },
+  "SLdrHorizontalMotion_MP1Typedef": {
+    "0x0": "mAM", "0x10": "mFM", "0x20": "mUseModulation"
+  },
+  "SLdrHotSwapFSM": {
+    "0x0": "mSubFlow", "0x18": "mStateMachine"
+  },
+  "SLdrIceAttackWeights_MP1Typedef": {
+    "0x0": ["x0_", "float"], "0x2c": ["x2c_", "float"]
+  },
+  "SLdrIceSheegothMP1": {
+    "0x580": "mFireBreathDamage", "0x5e0": ["x5e0_", "float"], "0x5f4": "mMaxInterestTime"
+  },
+  "SLdrIdleCameraShakeData_MP1Typedef": {
+    "0x0": "mShakerX", "0x24": "mShakerY", "0x48": "mShakerZ", "0x6c": "mDuration", "0x70": "mSfxDist", "0x74": "mOverrideDuration", "0x78": "mOverrideDistance", "0x80": "mOverrideMagnitude", "0x84": "mOscillationMagnitude", "0x88": "mOscillationPeriod", "0x9c": "mUseDistance", "0x9d": "mUseOverride", "0x9e": "mUseRotation"
+  },
+  "SLdrHeightfieldSurfaceDescription": {
+    "0x18": ["mSampleDistance", "float"], "0x1c": ["mElevationMinimum", "float"], "0x20": ["mElevationMaximum", "float"]
+  },
+  "SLdrImpulseDriver": {
+    "0x78": "float", "0x84": "float"
+  },
+  "SLdrImpulseDriverCondition": {
+    "0x0": ["mThreshold", "float"]
+  },
+  "SLdrImpulseDriverImpulseData": {
+    "0x0": ["mMaxVelocity", "float"], "0x4": ["mAcceleration", "float"], "0x8": ["mDuration", "float"], "0xc": ["mDeceleration", "float"], "0x10": ["mPassiveDeceleration", "float"], "0x14": ["mMinVelocity", "float"]
+  },
+  "SLdrInterpolationMethod": {
+    "0x3c": "mEaseIn", "0x40": "mEaseOut", "0x44": "mDuration"
+  },
+  "SLdrIntroBossAttack_MP1Typedef": {
+    "0x0": "mContactFxId", "0x10": "mPulseFxId", "0x20": "mTextureId", "0x30": "mGlowTextureId", "0x40": "mInnerColor", "0x50": "mOuterColor", "0x60": "mBeamAttributes", "0x64": "mLength", "0x68": "mRadius", "0x6c": "mExpansionSpeed", "0x70": "mLifeTime", "0x74": "mPulseSpeed", "0x78": "mShutdownTime", "0x7c": "mContactFxScale", "0x80": "mPulseFxScale", "0x84": "mTravelSpeed"
+  },
+  "SLdrIntroBossMP1": {
+    "0x300": "mProjectile", "0x310": "mBeamContactFxId", "0x320": "mBeamPulseFxId", "0x330": "mBeamTextureId", "0x340": "mBeamGlowTextureId", "0x350": "mProjectileDamage", "0x3a8": "mMinTurnAngle"
+  },
+  "SLdrInventoryConsumable": {
+    "0x8": "mItem", "0xc": ["mCount", "int"]
+  },
+  "SLdrInventoryPowerup": {
+    "0x8": "mItem", "0xc": "mHasItem"
+  },
+  "SLdrJellyZapMP1": {
+    "0x300": "mAttackDamage", "0x328": "mAttackRadius", "0x338": "mAttackDelay", "0x348": "mPriority", "0x34c": "mRepulseRadius", "0x350": "mAttractRadius"
+  },
+  "SLdrLabelActionPayload": {
+    "0x28": ["x28_", "float"]
+  },
+  "SLdrLighting_MP1Typedef": {
+    "0x2c": "mShadowScale", "0x30": ["mShadowTessellation", "int"], "0x34": "mShadowAlpha", "0x38": "mMaxShadowHeight", "0x44": "mMaxDynamicLights", "0x48": "mMaxAreaLights", "0x4c": "mLayerIdx", "0x55": "mCastShadow", "0x56": "mMakeLights", "0x57": "mAmbientChannelOverflow"
+  },
+  "SLdrLineOfSightCollisionBehaviorData": {
+    "0x8": "mOffset", "0x14": ["mRadius", "float"], "0x18": ["mDelay", "float"]
+  },
+  "SLdrLineOfSightTriggerLogic": {
+    "0x8": "mCollisionFilter"
+  },
+  "SLdrLockOnCameraBehaviorData": {
+    "0x8": "mDistance", "0xc": "mSideOffset", "0x10": "mHeightOffset", "0x14": "mYaw", "0x18": "mMinPitch", "0x1c": "mPitch", "0x20": "mMaxPitch", "0x24": "mMinScreenHeight", "0x28": "mMaxScreenHeight"
+  },
+  "SLdrLoadingScreenAreaImage": {
+    "0x0": "mArea", "0x10": "mImage"
+  },
+  "SLdrLoadingScreenSetup": {
+    "0x0": "mTickerImages", "0x28": "mAreaImages", "0x50": "mStaticImages", "0x78": ["mTickerPositionX", "float"], "0x7c": ["mTickerPositionY", "float"], "0x80": ["mTickerPeriod", "float"], "0x84": ["mTickerFrameRate", "float"], "0x88": "mFadeTime", "0x8c": "mImageDelay", "0x90": "mImageFadeInTime", "0x94": "mImageHoldTime", "0x98": "mImageFadeOutTime", "0x9c": "mImagePause", "0xa0": "mImageMaxAlpha", "0xa4": "mStaticFadeTime", "0xa8": ["mStaticFrameRate", "float"], "0xac": "mScreenWidth", "0xb0": "mScreenHeight"
+  },
+  "SLdrLocomotionModeControl": {
+    "0xc": "mTurnToFaceTargetThreshold"
+  },
+  "SLdrLogicalANDTriggerLogic": {
+    "0x8": "mLogics"
+  },
+  "SLdrLogicalORTriggerLogic": {
+    "0x8": "mLogics"
+  },
+  "SLdrLookAtOffset": {
+    "0x0": "mSideSpline", "0x38": "mForwardSpline", "0x70": "mUpSpline"
+  },
+  "SLdrLookAtOffset_MP1Typedef": {
+    "0x0": "mOffset", "0xc": "mOverride"
+  },
+  "SLdrLoopedMotionBehaviorData": {
+    "0x8": "mSpeedScale", "0x40": "mSideMotion", "0x78": "mUpMotion", "0xb0": "mForwardMotion"
+  },
+  "SLdrMagdoliteMP1": {
+    "0x300": "mHeadlessModel", "0x310": "mHeadlessSkin", "0x320": "mFlameThrowerDamage", "0x348": "mHeadContactDamage", "0x370": "mHeadVuln", "0x3e4": "mBodyVuln", "0x490": "mHeadTrackAngle", "0x494": "mLosAngle", "0x498": "mInitialDelay", "0x49c": "mMinDelay", "0x4a0": "mMaxDelay", "0x4a4": "mMinHp"
+  },
+  "SLdrMazeNodeMP1": {
+    "0x8": "mActorPos", "0x14": "mTriggerPos", "0x20": "mEffectPos", "0x2c": "mCol", "0x30": "mRow", "0x34": "mSide"
+  },
+  "SLdrMemoryRelayMP1": {
+    "0x8": "mDefaultActive", "0x9": "mSkipSendActive"
+  },
+  "SLdrMetareeMP1": {
+    "0x328": "mOffset", "0x334": "mDropHeight", "0x338": "mAttackSpeed", "0x33c": "mDelay", "0x340": "mHaltDelay"
+  },
+  "SLdrMetroidBetaMP1": {
+    "0x300": "mFrozenVulnerability", "0x374": "mEnergyDrainVulnerability", "0x3e8": "mElectricParticleId", "0x3f8": "mElectricSwooshEffectId", "0x408": "mElectricMorphBallHitEffectId", "0x418": "mElectricGunHitEffectId", "0x428": "mElectricGunFeedbackId", "0x438": "mEnergyDrainPerSec", "0x43c": "mMaxEnergyDrainAllowed", "0x440": "mBreakLeashEnergyDrain", "0x444": "mTelegraphAttackTime", "0x448": "mSpecialAttackTime", "0x450": "mMaxGrowthScale", "0x454": "mStage2GrowthEnergy", "0x458": "mStage3GrowthEnergy", "0x45c": "mStartsInWall"
+  },
+  "SLdrMetroidMP1": {
+    "0x8": "mRedAnimation", "0x48": "mWhiteAnimation", "0x88": "mPurpleAnimation", "0xc8": "mYellowAnimation", "0x400": "mFrozenVulnerability", "0x474": "mEnergyDrainVulnerability", "0x4ec": "mEnergyDrainPerSecond", "0x4f0": "mMaxEnergyDrainAllowed", "0x4f4": "mTelegraphAttackTime", "0x4f8": "mStage2GrowthScale", "0x4fc": "mStage2GrowthEnergy", "0x500": "mExplosionGrowthEnergy"
+  },
+  "SLdrMetroidPrimeStage2MP1": {
+    "0x300": "mParticle1", "0x310": "mElectric", "0x320": "mSfxId", "0x330": "mParticle2"
+  },
+  "SLdrMidiMP1": {
+    "0x8": "mCsng", "0x18": "mFadeIn", "0x1c": "mFadeOut", "0x20": "mVolume"
+  },
+  "SLdrMinMaxDouble": {
+    "0x0": "mMin", "0x4": "mMax"
+  },
+  "SLdrMinMaxInteger": {
+    "0x0": ["mMin", "int"], "0x4": "mMax"
+  },
+  "SLdrMinSpeedDistance_MP1Typedef": {
+    "0x0": "mDistance", "0x4": "mOverride"
+  },
+  "SLdrMotionPredictiveOrientationBehaviorData": {
+    "0xb0": "mTurnSpline", "0x118": "mConvergenceSpeedSpline", "0x154": "mUseMotionDirection"
+  },
+  "SLdrMotionSplineCollisionGeneration_Pipe": {
+    "0x44": ["mStartAngle", "float"], "0x48": "mEndAngle"
+  },
+  "SLdrMotionSplineCollisionGeneration_Tubular": {
+    "0x40": "mGenerateUnderSpline"
+  },
+  "SLdrMotionSplineControl": {
+    "0x40": "mPostRotationOffset", "0x4c": "mLocalOffset", "0x4d": "mRelativeToStart"
+  },
+  "SLdrMoveSurfaceToTargetBehaviorData": {
+    "0x8": "mMoveConvergence", "0x38": "mTurnConvergence", "0x68": "mMove", "0x69": "mTurn"
+  },
+  "SLdrMovementFacingTriggerLogic": {
+    "0x8": "mAngle", "0xc": ["mMinSpeed", "float"], "0x10": "mMinDistance"
+  },
+  "SLdrNearFarPlane_MP1Typedef": {
+    "0x0": ["mNearPlane", "float"], "0x4": ["mFarPlane", "float"]
+  },
+  "SLdrNearbyEntityFlags": {
+    "0x0": "mCreatures", "0x1": "mPlayer", "0x2": "mProjectiles"
+  },
+  "SLdrOBBoxShapeData": {
+    "0x8": "mCenter", "0x14": "mRotation", "0x20": "mSize", "0x2c": "mLocalOffset"
+  },
+  "SLdrObjectSelectionMethodFlags": {
+    "0x0": "mCreatures", "0x1": "mOrbitTargets", "0x2": "mConnectedObjects", "0x3": "mRebuildConnectedObjects"
+  },
+  "SLdrOculusMP1": {
+    "0x39c": "mAdvanceWpRadius", "0x3a4": "mAlignAngVel", "0x3ac": "mPlayerObstructionMinDist", "0x3b0": "mHaltDelay", "0x3b4": "mForwardMoveWeight"
+  },
+  "SLdrOffsetPositionBehaviorData": {
+    "0x8": "mOffset"
+  },
+  "SLdrOmegaPirateMP1": {
+    "0x300": "mEnergyAbsorbParticleDescId", "0x310": "mEnergyAbsorbSfxId", "0x320": "mLauncherAnimParams", "0x360": "mLauncherParticleGenDescId", "0x370": "mLauncherSfxId", "0x380": "mGrenadeModelId", "0x390": "mGrenadeElementGenDescId1", "0x3a0": "mGrenadeElementGenDescId2", "0x3b0": "mGrenadeElementGenDescId3", "0x3c0": "mGrenadeElementGenDescId4", "0x3d0": "mGrenadeBounceSfxId", "0x3e0": "mGrenadeExplodeSfxId", "0x3f0": "mShockwaveParticleDescId", "0x400": "mShockwaveElectrocuteSfxId", "0x420": "mSkeletonModelId", "0x430": "mSkeletonSkinRulesId", "0x440": "mSkeletonLayoutInfoId", "0x450": "mLauncherActParams", "0x538": "mGrenadeDamageInfo", "0x560": "mShockwaveDamageInfo", "0x598": "mShockwaveWeaponDescId", "0x5c8": "mTauntInterval", "0x5cc": "mTauntVariance", "0x5d8": "mAttackChance", "0x5dc": "mShotAtTime", "0x5e0": "mShotAtTimeVariance", "0x5e4": "mProjectileAttractionRadius", "0x5e8": "mLauncherHp", "0x5ec": "mGrenadeMass", "0x5f0": "mGrenadeSpeed", "0x5f4": "mGrenadeVelocityMin", "0x5f8": "mGrenadeVelocityMax", "0x5fc": "mGrenadeAngleMin", "0x600": "mGrenadeAngleMax", "0x604": "mGrenadeNumBounces", "0x608": "mCanCallForBackup", "0x609": "mFastWhenAttractingEnergy"
+  },
+  "SLdrOrbitLookAtBehaviorData": {
+    "0x8": "mDistanceConvergence", "0x38": "mHeightConvergence", "0x68": "mSkipCommand", "0x6c": "mDistance", "0x70": "mHeight", "0x74": "mTurnTime", "0x78": "mReverse"
+  },
+  "SLdrOrbitPositionControl_Joint": {
+    "0x8": "mJointName"
+  },
+  "SLdrOrientationAxisFlags": {
+    "0x0": "mX", "0x1": "mY", "0x2": "mZ"
+  },
+  "SLdrOrientationPathBehaviorData": {
+    "0xb4": "mUseSplineTime", "0xb5": "mCutWhenFinished", "0xb6": "mUseWaypointTransforms"
+  },
+  "SLdrPIDConvergenceData": {
+    "0xc": ["mProportional", "float"], "0x10": ["mIntegral", "float"], "0x14": ["mDerivative", "float"], "0x18": ["mTolerance", "float"]
+  },
+  "SLdrPanTiltBehaviorData": {
+    "0x8": "mPanConvergence", "0x38": "mTiltConvergence", "0x68": "mPanCommand", "0x6c": "mTiltCommand", "0x70": ["mNegativePan", "float"], "0x74": ["mPositivePan", "float"], "0x78": ["mNegativeTilt", "float"], "0x7c": ["mPositiveTilt", "float"], "0x80": ["mPanRecenterDelay", "float"], "0x84": ["mTiltRecenterDelay", "float"], "0x88": "mRotateLookAt", "0x89": "mRecenterPan", "0x8a": "mRecenterPanWhenMoving", "0x8b": "mRecenterTilt", "0x8c": "mRecenterTiltWhenMoving", "0x8d": "mUseInput"
+  },
+  "SLdrParasiteMP1": {
+    "0x300": "mFlavor", "0x304": "mMaxTelegraphReactDist", "0x308": "mAdvanceWpRadius", "0x310": "mAlignAngVel", "0x318": "mStuckTimeThreshold", "0x31c": "mCollisionCloseMargin", "0x320": "mParasiteSearchRadius", "0x324": "mParasiteSeparationDist", "0x328": "mParasiteSeparationWeight", "0x32c": "mParasiteAlignmentWeight", "0x330": "mParasiteCohesionWeight", "0x334": "mDestinationSeekWeight", "0x338": "mForwardMoveWeight", "0x33c": "mPlayerSeparationDist", "0x340": "mPlayerSeparationWeight", "0x344": "mPlayerObstructionMinDist", "0x34c": "mDisableMove"
+  },
+  "SLdrPathCameraMP1": {
+    "0x8": "mFlags", "0x10": "mLengthExtent", "0x14": "mFilterMag", "0x18": "mFilterProportion", "0x1c": "mInitPos", "0x20": "mMinEaseDist", "0x24": "mMaxEaseDist"
+  },
+  "SLdrPathOffset": {
+    "0x3c": "mUpdateInAir"
+  },
+  "SLdrPathPositionBehaviorData": {
+    "0x38": "mSpline", "0xb0": "mDistanceSpline", "0xec": "mUseSplineTime", "0xed": "mCutWhenFinished", "0xee": "mScaleOffsetByDistance"
+  },
+  "SLdrPatterned_MP1Typedef": {
+    "0x0": "mBodyOrigin", "0x18": "mDeathSfx", "0x68": "mStateMachineId", "0x78": "mParticle1Scale", "0xa0": "mParticle1", "0xb0": "mElectric", "0xc0": "mParticle2Scale", "0xcc": "mParticle2", "0xdc": "mIceShatterSfx", "0x194": "mMass", "0x198": "mSpeed", "0x19c": "mTurnSpeed", "0x1a0": "mDetectionRange", "0x1a4": "mDetectionHeightRange", "0x1a8": "mDetectionAngle", "0x1ac": "mMinAttackRange", "0x1b0": "mMaxAttackRange", "0x1b4": "mAverageAttackTime", "0x1b8": "mAttackTimeVariation", "0x1bc": "mLeashRadius", "0x1c0": "mPlayerLeashRadius", "0x1c4": "mPlayerLeashTime", "0x1c8": "mDamageWaitTime", "0x1cc": "mHalfExtent", "0x1d0": "mHeight", "0x1dc": "mStepUpHeight", "0x1e0": "mXDamage", "0x1e4": "mFrozenXDamage", "0x1e8": "mXDamageDelay", "0x1ec": "mIntoFreezeDur", "0x1f0": "mOutOfFreezeDur", "0x1f4": "mFreezeDur", "0x1f8": "mPathfindingIndex", "0x1fc": "mShadowStrength", "0x204": "mActive"
+  },
+  "SLdrPendulumJumpMomentumOverride": {
+    "0x8": "mRightSpline", "0x40": "mLeftSpline"
+  },
+  "SLdrPhaseCombinatorOperationWeightedAverage": {
+    "0x8": "mWeights", "0x30": "mDefaultWeight"
+  },
+  "SLdrPhaseCombinatorWeights": {
+    "0x0": "mTags", "0x28": "mWeight"
+  },
+  "SLdrPhaseEvent": {
+    "0x0": ["mPhase", "float"], "0x4": "mForward", "0x5": "mBackward"
+  },
+  "SLdrPhazonHealingNoduleMP1": {
+    "0x300": "mParticleDescId", "0x310": "mActorLctr"
+  },
+  "SLdrPhazonPoolMP1": {
+    "0x48": "mOrientedForce", "0x80": "mTriggerFlags"
+  },
+  "SLdrPhysicsDriverMotionJump": {
+    "0xc": ["mHeight", "float"], "0x10": ["mTimeToApex", "float"], "0x14": "mStopFirst"
+  },
+  "SLdrPhysicsLandedThisFrameData": {
+    "0x4": "mFallSpeed", "0x8": "mCompareFallSpeed"
+  },
+  "SLdrPhysicsTriggerDetectionStates": {
+    "0x14": "mOnGround", "0x15": "mOffGround", "0x16": "mLandedThisFrame", "0x17": "mMoving"
+  },
+  "SLdrPickupConditionCheck": {
+    "0x0": "mTests", "0x28": "mProbabilities"
+  },
+  "SLdrPickupCounter": {
+    "0x0": "mPickup", "0x4": ["mCount", "int"]
+  },
+  "SLdrPickupGeneratorMP1": {
+    "0x8": "mPosition", "0x14": "mFrequency"
+  },
+  "SLdrPickupGroup": {
+    "0x0": "mGroup", "0x8": "mPickups"
+  },
+  "SLdrPickupMP1": {
+    "0x8": "mCollisionExtent", "0x14": "mCollisionOffset", "0x20": "mModel", "0x70": "mPickupEffect", "0x18c": "mItemType", "0x190": "mCapacity", "0x194": "mAmount", "0x198": "mPossibility", "0x19c": "mLifeTime", "0x1a0": "mFadeInTime", "0x1a4": "mStartDelay"
+  },
+  "SLdrPickupProbability": {
+    "0x0": "mPickup", "0x4": ["mProbability", "float"]
+  },
+  "SLdrPickupSelector_Generic": {
+    "0x8": "mPickups"
+  },
+  "SLdrPickupSelector_InventoryCheck": {
+    "0x8": "mGroups", "0x30": "mCounters", "0x58": "mConditionChecks", "0x80": "mProbability"
+  },
+  "SLdrPitchConstraint_MP1Typedef": {
+    "0x0": "mRange", "0x4": "mOverride"
+  },
+  "SLdrPlatformMP1": {
+    "0x8": "mCollisionExtent", "0x14": "mCollisionOffset", "0x20": "mModel", "0x70": "mDcln", "0x1e8": "mSpeed", "0x1ec": "mXrayAlpha", "0x1f0": "mMaxRainSplashes", "0x1f4": "mRainGenRate", "0x1fd": "mDetectCollision", "0x1fe": "mRainSplashes"
+  },
+  "SLdrPlatformRiderPhysicsOptions": {
+    "0x10": "mKeepSidewaysMomentum", "0x11": "mKeepUpwardMomentum", "0x12": "mKeepDownwardMomentum"
+  },
+  "SLdrPlayerActorMP1": {
+    "0x1e8": "mFlags", "0x1f0": "mMass", "0x1f4": ["mZMomentum", "float"], "0x1f8": "mBeam", "0x200": "mLoop", "0x201": "mImmovable", "0x202": "mSolid"
+  },
+  "SLdrPlayerControllerObjectSelectionMethod": {
+    "0x14": "mDefaultYaw", "0x18": ["mMinAngleCosine", "float"], "0x1c": ["mMaxDistanceSquared", "float"], "0x20": "mDefaultDistance", "0x24": "mAngleWeight", "0x28": "mDistanceWeight"
+  },
+  "SLdrPlayerHintMP1": {
+    "0x8": "mOverrideFlags", "0x1c": "mPriority"
+  },
+  "SLdrPlayerSpawnTeleporter": {
+    "0x30": ["x30_", "float"], "0x34": ["x34_", "float"]
+  },
+  "SLdrPlayerInventoryEffect": {
+    "0x3c": ["x3c_", "float"]
+  },
+  "SLdrPlayerStateChangeMP1": {
+    "0x8": "mItemType", "0xc": "mItemCapacity", "0x10": "mItemCount", "0x14": ["mControl", "int"], "0x18": ["mControlCommandOption", "int"]
+  },
+  "SLdrPoiObject": {
+    "0x70": "mPriority", "0x74": "mMaxDistance", "0x78": "mLookTime", "0x7c": "mIgnoreTime", "0x82": "mHasOwnTimes"
+  },
+  "SLdrPointOfInterestMP1": {
+    "0x1c": "mPointSize"
+  },
+  "SLdrPointShapeData": {
+    "0x8": "mOffset"
+  },
+  "SLdrPoisonMissileCloud_MP1Typedef": {
+    "0x0": "mParticle", "0x10": "mTexture"
+  },
+  "SLdrPositionAtTimeSplineControl": {
+    "0x40": "mDuration", "0x44": ["mInitialTime", "float"]
+  },
+  "SLdrPredictivePitchOrientationBehaviorData": {
+    "0x8": "mSurfaceSpline", "0x40": "mHeadingSpline", "0x78": "mMotionSpline", "0xb0": "mPitchConvergence", "0xe0": "mSpeedSpline", "0x118": "mTurnSpline", "0x150": "mRateConvergence", "0x180": ["mCombatPitch", "float"], "0x184": ["mSecondaryTargetPitch", "float"], "0x188": "mMaxSecondaryTargetDistance", "0x18c": "mKeepOrientation"
+  },
+  "SLdrPredictiveYawOrientationBehaviorData": {
+    "0x8": "mYawConvergence", "0x38": "mSpeedSpline", "0x70": "mAngleSpline", "0xa8": "mTurnSpline", "0xe0": "mCombatSameSideSpline", "0x118": "mCombatOtherSideSpline", "0x150": "mRateConvergence", "0x180": "mWhiskerTime", "0x184": "mMaxWhiskerLength", "0x188": "mWhiskerRate", "0x18c": "mMinAngle", "0x190": "mUseHeading"
+  },
+  "SLdrPrimaryTargetTrackingBehaviorData": {
+    "0x8": "mStopOnNewTarget"
+  },
+  "SLdrProgressiveForceField": {
+    "0x8": "mDirection", "0x50": "mLocalSpace"
+  },
+  "SLdrProjectileInaccuracyCone": {
+    "0x8": "mMaxError"
+  },
+  "SLdrProjectileInaccuracyFlat": {
+    "0x40": "mFirstShotMissDistance", "0x44": "mFirstShotMinRange", "0x48": "mStillTargetMultiplier", "0x4c": "mFirstShotMisses"
+  },
+  "SLdrProjectileMotionCommonData": {
+    "0x4": "mIsBounceAllowed", "0x5": "mIsReflectAllowed"
+  },
+  "SLdrProjectileMotionPhysics": {
+    "0x10": "mLaunchVector", "0x1c": "mLocalLaunchVector", "0x28": "mHorizontalSpreadSpline", "0x60": "mVerticalSpreadSpline", "0x98": "mSpeedSpline", "0xd8": "mHorizontalSpread", "0xdc": "mVerticalSpread", "0xe0": "mMinSpeed", "0xe4": "mMaxSpeed", "0xe8": "mOriginatorVelocityOptions", "0xec": "mLinkedObjectVelocityOptions", "0xf0": "mGravity", "0xf4": "mDepthBlendTime", "0xf8": "mLifetime", "0xfc": "mUseSpreadSplines", "0xfd": "mUseSpeedSpline", "0xfe": "mBlendToOriginatorDepth", "0xff": "mMirrorByCamera", "0x100": "mHasLifetime"
+  },
+  "SLdrProjectileMotionPlayerRangedAttack": {
+    "0x10": "mMinImpulse", "0x14": "mMaxImpulse"
+  },
+  "SLdrProjectileMotionSequence": {
+    "0x8": "mMotions", "0x30": "mAdvanceOnBounce"
+  },
+  "SLdrProjectileMotionSpline": {
+    "0x10": "mXSpline", "0x48": "mYSpline", "0x80": "mZSpline"
+  },
+  "SLdrProjectileBounceData": {
+    "0x38": "mVelocity", "0x44": "mMaxBounces", "0x48": "mGravity", "0x4c": "mRestitution", "0x50": ["mKineticFriction", "float"], "0x58": "mReflectVelocity", "0x59": "mSetVelocity", "0x5a": "mBounceOffFloors", "0x5b": "mBounceOffWalls", "0x5c": "mBounceOffCeilings", "0x5e": "mClearMover"
+  },
+  "SLdrProjectileMotionTargetedPhysics": {
+    "0x78": "mAimTargeting", "0xc8": ["mPredictionTime", "float"], "0xdc": ["xdc_", "float"], "0xe4": "mMultiShotSpacing", "0xe8": "mMinHorizontalDistance", "0xec": "mMaxHorizontalDistance", "0xf0": "mMinVerticalDistance", "0xf4": "mMaxVerticalDistance", "0xf8": "mMinDistance", "0xfc": "mMaxDistance", "0x108": "mUseOriginatorInaccuracy", "0x109": "mSpreadMultiShot", "0x10a": "mOnlyActiveTargets", "0x10b": "mLimitHorizontalDistance", "0x10c": "mLimitVerticalDistance", "0x10d": "mStopAtTargetDepth", "0x10e": "mIgnoreDepth", "0x10f": "mLimitDistance"
+  },
+  "SLdrProjectileMotionTargetedSpline": {
+    "0x10": "mProgressSpline", "0x48": "mHeightSpline", "0x84": ["mPredictionTime", "float"], "0x88": "mDuration", "0x8c": "mOnlyActiveTargets", "0x8d": "mAimAtCenter"
+  },
+  "SLdrProjectileMotionTerrainMovement": {
+    "0x28": ["mSpeed", "float"], "0x2c": "mEndWithoutGround", "0x2d": "mCrashWithoutGround", "0x2e": "mFollowRotation", "0x30": "mSnapToGround"
+  },
+  "SLdrProportionalConvergenceData": {
+    "0x40": ["mSpeed", "float"]
+  },
+  "SLdrPuddleSporeMP1": {
+    "0x8": "mGlowFx", "0x18": "mWeapon", "0x320": "mProjectileDamage", "0x348": ["mFlavor", "int"], "0x34c": "mGlowDuration", "0x350": "mAttackDelay", "0x354": "mTurnDelay", "0x35c": "mKnockPlayerImpulse"
+  },
+  "SLdrPuddleToadGammaMP1": {
+    "0x8": "mLocalShootDir", "0x14": "mDcln", "0x320": "mPlayerShootDamage", "0x370": ["mFlavor", "int"], "0x374": "mSuckForceMultiplier", "0x378": "mSuckAngle", "0x37c": "mPlayerSuckRange", "0x380": "mPlayerShootSpeed", "0x384": "mShouldAttackWaitTime", "0x388": "mSpotPlayerWaitTime"
+  },
+  "SLdrPufferMP1": {
+    "0x300": "mCloudEffect", "0x310": "mCloudSteam", "0x320": "mSfxId", "0x330": "mCloudDamage", "0x358": "mExplosionDamage", "0x3b8": "mHoverSpeed"
+  },
+  "SLdrRadialDamageMP1": {
+    "0x30": "mRadius"
+  },
+  "SLdrRadialForceField": {
+    "0x8": "mCenterOffset", "0x18": "mPushOutward"
+  },
+  "SLdrRadialProgressiveForceField": {
+    "0x8": "mCenterOffset"
+  },
+  "SLdrRandomRelayMP1": {
+    "0x8": "mSendSetSize", "0xc": ["mSendSetVariance", "int"], "0x10": "mPercentSize"
+  },
+  "SLdrRealActionPayload": {
+    "0x8": ["mValue", "float"]
+  },
+  "SLdrRelayConditionalTest": {
+    "0x0": "mPlayerItem", "0x4": "mEnvironmentVar1", "0x14": "mEnvironmentVar2", "0x28": "mInput1", "0x30": "mInput2", "0x34": "mAmount"
+  },
+  "SLdrRelayProbabilityGameModeData": {
+    "0x14": ["x14_", "float"], "0x18": ["x18_", "float"], "0x1c": ["x1c_", "float"], "0x20": ["x20_", "float"], "0x24": ["x24_", "float"]
+  },
+  "SLdrResetDetectionCameraBehaviorData": {
+    "0x8": "mDistance", "0xc": "mDetectNewTarget", "0xd": "mCheckOnScreen"
+  },
+  "SLdrRestrictLookAtBehaviorData": {
+    "0x8": "mBehavior", "0x18": "mRestrictSide", "0x19": "mRestrictForward", "0x1a": "mRestrictUp", "0x1b": "mUseCameraSpace"
+  },
+  "SLdrRestrictPositionCameraBehaviorData": {
+    "0x8": "mBehavior", "0x18": "mRestrictSide", "0x19": "mRestrictForward", "0x1a": "mRestrictUp", "0x1b": "mUseCameraSpace"
+  },
+  "SLdrRetronome": {
+    "0x8": ["x8_", "float"]
+  },
+  "SLdrRipperMP1": {
+    "0x348": "mFlavor"
+  },
+  "SLdrRippleMP1": {
+    "0x8": "mMagnitude"
+  },
+  "SLdrRoomAcousticsMP1": {
+    "0x8": "mVolScale", "0xc": "mRevHiColoration", "0x10": "mRevHiMix", "0x14": "mRevHiTime", "0x18": ["mRevHiDamping", "float"], "0x1c": ["mRevHiPreDelay", "float"], "0x20": "mRevHiCrosstalk", "0x24": ["mBaseDelay", "float"], "0x28": ["mVariation", "float"], "0x2c": ["mPeriod", "float"], "0x30": "mRevStdColoration", "0x34": "mRevStdMix", "0x38": "mRevStdTime", "0x3c": "mRevStdDamping", "0x40": "mRevStdPreDelay", "0x44": "mDelayL", "0x48": "mDelayR", "0x4c": ["mDelayS", "int"], "0x50": ["mFeedbackL", "int"], "0x54": ["mFeedbackR", "int"], "0x58": ["mFeedbackS", "int"], "0x5c": ["mOutputL", "int"], "0x60": ["mOutputR", "int"], "0x64": ["mOutputS", "int"], "0x68": "mRevHi", "0x69": "mRevHiDis", "0x6a": "mChorus", "0x6b": "mRevStd", "0x6c": "mRevStdDis", "0x6d": "mDelay"
+  },
+  "SLdrRuleConditionTo4CC": {
+    "0x0": "mName", "0x18": "mSelf4CC", "0x30": "mOther4CC"
+  },
+  "SLdrRumbleEffectMP1": {
+    "0x8": "mFlags"
+  },
+  "SLdrRumbleSensoryDefinition": {
+    "0xe8": ["xe8_", "float"]
+  },
+  "SLdrSampleBankHint": {
+    "0xc": "mBank", "0x1c": "mChannel"
+  },
+  "SLdrSamusFaceReflectionLooseData": {
+    "0x0": "mMode1", "0x40": "mMode2", "0x80": "mMode3"
+  },
+  "SLdrScaleSplineControl": {
+    "0x8": "mX", "0x40": "mY", "0x78": "mZ"
+  },
+  "SLdrScannable_MP1Typedef": {
+    "0x0": "mScanId"
+  },
+  "SLdrScorableTarget": {
+    "0x8": "mScorableType", "0xc": "mScoreMultiplier", "0x10": ["mScoreBonus", "float"], "0x14": "mPhysicalRadius", "0x18": ["mTargetableRadiusMin", "float"], "0x1c": "mTargetableRadiusMax", "0x20": "mViewerMaxLateralAngle", "0x24": "mViewerMaxVerticalAngle", "0x28": "mTargetMaxLateralAngle", "0x2c": "mTargetMaxVerticalAngle", "0x30": "mMaxAngleToSwitch", "0x34": "mCheckLineOfSight", "0x36": "mActive"
+  },
+  "SLdrScriptConditionAND": {
+    "0x8": "mConditions"
+  },
+  "SLdrScriptConditionFacingOther": {
+    "0x14": "mAngle", "0x18": "mMinPitch", "0x1c": "mMaxPitch", "0x20": "mPredictionTime", "0x24": "mUseSingleAngle", "0x25": "mCheckPitch", "0x26": "mPredictPosition"
+  },
+  "SLdrScriptConditionHealth": {
+    "0xc": ["mValue", "float"], "0x10": "mIsFraction"
+  },
+  "SLdrScriptConditionLineOfSight": {
+    "0x8": "mMinTime"
+  },
+  "SLdrScriptConditionNOT": {
+    "0x8": "mCondition"
+  },
+  "SLdrScriptConditionOR": {
+    "0x8": "mConditions"
+  },
+  "SLdrScriptConditionRelativeToOther": {
+    "0x8": "mCondition"
+  },
+  "SLdrScriptConditionWithinRange": {
+    "0x8": ["mMinDistance", "float"], "0xc": "mMaxDistance", "0x10": "mPredictionTime", "0x14": "mIgnoreHeight", "0x15": "mPredictPosition"
+  },
+  "SLdrScriptedMotionCommonDefiniteData": {
+    "0x0": "mTag", "0x8": "mInitialTime", "0x1b": "mOverrideInitialTime", "0x1c": "mOverrideDirectionality"
+  },
+  "SLdrScriptedMotionControl_ScaleViaSpline": {
+    "0x28": "mUniformSpline", "0x70": "mXSpline", "0xa8": "mYSpline", "0xe0": "mZSpline", "0x118": "mUniform"
+  },
+  "SLdrScriptedMotionControl_TranslateViaSpline": {
+    "0x38": "mXSpline", "0x70": "mYSpline", "0xa8": "mZSpline"
+  },
+  "SLdrScriptedMotionDirectionalityData": {
+    "0x0": "mReverse", "0x1": "mPingPong", "0x2": "mLoop"
+  },
+  "SLdrScriptedMotionTimestamp_Absolute": {
+    "0x8": ["mTime", "float"]
+  },
+  "SLdrScriptedMotionTimestamp_Normalized": {
+    "0x8": ["mFraction", "float"]
+  },
+  "SLdrScriptedMotionTimestamp_PickRandomPercent": {
+    "0x8": ["mMinFraction", "float"], "0xc": "mMaxFraction"
+  },
+  "SLdrSecondaryTargetFraming": {
+    "0x0": "mMaxTargetDistance", "0x4": "mMaxExtraDistance", "0x8": "mPadding"
+  },
+  "SLdrSeedlingMP1": {
+    "0x300": "mNeedleModel", "0x310": "mWeaponId", "0x320": "mProjectileDamage", "0x348": "mDeathDamage"
+  },
+  "SLdrSequenceObjectSelectionMethod": {
+    "0x8": "mLoop"
+  },
+  "SLdrShadowProjectorMP1": {
+    "0x8": "mOffset", "0x14": "mScale", "0x18": "mZOffsetAdjust", "0x1c": "mOpacity", "0x20": "mOpacityRecip", "0x24": "mTextureSize", "0x28": "mPersistent"
+  },
+  "SLdrSidescrollPositionBehaviorData": {
+    "0x8": "mHorizontalBehavior", "0x18": "mVerticalBehavior"
+  },
+  "SLdrSidescrollerTrackingBehaviorData": {
+    "0xc": "mUseSecondaryBounds", "0xd": "mIgnorePrimaryTargets"
+  },
+  "SLdrSimpleMotionBehaviorData": {
+    "0x8": "mMotionConvergence", "0x38": "mVerticalConvergence", "0x68": "mVerticalFactorConvergence", "0x98": "mVerticalFactorSpeed", "0x9c": "mMinVerticalFactor", "0xa0": "mMaxVerticalFactor", "0xa4": ["mFallingVerticalFactor", "float"], "0xa8": "mSeparateVertical"
+  },
+  "SLdrSnakeWeedSwarmMP1": {
+    "0x48": "mSfxId1", "0x58": "mSfxId2", "0x68": "mSfxId3", "0x18c": "mSpacing", "0x190": "mHeight", "0x194": "mVariance", "0x198": "mWeaponDamageRadius", "0x19c": "mMaxPlayerDistance", "0x1a0": "mLoweredTime", "0x1a4": "mLoweredTimeVariation", "0x1a8": "mMaxDepth", "0x1ac": "mSpeed", "0x1b0": "mSpeedVariation", "0x1b4": "mSlopeAngle", "0x1b8": "mScaleMin", "0x1bc": "mScaleMax", "0x1c0": ["mDistanceBelowGround", "float"], "0x1c4": "float"
+  },
+  "SLdrSoundMP1": {
+    "0x8": "mSoundId", "0x18": "mMaxDist", "0x1c": "mDistComp", "0x20": "mStartDelay", "0x24": "mMinVol", "0x28": "mVol", "0x2c": "mPrio", "0x30": "mPan", "0x34": "mPitch", "0x40": "mLooped", "0x41": "mNonEmitter", "0x42": "mAutoStart", "0x43": "mOcclusionTest", "0x44": "mAcoustics", "0x45": "mWorldSfx", "0x46": "mAllowDuplicates"
+  },
+  "SLdrSpacePirateMP1": {
+    "0x300": "mProjectile", "0x310": "mSoundProjectile", "0x320": "mKneelAttackShot", "0x330": "mSoundImpact", "0x340": "mSoundAlert", "0x350": "mSoundHurled", "0x360": "mSoundDeath", "0x370": "mProjectileDamage", "0x398": "mBladeDamage", "0x3c0": "mKneelAttackDamage", "0x3e8": "mAggressionCheck", "0x3ec": "mCoverCheck", "0x3f0": "mSearchRadius", "0x3f4": "mFallBackCheck", "0x3f8": "mFallBackRadius", "0x3fc": "mHearingRadius", "0x400": "mFlags", "0x404": "mKneelAttackChance", "0x408": "mDodgeCheck", "0x40c": "mAverageNextShotTime", "0x410": "mNextShotTimeVariation", "0x414": "mGunTrackDelay", "0x418": "mFirstBurstCount", "0x41c": "mCloakOpacity", "0x420": "mMaxCloakOpacity", "0x424": "mDodgeDelayTimeMin", "0x428": "mDodgeDelayTimeMax", "0x430": "mAvoidDistance"
+  },
+  "SLdrSpankWeedMP1": {
+    "0x300": "mMaxDetectionRange", "0x304": "mMaxHearingRange", "0x308": "mMaxSightRange", "0x30c": "mHideTime"
+  },
+  "SLdrSpawnPointMP1": {
+    "0x8": "mPowerBeam", "0xc": "mIceBeam", "0x10": "mWaveBeam", "0x14": "mPlasmaBeam", "0x18": "mMissiles", "0x1c": "mScanVisor", "0x20": "mMorphBallBombs", "0x24": "mPowerBombs", "0x28": "mFlamethrower", "0x2c": "mThermalVisor", "0x30": "mChargeBeam", "0x34": "mSuperMissile", "0x38": "mGrappleBeam", "0x3c": "mXRayVisor", "0x40": "mIceSpreader", "0x44": "mSpaceJumpBoots", "0x48": "mMorphBall", "0x4c": "mCombatVisor", "0x50": "mBoostBall", "0x54": "mSpiderBall", "0x58": "mPowerSuit", "0x5c": "mGravitySuit", "0x60": "mVariaSuit", "0x64": "mPhazonSuit", "0x68": "mEnergyTanks", "0x6c": ["mUnknownItem1", "int"], "0x70": "mHealthRefill", "0x74": "mUnknownItem2", "0x78": "mWavebuster", "0x7c": "mDefaultSpawn", "0x7d": "mMorphed"
+  },
+  "SLdrSpecialFunctionMP1": {
+    "0x8": "mLocatorName", "0x78": "mSpecialFunction", "0x88": "mItemType"
+  },
+  "SLdrSphereShapeData": {
+    "0x8": "mCenter", "0x14": "mRadius", "0x18": "mLocalOffset"
+  },
+  "SLdrSpinCameraBehaviorData": {
+    "0x8": ["mRotationSpeed", "float"]
+  },
+  "SLdrSpindleCameraMP1": {
+    "0x8": "mFlags", "0x18": "mSeg1", "0x30": "mSeg2", "0x48": "mSeg3", "0x60": "mSeg4", "0x78": "mSeg5", "0x90": "mSeg6", "0xa8": "mSeg7", "0xc0": "mSeg8", "0xd8": "mSeg9", "0xf0": "mSeg10", "0x108": "mSeg11", "0x120": "mSeg12", "0x138": "mSeg13", "0x150": "mSeg14", "0x168": "mSeg15", "0x180": "mHintToCamDistMin", "0x184": "mHintToCamDistMax", "0x188": "mHintToCamVOffMin", "0x18c": "mHintToCamVOffMax"
+  },
+  "SLdrSpringConvergenceData": {
+    "0x8": "mSpringConstant", "0xc": ["mDampingConstant", "float"], "0x14": "mMaxDistance", "0x18": "mTimeScale", "0x1c": "mCriticalDamping"
+  },
+  "SLdrStaticVisorLooseData": {
+    "0x0": "mBarTexture", "0x10": "mCloudTexture"
+  },
+  "SLdrStreamedAudioMP1": {
+    "0x8": "mFileName", "0x20": "mFadeIn", "0x24": "mFadeOut", "0x28": "mVolume", "0x30": "mNoStopOnDeactivate", "0x31": "mMusic"
+  },
+  "SLdrSurfaceControl": {
+    "0x8": "mSurface"
+  },
+  "SLdrSurfaceInputBehaviorData": {
+    "0x8": "mHorizontalInput", "0x18": "mHorizontalSpline", "0x50": "mVerticalInput", "0x60": "mVerticalSpline"
+  },
+  "SLdrSurfacePositionBehaviorData": {
+    "0x38": "mOffsetX", "0x70": "mOffsetY", "0xa8": "mOffsetZ", "0xe0": "mSurfaceOffsetX", "0x118": "mSurfaceOffsetY", "0x154": "mUseTargetSpace"
+  },
+  "SLdrSwitchMP1": {
+    "0x8": "mOpened", "0x9": "mCloseOnOpened"
+  },
+  "SLdrTagConditionAnd": {
+    "0x8": "mConditions", "0x30": "mInvert"
+  },
+  "SLdrTagConditionHasAll": {
+    "0x8": "mTags", "0x30": "mInvert"
+  },
+  "SLdrTagConditionHasAny": {
+    "0x8": "mTags", "0x30": "mInvert"
+  },
+  "SLdrTagConditionOr": {
+    "0x8": "mConditions", "0x30": "mInvert"
+  },
+  "SLdrTargetBoundingBoxSizeCameraDataInput": {
+    "0x8": "mUseWidth", "0x9": "mUseHeight", "0xa": "mScaleByAspectRatio"
+  },
+  "SLdrTargetOrientationSplineControl": {
+    "0x8": "mTargetOffset", "0x50": ["mTargetThreshold", "float"], "0x54": ["mMaxTurnSpeed", "float"], "0x58": ["mPredictionTime", "float"], "0x5c": "mLocalOffset", "0x5d": "mKeepLevel", "0x5e": "mAllowInactiveTargets", "0x5f": "mPredictTarget", "0x60": "mPredictHorizontalOnly"
+  },
+  "SLdrTargetPositionSplineControl": {
+    "0x8": "mTargetOffset", "0x4c": ["mTargetThreshold", "float"], "0x50": ["mMaxSpeed", "float"], "0x54": ["mPredictionTime", "float"], "0x58": "mLocalOffset", "0x59": "mKeepHeight", "0x5a": "mAllowInactiveTargets", "0x5b": "mPredictTarget", "0x5c": "mPredictHorizontalOnly"
+  },
+  "SLdrTargetPriorityCriterionCommonData": {
+    "0x0": "mWeight"
+  },
+  "SLdrTargetPriorityCriterionDamagedBy": {
+    "0xc": "mMaxTime"
+  },
+  "SLdrTargetPriorityCriterionDistance": {
+    "0xc": "mMaxDistance", "0x10": "mFromPlayer", "0x11": "mPreferFar"
+  },
+  "SLdrTargetPriorityCriterionFacingTarget": {
+    "0xc": "mAngle", "0x10": "mPlayerFacing", "0x11": "mNotBehindCurrentTarget"
+  },
+  "SLdrTargetPriorityCriterionFaction": {
+    "0xc": "mFaction"
+  },
+  "SLdrTargetPriorityCriterionScriptedOverride": {
+    "0x8": "mPriority2", "0xc": "mPriority1"
+  },
+  "SLdrTargetPriorityCriterionTeamSize": {
+    "0x8": "mPlayerModifiers", "0x20": "mAiModifiers"
+  },
+  "SLdrTargetSelectorActionListenerActionData": {
+    "0x0": "mMaxDistance", "0x4": "mTargetSource", "0x5": "mTargetItsTarget"
+  },
+  "SLdrTargetSelectorInRange": {
+    "0x8": ["mDistance", "float"], "0xc": ["mExtraDistanceForTarget", "float"]
+  },
+  "SLdrTargetSelectorLineOfSight": {
+    "0x8": "mIncludeFilters", "0x1e": "mExcludeFilters", "0x34": "mOffset", "0x40": "mJointName", "0x58": "mHalfWidth", "0x90": "mHalfHeight", "0xcc": "mRange", "0xd0": ["mExtraRangeForTarget", "float"], "0xd4": "mCheckObstruction", "0xd5": "mFromPlayer", "0xd6": "mCheckRangeOnly", "0xd7": "mBackward"
+  },
+  "SLdrTargetSelectorLinked": {
+    "0x8": "mMaxDistance", "0xc": "mAllowMatchingTypes"
+  },
+  "SLdrTargetSelectorOnScreen": {
+    "0x8": "mCheckVisibility", "0x9": "mCheckSelf"
+  },
+  "SLdrTargetSelectorOverCollision": {
+    "0x8": "mCollisionFilter", "0x18": "mDepth"
+  },
+  "SLdrTargetSelectorPosture": {
+    "0xc": "mCheckSelf"
+  },
+  "SLdrTargetSelectorRaycast": {
+    "0x8": "mDirection", "0x14": "mOffset", "0x20": "mIncludeFilters", "0x36": "mExcludeFilters", "0x4c": "mLength"
+  },
+  "SLdrTargetSelector_AND": {
+    "0x8": "mSelectors"
+  },
+  "SLdrTargetSelector_NOT": {
+    "0x8": "mSelector"
+  },
+  "SLdrTargetSelector_OR": {
+    "0x8": "mSelectors"
+  },
+  "SLdrTargetSpeedCameraDataInput": {
+    "0x8": "mHorizontal", "0x9": "mVertical", "0xa": "mAlongCamera"
+  },
+  "SLdrTargetWhiskersBehaviorData": {
+    "0x8": "mMinLength", "0xc": "mFramesPerTurn", "0x10": "mAngleBetweenWhiskers", "0x14": "mRadius", "0x18": "mMaxLengthChange"
+  },
+  "SLdrTeamAiMgrMP1": {
+    "0x8": "mAiCount", "0xc": "mMeleeCount", "0x10": "mProjectileCount", "0x14": "mUnknownCount", "0x18": "mMaxMeleeAttackerCount", "0x1c": "mMaxProjectileAttackerCount", "0x20": "mPositionMode", "0x24": "mMeleeTimeInterval", "0x28": "mProjectileTimeInterval"
+  },
+  "SLdrTeamSizeTargetPriorityModifiers": {
+    "0x0": "mUntargetedModifier", "0x4": "mBalanceModifier", "0x8": "mMinTargeterDifference", "0xc": "mMaxTargeters", "0x10": ["mPriorityModifier", "float"], "0x14": "mPreferUntargeted", "0x15": "mBalanceTargeters"
+  },
+  "SLdrTimerMP1": {
+    "0x8": "mStartTime", "0xc": "mMaxRandDelay", "0x10": "mLoop", "0x11": "mAutoStart"
+  },
+  "SLdrTimerProgression": {
+    "0x8": "mDuration"
+  },
+  "SLdrTimerSequence": {
+    "0x1c": "mDuration"
+  },
+  "SLdrTimerStopwatch": {
+    "0xc": ["mDuration", "float"]
+  },
+  "SLdrTouchTagsTriggerLogic": {
+    "0x8": "mTags", "0x70": "mExcludedTags"
+  },
+  "SLdrTransformCameraHintBehaviorData": {
+    "0x8": "mAdoptPosition", "0x9": "mAdoptOrientation"
+  },
+  "SLdrTriggerDetectionObjectTypes": {
+    "0x0": "mWatchedObject", "0x1": "mAi", "0x2": "mCamera", "0x3": "mProjectile", "0x4": "mPlayer", "0x6": "mPickup"
+  },
+  "SLdrTriggerDetectionStatesGroup": {
+    "0x0": "mWantedStates", "0x10": "mUnwantedStates", "0x20": "mUseWantedStates", "0x21": "mUseUnwantedStates"
+  },
+  "SLdrTriggerMP1": {
+    "0x8": "mForceField", "0x40": "mTriggerFlags", "0x46": "mDeactivateOnEntered", "0x47": "mDeactivateOnExited"
+  },
+  "SLdrTrigger_MP1Typedef": {
+    "0x34": "mFlags"
+  },
+  "SLdrTryclopsMP1": {
+    "0x300": "mSuckForceMultiplier", "0x304": "mSuckAngle", "0x308": "mSuckRange", "0x30c": "mLaunchSpeed"
+  },
+  "SLdrTwk_ACSAnim_MP1Typedef": {
+    "0x0": "mGunMotion", "0x18": "mGrappleArm", "0x30": "mRightHand", "0x48": "mPowerBeam", "0x60": "mIceBeam", "0x78": "mWaveBeam", "0x90": "mPlasmaBeam", "0xa8": "mPhazonBeam"
+  },
+  "SLdrTwk_AutoMapper_MP1Typedef": {
+    "0x0": "mAutomapperWidgetColor", "0x10": "mAutomapperWidgetMiniColor", "0x20": "mSurfColorVisited", "0x30": "mOutlineColorVisited", "0x40": "mSurfColorUnvisited", "0x50": "mOutlineColorUnvisited", "0x60": "mSurfaceSelectColorVisited", "0x70": "mOutlineSelectColorVisited", "0x80": "mSurfaceSelectColorUnvisited", "0x90": "mOutlineSelectColorUnvisited", "0xb0": "mMiniMapSamusModColor", "0xc0": "mAreaFlashPulseColor", "0xf0": "mDoorColors0", "0x100": "mDoorColors1", "0x110": "mDoorColors2", "0x120": "mDoorColors3", "0x130": "mDoorColors4", "0x140": "mDoorBorderColor", "0x150": "mOpenDoorColor", "0x328": "mCamDist", "0x32c": "mMinCamDist", "0x330": "mMaxCamDist", "0x334": "mMinCamRotateX", "0x338": ["mMaxCamRotateX", "float"], "0x33c": "mCamAngle", "0x350": "mMiniCamDist", "0x354": "mMiniCamXAngle", "0x358": "mMiniCamAngle", "0x36c": "mMapSurfaceNormColorLinear", "0x370": "mMapSurfaceNormColorConstant", "0x378": "mOpenMapScreenTime", "0x37c": "mCloseMapScreenTime", "0x380": "mHintPanTime", "0x384": "mZoomUnitsPerFrame", "0x388": "mRotateDegPerFrame", "0x38c": "mBaseMapScreenCameraMoveSpeed", "0x390": "mMiniAlphaSurfaceVisited", "0x394": "mAlphaSurfaceVisited", "0x398": "mMiniAlphaOutlineVisited", "0x39c": "mAlphaOutlineVisited", "0x3a0": "mMiniAlphaSurfaceUnvisited", "0x3a4": "mAlphaSurfaceUnvisited", "0x3a8": "mMiniAlphaOutlineUnvisited", "0x3ac": "mAlphaOutlineUnvisited", "0x3b0": "mDoorCenterA", "0x3b4": "mDoorCenterB", "0x3b8": "mDoorCenterC", "0x3c4": "mMiniMapViewportWidth", "0x3c8": "mMiniMapViewportHeight", "0x3cc": "mMiniMapCamDistScale", "0x3d0": "mMapPlaneScaleX", "0x3d4": "mMapPlaneScaleZ", "0x3d8": "mUniverseCamDist", "0x3dc": "mMinUniverseCamDist", "0x3e0": "mMaxUniverseCamDist", "0x3e4": "mSwitchToFromUniverseTime", "0x3e8": "mCamPanUnitsPerFrame", "0x3ec": "mAutomapperScaleX", "0x3f0": "mAutomapperScaleZ", "0x3f4": "mCamVerticalOffset"
+  },
+  "SLdrTwk_Ball_MP1Typedef": {
+    "0x0": "mMaxTranslationAcceleration0", "0x4": "mMaxTranslationAcceleration1", "0x8": "mMaxTranslationAcceleration2", "0xc": "mMaxTranslationAcceleration3", "0x10": "mMaxTranslationAcceleration4", "0x14": "mMaxTranslationAcceleration5", "0x18": "mMaxTranslationAcceleration6", "0x1c": "mMaxTranslationAcceleration7", "0x20": "mTranslationFriction0", "0x24": "mTranslationFriction1", "0x28": "mTranslationFriction2", "0x2c": "mTranslationFriction3", "0x30": "mTranslationFriction4", "0x34": "mTranslationFriction5", "0x38": "mTranslationFriction6", "0x3c": "mTranslationFriction7", "0x40": "mTranslationMaxSpeed0", "0x44": "mTranslationMaxSpeed1", "0x48": "mTranslationMaxSpeed2", "0x4c": "mTranslationMaxSpeed3", "0x50": "mTranslationMaxSpeed4", "0x54": "mTranslationMaxSpeed5", "0x58": "mTranslationMaxSpeed6", "0x5c": "mTranslationMaxSpeed7", "0x64": "float", "0x70": "mBallForwardBrakingAcceleration0", "0x74": "mBallForwardBrakingAcceleration1", "0x78": "mBallForwardBrakingAcceleration2", "0x7c": "mBallForwardBrakingAcceleration3", "0x80": "mBallForwardBrakingAcceleration4", "0x84": "mBallForwardBrakingAcceleration5", "0x88": "mBallForwardBrakingAcceleration6", "0x8c": "mBallForwardBrakingAcceleration7", "0x90": "mBallGravity", "0x94": "mBallWaterGravity", "0x9c": "float", "0xa4": "mMinimumAlignmentSpeed", "0xa8": "mTireness", "0xac": "mMaxLeanAngle", "0xb0": "mTireToMarbleThresholdSpeed", "0xb4": "mMarbleToTireThresholdSpeed", "0xb8": "mForceToLeanGain", "0xbc": "mLeanTrackingGain", "0xc0": "mBallCameraAnglePerSecond", "0xc4": ["mBallCameraOffsetX", "float"], "0xc8": "mBallCameraOffsetY", "0xcc": "mBallCameraOffsetZ", "0xd0": "mBallCameraMinSpeedDistance", "0xd4": "mBallCameraMaxSpeedDistance", "0xd8": "mBallCameraBackwardsDistance", "0xe0": "mBallCameraSpringConstant", "0xe4": "mBallCameraSpringMax", "0xe8": "mBallCameraSpringTardis", "0xec": "mBallCameraCentroidSpringConstant", "0xf0": "mBallCameraCentroidSpringMax", "0xf4": "mBallCameraCentroidSpringTardis", "0xf8": "mBallCameraCentroidDistanceSpringConstant", "0xfc": "mBallCameraCentroidDistanceSpringMax", "0x100": "mBallCameraCentroidDistanceSpringTardis", "0x104": "mBallCameraLookAtSpringConstant", "0x108": "mBallCameraLookAtSpringMax", "0x10c": "mBallCameraLookAtSpringTardis", "0x128": "mConservativeDoorCamDistance", "0x130": "mBallCameraChaseElevation", "0x134": "mBallCameraChaseDampenAngle", "0x138": "mBallCameraChaseDistance", "0x13c": "mBallCameraChaseYawSpeed", "0x140": "mBallCameraChaseAnglePerSecond", "0x144": ["mBallCameraChaseLookAtOffsetX", "float"], "0x148": "mBallCameraChaseLookAtOffsetY", "0x14c": "mBallCameraChaseLookAtOffsetZ", "0x150": "mBallCameraChaseSpringConstant", "0x154": "mBallCameraChaseSpringMax", "0x158": "mBallCameraChaseSpringTardis", "0x15c": "mBallCameraBoostElevation", "0x160": "mBallCameraBoostDampenAngle", "0x164": "mBallCameraBoostDistance", "0x168": "mBallCameraBoostYawSpeed", "0x16c": "mBallCameraBoostAnglePerSecond", "0x170": ["mBallCameraBoostLookAtOffsetX", "float"], "0x174": "mBallCameraBoostLookAtOffsetY", "0x178": "mBallCameraBoostLookAtOffsetZ", "0x17c": "mBallCameraBoostSpringConstant", "0x180": "mBallCameraBoostSpringMax", "0x184": "mBallCameraBoostSpringTardis", "0x188": "mBallCameraControlDistance", "0x194": "mLeftStickDivisor", "0x198": "mRightStickDivisor", "0x1a0": "mBallTouchRadius", "0x1a4": "mBoostBallDrainTime", "0x1a8": "mBoostBallMinChargeTime", "0x1ac": "mBoostBallMinRelativeSpeedForDamage", "0x1b0": "mBoostBallChargeTime0", "0x1b4": "mBoostBallChargeTime1", "0x1b8": "mBoostBallMaxChargeTime", "0x1bc": "mBoostBallIncrementalSpeed0", "0x1c0": "mBoostBallIncrementalSpeed1", "0x1c4": "mBoostBallIncrementalSpeed2"
+  },
+  "SLdrTwk_BombExplosion_MP1Typedef": {
+    "0x0": "mBombSet", "0x18": "mBombExplode", "0x30": "mBombAttract"
+  },
+  "SLdrTwk_CameraBob_MP1Typedef": {
+    "0x0": "mCameraBobExtentX", "0x4": "mCameraBobExtentY", "0x8": "mCameraBobPeriod", "0xc": "mOrbitBobScale", "0x10": "mMaxOrbitBobScale", "0x14": "mSlowSpeedPeriodScale", "0x18": "mTargetMagnitudeTrackingRate", "0x1c": "mLandingBobSpringConstant", "0x20": "mViewWanderRadius", "0x24": "mViewWanderSpeedMin", "0x28": "mViewWanderSpeedMax", "0x2c": "mViewWanderRollVariation", "0x30": "mGunBobMagnitude", "0x34": "mHelmetBobMagnitude"
+  },
+  "SLdrTwk_Game_MP1Typedef": {
+    "0x0": "mWorldPrefix", "0x18": "mDefaultRoom", "0x30": "mFov", "0x34": "mUnknown5", "0x38": "mPressStartDelay", "0x3c": "mWavecapIntensityNormal", "0x40": "mWavecapIntensityPoison", "0x44": "mWavecapIntensityLava", "0x48": "mRippleIntensityNormal", "0x4c": "mRippleIntensityPoison", "0x50": "mRippleIntensityLava", "0x54": "mFluidEnvBumpScale", "0x58": "mWaterFogDistanceBase", "0x5c": "mWaterFogDistanceRange", "0x60": "mGravityWaterFogDistanceBase", "0x64": "mGravityWaterFogDistanceRange", "0x68": "mHardmodeDamageMult", "0x6c": "mHardmodeWeaponMult", "0x70": "mUnknown1", "0x71": "mUnknown2", "0x72": "mUnknown3", "0x73": "mSplashScreensDisabled"
+  },
+  "SLdrTwk_Grapple_Beam_Resource_MP1Typedef": {
+    "0x0": "mGrappleSegment", "0x18": "mGrappleClaw", "0x30": "mGrappleHit", "0x48": "mGrappleMuzzle", "0x60": "mGrappleSwoosh"
+  },
+  "SLdrTwk_Grapple_Beam_Typedef_MP1Typedef": {
+    "0x0": "mGrappleBeamSpeed", "0x4": "mGrappleBeamXWaveAmplitude", "0x8": "mGrappleBeamZWaveAmplitude", "0xc": "mGrappleBeamAnglePhaseDelta"
+  },
+  "SLdrTwk_GuiColors_MP1Typedef": {
+    "0x0": "mPauseBlurFilterColor", "0x10": "mRadarStuffColor", "0x20": "mRadarPlayerPaintColor", "0x30": "mRadarEnemyPaintColor", "0x40": "mHudMessageFill", "0x50": "mHudMessageOutline", "0x60": "mHudFrameColor", "0x90": "mMissileIconColorActive", "0xa0": "mVisorBeamMenuItemActive", "0xb0": "mVisorBeamMenuColorInactive", "0xc0": "mPowerBeamColor", "0xd0": "mPowerBeamColorAssist1", "0xe0": "mPowerBeamColorAssist3", "0xf0": "mIceBeamColor", "0x100": "mWaveBeamColor", "0x110": "mWaveBeamColorAssist1", "0x120": "mWaveBeamColorAssist3", "0x130": "mPlasmaBeamColor", "0x140": "mPlasmaBeamColorAssist1", "0x150": "mEnergyBarFilledLowEnergy", "0x160": "mEnergyBarShadowLowEnergy", "0x170": "mEnergyBarEmptyLowEnergy", "0x180": "mHudDamageLightColor", "0x1b0": "mVisorMenuTextFont", "0x1c0": "mVisorMenuTextOutline", "0x1d0": "mBeamMenuTextFont", "0x1e0": "mBeamMenuTextOutline", "0x1f0": "mEnergyWarningFont", "0x200": "mThreatWarningFont", "0x210": "mMissileWarningFont", "0x220": "mThreatBarFilled", "0x230": "mThreatBarShadow", "0x240": "mThreatBarEmpty", "0x250": "mMissileBarFilled", "0x260": "mMissileBarShadow", "0x270": "mMissileBarEmpty", "0x280": "mThreatIconColor", "0x2a0": "mTickDecoColor", "0x2b0": "mHelmetLightColor", "0x2c0": "mThreatIconSafeColor", "0x2d0": "mMissileIconColorInactive", "0x2e0": "mMissileIconColorChargedCanAlt", "0x2f0": "mMissileIconColorChargedNoAlt", "0x300": "mMissileIconColorDepleteAlt", "0x340": "mVisorBeamMenuLozColor", "0x350": "mEnergyWarningOutline", "0x360": "mThreatWarningOutline", "0x370": "mMissileWarningOutline", "0x390": "mDamageAmbientColor", "0x3a0": "mScanFrameInactiveColor", "0x3b0": "mScanFrameActiveColor", "0x3c0": "mScanFrameImpulseColor", "0x3d0": "mScanVisorHudLightMultiply", "0x3e0": "mScanVisorScreenDimColor", "0x3f0": "mThermalVisorHudLightMultiply", "0x400": "mEnergyDrainFilterColor", "0x410": "mDamageAmbientPulseColor", "0x420": "mEnergyBarFlashColor", "0x480": "mXrayEnergyDecoColor", "0x560": "mScanDataDotColor", "0x570": "mPowerBombDigitAvailableFont", "0x580": "mPowerBombDigitAvailableOutline", "0x5a0": "mBallBombFilled", "0x5b0": "mBallBombEmpty", "0x5c0": "mPowerBombIconAvailable", "0x5e0": "mBallEnergyDeco", "0x5f0": "mBallBombDeco", "0x600": "mPowerBombDigitDepletedFont", "0x610": "mPowerBombDigitDepletedOutline", "0x620": "mPowerBombIconUnavailable", "0x650": "mScanDisplayImagePaneColor", "0x670": "mThreatIconWarningColor", "0x680": "mHudCounterFill", "0x690": "mHudCounterOutline", "0x6c0": "mScanIconCriticalColor", "0x6d0": "mScanIconCriticalDimColor", "0x6e0": "mScanIconNoncriticalColor", "0x6f0": "mScanIconNoncriticalDimColor", "0x700": "mScanReticuleColor", "0x710": "mThreatDigitsFont", "0x720": "mThreatDigitsOutline", "0x730": "mMissileDigitsFont", "0x740": "mMissileDigitsOutline", "0x750": "mThermalDecoColor", "0x760": "mThermalOutlinesColor", "0x780": "mThermalLockColor", "0x790": "mPauseItemAmber", "0x7a0": "mPauseItemBlue", "0x810": "mEnergyBarFilled0", "0x820": "mEnergyBarEmpty0", "0x830": "mEnergyBarShadow0", "0x840": "mEnergyTankFilled0", "0x850": "mEnergyTankEmpty0", "0x860": "mEnergyDigitsFont0", "0x870": "mEnergyDigitsOutline0", "0x880": "mEnergyBarFilled1", "0x890": "mEnergyBarEmpty1", "0x8a0": "mEnergyBarShadow1", "0x8b0": "mEnergyTankFilled1", "0x8c0": "mEnergyTankEmpty1", "0x8d0": "mEnergyDigitsFont1", "0x8e0": "mEnergyDigitsOutline1", "0x8f0": "mEnergyBarFilled2", "0x900": "mEnergyBarEmpty2", "0x910": "mEnergyBarShadow2", "0x920": "mEnergyTankFilled2", "0x930": "mEnergyTankEmpty2", "0x940": "mEnergyDigitsFont2", "0x950": "mEnergyDigitsOutline2", "0x960": "mEnergyBarFilled3", "0x970": "mEnergyBarEmpty3", "0x980": "mEnergyBarShadow3", "0x990": "mEnergyTankFilled3", "0x9a0": "mEnergyTankEmpty3", "0x9b0": "mEnergyDigitsFont3", "0x9c0": "mEnergyDigitsOutline3", "0x9d0": "mEnergyBarFilled4", "0x9e0": "mEnergyBarEmpty4", "0x9f0": "mEnergyBarShadow4", "0xa00": "mEnergyTankFilled4", "0xa10": "mEnergyTankEmpty4", "0xa20": "mEnergyDigitsFont4", "0xa30": "mEnergyDigitsOutline4"
+  },
+  "SLdrTwk_Gui_MP1Typedef": {
+    "0x78": "mXrayFogColor", "0x88": "mThermalVisorColor", "0x98": "mCombatVisorHudLightAdd", "0xa8": "mXRayVisorHudLightAdd", "0xb8": "mScanVisorHudLightAdd", "0xc8": "mThermalVisorHudLightAdd", "0xd8": "mCombatVisorHudLightMultiply", "0xe8": "mXRayVisorHudLightMultiply", "0xf8": "mScanVisorHudLightMultiply", "0x108": "mThermalVisorHudLightMultiply", "0x118": "mHudReflectivityLightColor", "0x128": "mCreditsTable", "0x140": "mCreditsFont", "0x158": "mJapaneseCreditsFont", "0x170": "mCreditsTextFontColor", "0x180": "mCreditsTextBorderColor", "0x1d8": "mCompletionTitleColor", "0x1e8": "mCompletionTitleOutlineColor", "0x1f8": "mCompletionBodyColor", "0x208": "mCompletionBodyOutlineColor", "0x218": "mCompletionUnlockColor", "0x228": "mCompletionUnlockOutlineColor", "0x238": "mScanDataDotTexture", "0x290": "mMapAlphaInterp", "0x294": "mPauseBlurFactor", "0x298": "mRadarXYRadius", "0x2ac": "mRadarZRadius", "0x2b0": "mRadarZCloseRadius", "0x2b8": "mEnergyBarFilledSpeed", "0x2bc": "mEnergyBarShadowSpeed", "0x2c0": "mEnergyBarDrainDelay", "0x2c4": ["mHudDamagePracticalsGainConstant", "float"], "0x2c8": "mHudDamagePracticalsGainLinear", "0x2cc": ["mHudDamagePracticalsInitConstant", "float"], "0x2d0": "mHudDamagePracticalsInitLinear", "0x2d4": "mHudDamageLightSpotAngle", "0x2d8": ["mDamageLightAngleC", "float"], "0x2dc": "mDamageLightAngleL", "0x2e0": ["mDamageLightAngleQ", "float"], "0x2e4": ["mDamageLightPreTranslateX", "float"], "0x2e8": "mDamageLightPreTranslateY", "0x2ec": "mDamageLightPreTranslateZ", "0x2f0": ["mDamageLightCenterTranslateX", "float"], "0x2f4": "mDamageLightCenterTranslateY", "0x2f8": ["mDamageLightCenterTranslateZ", "float"], "0x2fc": "mDamageLightXfXAngle", "0x300": "mDamageLightXfZAngle", "0x304": ["mHudDecoShakeTranslateVelConstant", "float"], "0x308": "mHudDecoShakeTranslateVelLinear", "0x30c": "mMaxDecoDamageShakeTranslate", "0x310": "mDecoDamageShakeDeceleration", "0x314": ["mDecoShakeGainConstant", "float"], "0x318": "mDecoShakeGainLinear", "0x31c": "mDecoShakeInitConstant", "0x320": "mDecoShakeInitLinear", "0x324": "mMaxDecoDamageShakeRotate", "0x328": "mHudCamFovTweak", "0x32c": "mHudCamYTweak", "0x330": "mHudCamZTweak", "0x33c": "mVisorBeamMenuDecorFadeTime", "0x340": "mBeamVisorMenuAnimTime", "0x344": "mVisorBeamMenuItemActiveScale", "0x348": "mVisorBeamMenuItemInactiveScale", "0x34c": "mVisorBeamMenuItemTranslate", "0x354": "float", "0x364": "mThreatRange", "0x368": "mRadarScopeCoordRadius", "0x36c": "mRadarPlayerPaintRadius", "0x370": "mRadarEnemyPaintRadius", "0x374": "mMissileArrowVisTime", "0x378": "mHudVisMode", "0x37c": "mHelmetVisMode", "0x380": "mEnableAutoMapper", "0x388": "mEnableTargetingManager", "0x38c": "mEnablePlayerVisor", "0x390": "mThreatWarningFraction", "0x394": "mMissileWarningFraction", "0x398": "mFreeLookFadeTime", "0x3ac": "mFreeLookSfxPitchScale", "0x3b8": "mFaceReflectionOrthoWidth", "0x3bc": "mFaceReflectionOrthoHeight", "0x3c0": "mFaceReflectionDistance", "0x3c4": "mFaceReflectionHeight", "0x3c8": "mFaceReflectionAspect", "0x3d0": "mMissileWarningPulseTime", "0x3d4": "mExplosionLightFalloffMultConstant", "0x3d8": "mExplosionLightFalloffMultLinear", "0x3dc": "mExplosionLightFalloffMultQuadratic", "0x3e4": "mHudDamagePeakFactor", "0x3e8": ["mHudDamageFilterGainConstant", "float"], "0x3ec": "mHudDamageFilterGainLinear", "0x3f0": "mHudDamageFilterInitConstant", "0x3f4": "mHudDamageFilterInitLinear", "0x3f8": "mEnergyDrainModPeriod", "0x3fc": "mHudDamagePulseDuration", "0x400": "mHudDamageColorGain", "0x404": ["mHudDecoShakeTranslateGain", "float"], "0x408": "mHudLagOffsetScale", "0x40c": "float", "0x42c": "float", "0x430": "mScanSidesAngle", "0x434": "mScanSidesXScale", "0x438": ["mScanSidesPositionEnd", "float"], "0x440": "mScanSidesDuration", "0x444": "mScanSidesStartTime", "0x448": "mScanDataDotRadius", "0x454": "mScanDataDotPosRandMag", "0x458": "mScanDataDotSeekDurationMin", "0x45c": "mScanDataDotSeekDurationMax", "0x460": "mScanDataDotHoldDurationMin", "0x464": "mScanDataDotHoldDurationMax", "0x468": "mScanAppearanceDuration", "0x46c": "mScanPaneFlashFactor", "0x470": "mScanPaneFadeInTime", "0x474": "mScanPaneFadeOutTime", "0x478": "mBallViewportYReduction", "0x47c": "mScanWindowIdleW", "0x480": "mScanWindowIdleH", "0x484": "mScanWindowActiveW", "0x488": "mScanWindowActiveH", "0x48c": "mScanWindowMagnification", "0x490": "mScanWindowScanningAspect", "0x494": "mScanSidesPositionStart", "0x498": "mWtMgrCharsPerSfx", "0x49c": "mXrayFogMode", "0x4a0": "mXrayFogNearZ", "0x4a4": "mXrayFogFarZ", "0x4a8": "mThermalVisorLevel", "0x4ac": "mHudLightAttMulConstant", "0x4b0": "mHudLightAttMulLinear", "0x4b4": "mHudLightAttMulQuadratic", "0x4b8": "mScanSpeedCount", "0x4bc": "mScanSpeeds0", "0x4c0": "mScanSpeeds1", "0x511": "mEnergyBarAlwaysResetDelay", "0x512": "mNoAbsoluteFreeLookSfxPitch", "0x513": "mEnergyDrainSinusoidalPulse", "0x514": "mEnergyDrainFilterAdditive", "0x515": "mShowAutomapperInMorphball"
+  },
+  "SLdrTwk_GunRes_MP1Typedef": {
+    "0xc0": "mHoloTransition", "0x120": "mPowerBombExplode", "0x138": "mPowerBombSecondary", "0x150": "mPowerBeam", "0x180": "mIceBeam", "0x1b0": "mWaveBeam", "0x1e0": "mPlasmaBeam", "0x210": "mPhazonBeam", "0x240": "mMuzzle", "0x2b8": "mCharge", "0x330": "mAuxMuzzle"
+  },
+  "SLdrTwk_MuzzleEffect_MP1Typedef": {
+    "0x0": "mPowerBeam", "0x18": "mIceBeam", "0x30": "mWaveBeam", "0x48": "mPlasmaBeam", "0x60": "mPhazonBeam"
+  },
+  "SLdrTwk_Particle_MP1Typedef": {
+    "0x0": "mParticlePak", "0x18": "mPrimaryFx", "0x30": "mSecondaryFx"
+  },
+  "SLdrTwk_PlayerGun_MP1Typedef": {
+    "0xc": "mGrapplingArmPosition", "0x18": "mBomb", "0x2c": "mPowerBomb", "0x40": "mMissile", "0x54": "mPowerBeam", "0x80": "mIceBeam", "0xac": "mWaveBeam", "0xd8": "mPlasmaBeam", "0x104": "mPhazonBeam", "0x130": "mCombos0", "0x144": "mCombos1", "0x158": "mCombos2", "0x16c": "mCombos3", "0x180": "mCombos4", "0x1b4": "mUpLookAngle", "0x1b8": ["mDownLookAngle", "float"], "0x1bc": "mVerticalSpread", "0x1c0": "mHorizontalSpread", "0x1c4": "mHighVerticalSpread", "0x1c8": "mHighHorizontalSpread", "0x1cc": "mLowVerticalSpread", "0x1d0": "mLowHorizontalSpread", "0x1d4": "mAimVerticalSpeed", "0x1d8": "mAimHorizontalSpeed", "0x1dc": "mBombFuseTime", "0x1e0": "mBombDropDelayTime", "0x1e4": "mHoloHoldTime", "0x1e8": "mGunTransformTime", "0x1ec": "mGunHolsterTime", "0x1f0": "mGunNotFiringTime", "0x1f4": "mFixedVerticalAim", "0x1f8": "mGunExtendDistance", "0x1fc": "mGunPositionX", "0x200": "mGunPositionZ", "0x204": "mGunPositionY", "0x208": "mRicochetPower", "0x20c": "mRicochetIce", "0x210": "mRicochetWave", "0x214": "mRicochetPlasma", "0x218": "mRicochetMissile"
+  },
+  "SLdrTwk_PlayerRes_MP1Typedef": {
+    "0x0": "mMapIconA", "0x18": "mMapIconE", "0x30": "mMapIconG", "0x48": "mMapIconL", "0x60": "mMapIconM", "0x78": "mMapIconO", "0x90": "mMapIconR", "0xa8": "mMapIconS", "0xc0": "mMapIconT", "0xd8": "mMapArrowUp1", "0xf0": "mMapArrowDown1", "0x108": "mMapArrowUp2", "0x120": "mMapArrowDown2", "0x138": "mMapArrowUp3", "0x150": "mMapArrowDown3", "0x168": "mLStickN", "0x180": "mLStickU", "0x198": "mLStickUL", "0x1b0": "mLStickL", "0x1c8": "mLStickDL", "0x1e0": "mLStickD", "0x1f8": "mLStickDR", "0x210": "mLStickR", "0x228": "mLStickUR", "0x240": "mCStickN", "0x258": "mCStickU", "0x270": "mCStickUL", "0x288": "mCStickL", "0x2a0": "mCStickDL", "0x2b8": "mCStickD", "0x2d0": "mCStickDR", "0x2e8": "mCStickR", "0x300": "mCStickUR", "0x318": "mLTriggerOut", "0x330": "mLTriggerIn", "0x348": "mRTriggerOut", "0x360": "mRTriggerIn", "0x378": "mStartButton0", "0x390": "mStartButton1", "0x3a8": "mAButton0", "0x3c0": "mAButton1", "0x3d8": "mBButton0", "0x3f0": "mBButton1", "0x408": "mXButton0", "0x420": "mXButton1", "0x438": "mYButton0", "0x450": "mYButton1", "0x570": "mCinematicMoveOutofIntoPlayerDistance"
+  },
+  "SLdrTwk_Player_MP1Typedef": {
+    "0x10": "mMaxTranslationalAcceleration0", "0x14": "mMaxTranslationalAcceleration1", "0x18": "mMaxTranslationalAcceleration2", "0x1c": "mMaxTranslationalAcceleration3", "0x20": "mMaxTranslationalAcceleration4", "0x24": "mMaxTranslationalAcceleration5", "0x28": "mMaxTranslationalAcceleration6", "0x2c": "mMaxTranslationalAcceleration7", "0x30": "mMaxRotationalAcceleration0", "0x34": "mMaxRotationalAcceleration1", "0x38": "mMaxRotationalAcceleration2", "0x3c": "mMaxRotationalAcceleration3", "0x40": "mMaxRotationalAcceleration4", "0x44": "mMaxRotationalAcceleration5", "0x48": "mMaxRotationalAcceleration6", "0x4c": "mMaxRotationalAcceleration7", "0x50": "mTranslationFriction0", "0x54": "mTranslationFriction1", "0x58": "mTranslationFriction2", "0x5c": "mTranslationFriction3", "0x60": "mTranslationFriction4", "0x64": "mTranslationFriction5", "0x68": "mTranslationFriction6", "0x6c": "mTranslationFriction7", "0x70": "mRotationFriction0", "0x74": "mRotationFriction1", "0x78": "mRotationFriction2", "0x7c": "mRotationFriction3", "0x80": "mRotationFriction4", "0x84": "mRotationFriction5", "0x88": "mRotationFriction6", "0x8c": "mRotationFriction7", "0x90": "mRotationMaxSpeed0", "0x94": "mRotationMaxSpeed1", "0x98": "mRotationMaxSpeed2", "0x9c": "mRotationMaxSpeed3", "0xa0": "mRotationMaxSpeed4", "0xa4": "mRotationMaxSpeed5", "0xa8": "mRotationMaxSpeed6", "0xac": "mRotationMaxSpeed7", "0xb0": "mTranslationMaxSpeed0", "0xb4": "mTranslationMaxSpeed1", "0xb8": "mTranslationMaxSpeed2", "0xbc": "mTranslationMaxSpeed3", "0xc0": "mTranslationMaxSpeed4", "0xc4": "mTranslationMaxSpeed5", "0xc8": "mTranslationMaxSpeed6", "0xcc": "mTranslationMaxSpeed7", "0xd0": "mNormalGravAccel", "0xd4": "mFluidGravAccel", "0xd8": "mVerticalJumpAccel", "0xdc": "mHorizontalJumpAccel", "0xe0": "mVerticalDoubleJumpAccel", "0xe4": "mHorizontalDoubleJumpAccel", "0xe8": "mWaterJumpFactor", "0xec": "mWaterBallJumpFactor", "0xf0": "mLavaJumpFactor", "0xf4": "mLavaBallJumpFactor", "0xf8": "mPhazonJumpFactor", "0xfc": "mPhazonBallJumpFactor", "0x100": "mAllowedJumpTime", "0x104": "mAllowedDoubleJumpTime", "0x108": ["mMinDoubleJumpWindow", "float"], "0x10c": "mMaxDoubleJumpWindow", "0x110": "float", "0x114": "mMinJumpTime", "0x118": "mMinDoubleJumpTime", "0x11c": "mAllowedLedgeTime", "0x120": "mDoubleJumpImpulse", "0x124": "mBackwardsForceMultiplier", "0x128": "mBombJumpRadius", "0x12c": "mBombJumpHeight", "0x130": "mEyeOffset", "0x134": "mTurnSpeedMultiplier", "0x138": "mFreeLookTurnSpeedMultiplier", "0x13c": "mHorizontalFreeLookAngleVel", "0x140": "mVerticalFreeLookAngleVel", "0x144": "mFreeLookSpeed", "0x148": "mFreeLookSnapSpeed", "0x150": "mFreeLookCenteredThresholdAngle", "0x154": "mFreeLookCenteredTime", "0x158": "mFreeLookDampenFactor", "0x15c": "mLeftDiv", "0x160": "mRightDiv", "0x16c": "mAimMaxDistance", "0x184": "mAimThresholdDistance", "0x190": "mAimBoxWidth", "0x194": "mAimBoxHeight", "0x198": "mAimTargetTimer", "0x19c": "mAimAssistHorizontalAngle", "0x1a0": "mAimAssistVerticalAngle", "0x1a4": "mOrbitMinDistance0", "0x1a8": "mOrbitNormalDistance0", "0x1ac": "mOrbitMaxDistance0", "0x1b0": "mOrbitMinDistance1", "0x1b4": "mOrbitNormalDistance1", "0x1b8": "mOrbitMaxDistance1", "0x1bc": "mOrbitMinDistance2", "0x1c0": "mOrbitNormalDistance2", "0x1c4": "mOrbitMaxDistance2", "0x1cc": "mOrbitModeTimer", "0x1d0": "mOrbitCameraSpeed", "0x1d4": "mOrbitUpperAngle", "0x1d8": "mOrbitLowerAngle", "0x1dc": "mOrbitHorizAngle", "0x1e8": "mOrbitMaxTargetDistance", "0x1ec": "mOrbitMaxLockDistance", "0x1f0": "mOrbitDistanceThreshold", "0x1f4": "mOrbitScreenBoxHalfExtentX0", "0x1f8": "mOrbitScreenBoxHalfExtentY0", "0x1fc": "mOrbitScreenBoxCenterX0", "0x200": "mOrbitScreenBoxCenterY0", "0x204": "mOrbitZoneIdealX0", "0x208": "mOrbitZoneIdealY0", "0x20c": "mOrbitScreenBoxHalfExtentX1", "0x210": "mOrbitScreenBoxHalfExtentY1", "0x214": "mOrbitScreenBoxCenterX1", "0x218": "mOrbitScreenBoxCenterY1", "0x21c": "mOrbitZoneIdealX1", "0x220": "mOrbitZoneIdealY1", "0x224": "mOrbitNearX", "0x228": "mOrbitNearZ", "0x234": "mOrbitFixedOffsetZDiff", "0x238": "mOrbitZRange", "0x248": "mOrbitPreventionTime", "0x24c": "mDashButtonHoldCancelTime", "0x250": "mDashStrafeInputThreshold", "0x254": "mSidewaysDoubleJumpImpulse", "0x258": "mSidewaysVerticalDoubleJumpAccel", "0x25c": "mSidewaysHorizontalDoubleJumpAccel", "0x260": "mScanningRange", "0x264": "mScanMaxTargetDistance", "0x268": "mScanMaxLockDistance", "0x26c": "mOrbitDistanceMax", "0x270": "mGrappleSwingLength", "0x274": "mGrappleSwingPeriod", "0x278": "mGrapplePullSpeedMin", "0x27c": "mGrappleCameraSpeed", "0x280": "mMaxGrappleLockedTurnAlignDistance", "0x284": "mGrapplePullSpeedProportion", "0x288": "mGrapplePullSpeedMax", "0x28c": "mGrappleLookCenterSpeed", "0x290": "mMaxGrappleTurnSpeed", "0x294": "mGrappleJumpForce", "0x298": "mGrappleReleaseTime", "0x29c": "mGrappleJumpMode", "0x2a0": "mPlayerHeight", "0x2a4": "mPlayerXYHalfExtent", "0x2a8": "mStepUpHeight", "0x2ac": "mStepDownHeight", "0x2b0": "mPlayerBallHalfExtent", "0x2b4": "mFirstPersonCameraSpeed", "0x2b8": "float", "0x2bc": "mJumpCameraPitchDownStart", "0x2c0": "mJumpCameraPitchDownFull", "0x2c4": "mJumpCameraPitchDownAngle", "0x2c8": "mFallCameraPitchDownStart", "0x2cc": "mFallCameraPitchDownFull", "0x2d0": "mFallCameraPitchDownAngle", "0x2e0": "mFrozenTimeout", "0x2e4": "mIceBreakJumpCount", "0x2e8": "mVariaDamageReduction", "0x2ec": "mGravityDamageReduction", "0x2f0": "mPhazonDamageReduction", "0x2f4": "mFreelookTurnsPlayer", "0x2f7": "mMoveDuringFreeLook", "0x2f8": "mHoldButtonsForFreeLook", "0x2f9": "mTwoButtonsForFreeLook", "0x2fd": "mAimWhenOrbitingPoint", "0x2fe": "mStayInFreeLookWhileFiring", "0x301": "mOrbitFixedOffset", "0x302": "mGunButtonTogglesHolster", "0x303": "mGunNotFiringHolstersGun", "0x304": "mFallingDoubleJump", "0x305": "mImpulseDoubleJump", "0x306": "mFiringCancelsCameraPitch", "0x307": "mAssistedAimingIgnoreHorizontal", "0x308": "mAssistedAimingIgnoreVertical", "0x309": "mDashEnabled", "0x30a": "mDashOnButtonRelease", "0x30b": "mScanRetention", "0x30c": "mScanFreezesGame", "0x30d": "mOrbitWhileScanning", "0x30e": "mOrbitReleaseBreaksGrapple", "0x30f": "mInvertGrappleTurn"
+  },
+  "SLdrTwk_ProjectileEnergyLevel_MP1Typedef": {
+    "0x0": "mNormal", "0x18": "mCharged"
+  },
+  "SLdrTwk_SlideShow_MP1Typedef": {
+    "0x0": "mPakName", "0x18": "mFontAssetName", "0x30": "mFontColor", "0x40": "mOutlineColor", "0x78": "mScanPercentInterval"
+  },
+  "SLdrTwk_TBallTransitionResources_MP1Typedef": {
+    "0x0": "mBallTransitionsANCS"
+  },
+  "SLdrTwk_TBeamInfo_MP1Typedef": {
+    "0x28": "mCoolDown"
+  },
+  "SLdrTwk_TDamageInfo_MP1Typedef": {
+    "0x0": ["mWeaponType", "int"], "0x4": "mDamage", "0x8": "mRadiusDamage", "0xc": "mRadius", "0x10": "mKnockback"
+  },
+  "SLdrTwk_TGunResources_MP1Typedef": {
+    "0x0": "mPowerBeam", "0x18": "mIceBeam", "0x30": "mWaveBeam", "0x48": "mPlasmaBeam", "0x60": "mPhazonBeam"
+  },
+  "SLdrTwk_TVector3f_MP1Typedef": {
+    "0x0": "mX", "0x4": "mY", "0x8": "mZ"
+  },
+  "SLdrTwk_TWeaponDamage_MP1Typedef": {
+    "0x0": "mNormal", "0x14": "mCharged"
+  },
+  "SLdrTwk_Targeting_MP1Typedef": {
+    "0x0": "mThermalReticuleColor", "0x10": "mTargetFlowerColor", "0x20": "mMissileBracketColor", "0x30": "mInnerBeamColorPower", "0x40": "mInnerBeamColorIce", "0x50": "mInnerBeamColorWave", "0x60": "mInnerBeamColorPlasma", "0x70": "mOuterBeamSquareColor", "0x80": "mChargeGaugeNonFullColor", "0x90": "mLockFireColor", "0xa0": "mLockDaggerColor", "0xb0": "mLockConfirmColor", "0xc0": "mSeekerColor", "0xd0": "mGrapplePointSelectColor", "0xe0": "mGrapplePointColor", "0xf0": "mLockedGrapplePointSelectColor", "0x100": "mChargeGaugePulseColorHigh", "0x110": "mOrbitPointColor", "0x120": "mCrosshairsColor", "0x130": "mChargeGaugePulseColorLow", "0x170": "mXrayRetRingColor", "0x250": "mTargetRadiusMode", "0x254": "mCurrLockOnExitDuration", "0x258": "mCurrLockOnEnterDuration", "0x25c": "mCurrLockOnSwitchDuration", "0x260": "mLockConfirmScale", "0x264": "mNextLockOnEnterDuration", "0x268": "mNextLockOnExitDuration", "0x26c": "mNextLockOnSwitchDuration", "0x270": "mSeekerScale", "0x274": "mSeekerAngleSpeed", "0x278": "mXrayRetAngleSpeed", "0x294": "float", "0x298": "float", "0x29c": "mOrbitPointZOffset", "0x2a0": "mOrbitPointInTime", "0x2a4": "mOrbitPointOutTime", "0x2ac": "float", "0x2b4": "float", "0x2cc": "float", "0x2f8": "float", "0x2fc": "mTargetFlowerScale", "0x300": "mMissileBracketDuration", "0x304": "mMissileBracketScaleStart", "0x308": "mMissileBracketScaleEnd", "0x30c": "mMissileBracketScaleDuration", "0x310": "mLockonDuration", "0x314": "mInnerBeamScale", "0x318": "mChargeGaugeOvershootOffset", "0x31c": "mChargeGaugeOvershootDuration", "0x320": "mOuterBeamSquaresScale", "0x324": "mOuterBeamSquareAngleSetCount", "0x328": "mOuterBeamSquareAngleCount0", "0x32c": ["mOuterBeamSquareAngles0_0", "float"], "0x330": ["mOuterBeamSquareAngles0_1", "float"], "0x334": ["mOuterBeamSquareAngles0_2", "float"], "0x338": ["mOuterBeamSquareAngles0_3", "float"], "0x33c": ["mOuterBeamSquareAngles0_4", "float"], "0x340": ["mOuterBeamSquareAngles0_5", "float"], "0x344": ["mOuterBeamSquareAngles0_6", "float"], "0x348": ["mOuterBeamSquareAngles0_7", "float"], "0x34c": ["mOuterBeamSquareAngles0_8", "float"], "0x350": "mOuterBeamSquareAngleCount1", "0x354": "mOuterBeamSquareAngles1_0", "0x358": "mOuterBeamSquareAngles1_1", "0x35c": "mOuterBeamSquareAngles1_2", "0x360": "mOuterBeamSquareAngles1_3", "0x364": "mOuterBeamSquareAngles1_4", "0x368": "mOuterBeamSquareAngles1_5", "0x36c": "mOuterBeamSquareAngles1_6", "0x370": "mOuterBeamSquareAngles1_7", "0x374": "mOuterBeamSquareAngles1_8", "0x378": "mOuterBeamSquareAngleCount2", "0x37c": "mOuterBeamSquareAngles2_0", "0x380": "mOuterBeamSquareAngles2_1", "0x384": "mOuterBeamSquareAngles2_2", "0x388": "mOuterBeamSquareAngles2_3", "0x38c": "mOuterBeamSquareAngles2_4", "0x390": "mOuterBeamSquareAngles2_5", "0x394": "mOuterBeamSquareAngles2_6", "0x398": "mOuterBeamSquareAngles2_7", "0x39c": "mOuterBeamSquareAngles2_8", "0x3a0": "mOuterBeamSquareAngleCount3", "0x3a4": "mOuterBeamSquareAngles3_0", "0x3a8": "mOuterBeamSquareAngles3_1", "0x3ac": "mOuterBeamSquareAngles3_2", "0x3b0": "mOuterBeamSquareAngles3_3", "0x3b4": "mOuterBeamSquareAngles3_4", "0x3b8": "mOuterBeamSquareAngles3_5", "0x3bc": "mOuterBeamSquareAngles3_6", "0x3c0": "mOuterBeamSquareAngles3_7", "0x3c4": "mOuterBeamSquareAngles3_8", "0x3c8": "mChargeGaugeAngleCount", "0x3cc": ["mChargeGaugeAngles0", "float"], "0x3d0": "mChargeGaugeAngles1", "0x3d4": "mChargeGaugeAngles2", "0x3d8": "mChargeGaugeAngles3", "0x3dc": "mChargeGaugeScale", "0x3e0": "mChargeTickCount", "0x3e4": "mChargeTickAnglePitch", "0x3e8": "mLockFireScale", "0x3ec": "mLockFireDuration", "0x3f0": "mLockDaggerScaleStart", "0x3f4": "mLockDaggerScaleEnd", "0x3f8": ["mLockDaggerAngle0", "float"], "0x3fc": "mLockDaggerAngle1", "0x400": "mLockDaggerAngle2", "0x404": "mLockConfirmClampMin", "0x408": "mLockConfirmClampMax", "0x40c": "mTargetFlowerClampMin", "0x410": "mTargetFlowerClampMax", "0x414": "mSeekerClampMin", "0x418": "mSeekerClampMax", "0x41c": "mMissileBracketClampMin", "0x420": "mMissileBracketClampMax", "0x424": "mInnerBeamClampMin", "0x428": "mInnerBeamClampMax", "0x42c": "mChargeGaugeClampMin", "0x430": "mChargeGaugeClampMax", "0x434": "mLockFireClampMin", "0x438": "mLockFireClampMax", "0x43c": "mLockDaggerClampMin", "0x440": "mLockDaggerClampMax", "0x444": "mGrappleSelectScale", "0x448": "mGrappleScale", "0x450": "mGrappleClampMin", "0x454": "mGrappleClampMax", "0x458": "mGrappleMinClampScale", "0x45c": "mFullChargeFadeDuration", "0x460": "mCrosshairsScaleDur", "0x464": "mChargeGaugePulsePeriod", "0x494": "mReticuleClampMin", "0x498": "mReticuleClampMax", "0x49c": "mReticuleScale", "0x4a0": "mScanTargetClampMin", "0x4a4": "mScanTargetClampMax", "0x4a8": "mAngularLagSpeed", "0x4ac": "mDrawOrbitPoint"
+  },
+  "SLdrVector_MP1Typedef": {
+    "0x0": "mX", "0x4": "mY", "0x8": "mZ"
+  },
+  "SLdrVelocityConvergenceData": {
+    "0x8": ["mMaxVelocity", "float"], "0xc": ["mAcceleration", "float"], "0x10": "mMaxDistance"
+  },
+  "SLdrVerticalLeadPositionBehaviorData": {
+    "0x40": "mNeutralPosition", "0x44": "mNeutralAngle", "0x48": "mFollowGround", "0x49": "mSkipLandingFrame", "0x4a": "mFollowRise", "0x4b": "mReturnToNeutral"
+  },
+  "SLdrVisorFlareMP1": {
+    "0x8": "mFlare1", "0x34": "mFlare2", "0x60": "mFlare3", "0x8c": "mFlare4", "0xb8": "mFlare5", "0xe4": ["mBlendMode", "int"], "0xe8": "mFadeTime", "0xec": "mAngularFalloff", "0xf0": "mRotationScale", "0xf4": ["mCombatMode", "int"], "0xf8": "mDistanceScaled"
+  },
+  "SLdrVisorGooMP1": {
+    "0x8": "mParticle", "0x18": "mElectric", "0x38": "mSfx", "0x48": "mMinRange", "0x4c": "mMaxRange", "0x50": "mChanceMinRange", "0x54": "mChanceMaxRange", "0x58": "mNoViewCheck"
+  },
+  "SLdrVisor_MP1Typedef": {
+    "0x0": "mMask", "0x6": "mScanPassthrough"
+  },
+  "SLdrVolumetricFogInterpolation_Time": {
+    "0x8": "mDeltaTimeModifier"
+  },
+  "SLdrVulnerability_MP1Typedef": {
+    "0x0": "mCharged", "0x18": "mComboed", "0x30": "mPower", "0x34": "mIce", "0x38": "mWave", "0x3c": "mPlasma", "0x40": "mBomb", "0x44": "mPowerBomb", "0x48": "mMissile", "0x4c": "mBoostBall", "0x50": "mPhazon", "0x54": "mAI", "0x58": "mPoisonWater", "0x5c": "mLava", "0x60": "mHeat", "0x64": "mUnused1", "0x68": "mOrangePhazon", "0x6c": ["mDeflection", "int"]
+  },
+  "SLdrWallCrawlerSwarmMP1": {
+    "0x48": "mLaunchAnim", "0x60": "mAttractAnim", "0x78": "mPart1", "0x88": "mPart2", "0x98": "mPart3", "0xa8": "mPart4", "0xb8": "mLaunchSfx", "0xc8": "mScatterSfx", "0x1c0": "mCrabDamage", "0x1e8": "mScarabExplodeDamage", "0x2d0": "mFlavor", "0x2d4": "mCrabDamageCooldown", "0x2d8": "mBoidRadius", "0x2dc": "mTouchRadius", "0x2e0": "mPlayerTouchRadius", "0x2e4": "mAnimPlaybackSpeed", "0x2e8": "mNumBoids", "0x2ec": "mMaxCreatedBoids", "0x2f0": "mSeparationRadius", "0x2f4": "mCohesionMagnitude", "0x2f8": "mAlignmentWeight", "0x2fc": "mSeparationMagnitude", "0x300": "mMoveToWaypointWeight", "0x304": "mAttractionMagnitude", "0x308": "mAttractionRadius", "0x30c": "mBoidGenRate", "0x310": "mMaxLaunches", "0x314": "mScarabBoxMargin", "0x318": "mScarabScatterXYVelocity", "0x31c": ["mScarabTimeToExplode", "float"]
+  },
+  "SLdrWarWaspMP1": {
+    "0x8": "mProjectileWeapon", "0x18": "mProjectileVisorParticle", "0x28": "mProjectileVisorSfx", "0x330": "mContactDamage", "0x358": "mProjectileDamage", "0x380": "mFlavor"
+  },
+  "SLdrWaterMP1": {
+    "0x40": "mSplashColor", "0x50": "mInsideFogColor", "0x60": "mSplashParticle1", "0x70": "mSplashParticle2", "0x80": "mSplashParticle3", "0x90": "mVisorRunoffParticle", "0xa0": "mUnmorphVisorRunoffParticle", "0xb0": "mVisorRunoffSfx", "0xc0": "mUnmorphVisorRunoffSfx", "0xd0": "mSplashSfx1", "0xe0": "mSplashSfx2", "0xf0": "mSplashSfx3", "0x10c": "mFogColor", "0x15c": "mBumpScale", "0x160": "mMorphInTime", "0x164": "mMorphOutTime", "0x168": "mFluidType", "0x16c": "mAlpha", "0x178": "mFogBias", "0x17c": "mFogMagnitude", "0x180": "mFogSpeed", "0x184": "mAlphaInTime", "0x188": "mAlphaOutTime", "0x190": "mThermalCold", "0x191": "mDisplaySurface"
+  },
+  "SLdrWaypointMP1": {
+    "0x8": "mSpeed", "0xc": "mPause", "0x10": ["mPatternTranslate", "int"], "0x14": ["mPatternOrient", "int"], "0x18": "mPatternFit", "0x1c": "mBehavior", "0x20": "mBehaviorOrient", "0x24": "mBehaviorModifiers", "0x28": "mAnimation"
+  },
+  "SLdrWaypointSpeedControl": {
+    "0x8": ["mInitialPercentage", "float"]
+  },
+  "SLdrWorldTeleporterTooMP1": {
+    "0x8": "mWorldId", "0x18": "mAreaId", "0x68": "mPlayerScale", "0x74": "mPlatformModel", "0x84": "mPlatformScale", "0x90": "mBackgroundModel", "0xa0": "mBackgroundScale", "0xac": "mSoundId", "0xbc": "mFontId", "0xcc": "mStringId", "0xf8": "mVolume", "0xfc": "mPanning", "0x100": "mCharFadeIn", "0x104": "mCharsPerSecond", "0x108": "mShowDelay", "0x118": "mUpElevator", "0x11a": "mFadeWhite"
+  },
+  "SLdrXRayVisorLooseData": {
+    "0x0": "mExposure", "0xc": ["xc_", "float"], "0x10": ["x10_", "float"]
+  },
+  "SLdrXYZPositionSplineControl": {
+    "0x8": "mX", "0x40": "mY", "0x78": "mZ", "0xb0": "mLocalSpace", "0xb1": "mSplinesAreVelocity"
+  },
+  "SLdrZOffset_MP1Typedef": {
+    "0x0": "mElevation", "0x4": "mOverride"
+  },
+  "SLdrCharacterPrimitive": {
+    "0x1e0": ["mIgnoreOtherEntityTime", "float"]
+  },
+  "SLdrHeatDistortionLooseData": {"0x0": "mTexture", "0x10": ["mSpeedX", "float"], "0x14": ["mSpeedY", "float"], "0x18": "mScale"},
+  "SLdrWindImpulseData": {"0x28": ["x28_", "float"]}
+}

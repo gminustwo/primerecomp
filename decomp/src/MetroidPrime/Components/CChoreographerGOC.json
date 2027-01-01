@@ -1,0 +1,7 @@
+{
+  "statics": {
+    "_ZZL9GroupLinkiE8skGroups": "0x458d6e8",
+    "_ZGVZL9GroupLinkiE8skGroups": "0x458d6e0"
+  },
+  "flags": ["-mno-global-merge"]
+}

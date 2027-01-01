@@ -1,0 +1,20 @@
+{
+  "statics": {
+    "_ZTVN12_GLOBAL__N_117CPickupDamageHookE": "0x20b7c40",
+    "_ZTVN4rstl6detail15control_emplaceIN12_GLOBAL__N_117CPickupDamageHookEEE": "0x20b7c18"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_117CPickupDamageHook11ApplyDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersERK11CDamageInfoR13CDamageResult": ["0x7e0720", 188],
+    "_ZN12_GLOBAL__N_117CPickupDamageHookD0Ev": ["0x7e071c", 4],
+    "_ZN4rstl6detail15control_emplaceIN12_GLOBAL__N_117CPickupDamageHookEED2Ev": ["0x7e0648", 88],
+    "_ZN4rstl6detail15control_emplaceIN12_GLOBAL__N_117CPickupDamageHookEED0Ev": ["0x7e06a0", 96],
+    "_ZN4rstl6detail15control_emplaceIN12_GLOBAL__N_117CPickupDamageHookEE12destroy_dataEv": ["0x7e0700", 28],
+    "_ZN12_GLOBAL__N_117CPickupDamageHook4HealER13CStateManageri": ["0x7e07dc", 4],
+    "_ZN12_GLOBAL__N_117CPickupDamageHook13DeflectDamageER13CStateManagerRKN11NDamageUtil17SDamageParametersERK11CDamageInfo": ["0x7e07e0", 4],
+    "_ZNK12_GLOBAL__N_117CPickupDamageHook8IsHurtByERK13CStateManagerRK17CDamageDescriptor": ["0x7e07e4", 8],
+    "_ZNK12_GLOBAL__N_117CPickupDamageHook10CanReflectERK13CStateManagerRK17CDamageDescriptor": ["0x7e07ec", 8],
+    "_ZNK12_GLOBAL__N_117CPickupDamageHook14GetRemainingHPERK13CStateManager": ["0x7e07f4", 8],
+    "_ZNK12_GLOBAL__N_117CPickupDamageHook8GetMaxHPERK13CStateManager": ["0x7e07fc", 8],
+    "_ZNK12_GLOBAL__N_117CPickupDamageHook7IsAliveERK13CStateManager": ["0x7e0804", 8]
+  }
+}

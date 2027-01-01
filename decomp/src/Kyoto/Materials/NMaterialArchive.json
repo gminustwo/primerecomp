@@ -1,0 +1,14 @@
+{
+  "functions": {
+    "_ZN16NMaterialArchive27CMaterialArchiveAsyncLoaderD2Ev": ["0x181eb0", 160],
+    "_ZN16NMaterialArchive27CMaterialArchiveAsyncLoaderD0Ev": ["0x181f50", 360],
+    "_ZN16NMaterialArchive27CMaterialArchiveAsyncLoader6UpdateERKN4rstl15optional_objectIfLb1EEE": ["0x1820b8", 744],
+    "_ZNK16NMaterialArchive27CMaterialArchiveAsyncLoader6IsDoneEv": ["0x1823a0", 16],
+    "_ZNK16NMaterialArchive27CMaterialArchiveAsyncLoader9HasFailedEv": ["0x1823b0", 16],
+    "_ZN16NMaterialArchiveL8ReadPartERN4rstl6vectorIhNS0_17rmemory_allocatorEEER9IFileBaseRKNS_15SBufferTOCEntryEm": ["0x181350", 464]
+  },
+  "seconds": 12,
+  "statics": {
+    "_ZN16NMaterialArchiveL14sFunctionDescsE": "0x4561be8"
+  }
+}

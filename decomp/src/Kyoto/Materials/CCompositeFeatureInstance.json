@@ -1,0 +1,9 @@
+{
+  "opt": "-O2",
+  "functions": {
+    "_ZN13NMaterialUtilL20AppendArgumentValuesERN4rstl10bit_vectorINS0_15reserved_vectorIjLi64EEEEERKS4_RKNS0_6vectorINS_33SCompositeFeatureInstanceArgumentENS0_17rmemory_allocatorEEE": [
+      "0x15c2f0",
+      324
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "_ZL11FindRequestRK7IFSNodePKv": [
+      "0x11aa0",
+      68
+    ],
+    "_ZL17IsRequestCompleteRK7IFSNodePKv": [
+      "0x11b00",
+      12
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{ "flags": ["-mno-global-merge"], "statics": { "_ZL7skEdges": "0x1d26be8", "_ZZNK20CScriptCoverPointMP15BlownERK9CVector3fS2_fR13CStateManagerE9skNormals": "0x4b27238", "_ZGVZNK20CScriptCoverPointMP15BlownERK9CVector3fS2_fR13CStateManagerE9skNormals": "0x4b27230" } }

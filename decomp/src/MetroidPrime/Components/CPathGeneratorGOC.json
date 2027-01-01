@@ -1,0 +1,7 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZZN17CPathGeneratorGOC12GenerateNextER13CStateManagerE15skDefaultFilter": "0x458fbc0",
+    "_ZGVZN17CPathGeneratorGOC12GenerateNextER13CStateManagerE15skDefaultFilter": "0x458fbb8"
+  }
+}

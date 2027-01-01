@@ -3,7 +3,7 @@
 # (nothing system-wide): a JDK 21 (Temurin), the SDK command-line tools, platform-tools (adb), platform 35, build-tools
 # 36.1, NDK 30 (Gradle: android/gradlew fetches it).
 # --emulator also: the emulator, an Android 15 arm64 system image (native on Apple Silicon Macs) and a virtual device
-# "PrimeRecomp" (8 GB RAM, 32 GB storage, host GPU); start it with tools/android/emulator.sh.
+# "Reprimed" (8 GB RAM, 32 GB storage, host GPU); start it with tools/android/emulator.sh.
 # Windows (MSYS2 shell), macOS, Linux. bash 3.2 compatible. See docs/android.md.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -51,15 +51,15 @@ if [ -n "$EMU" ]; then
     AVDM=$B/avdmanager; [ -e "$AVDM.bat" ] && AVDM=$AVDM.bat
     export ANDROID_HOME="$A/sdk" ANDROID_SDK_ROOT="$A/sdk" ANDROID_AVD_HOME="$A/avd"
     mkdir -p "$A/avd"
-    if [ ! -d "$A/avd/PrimeRecomp.avd" ]; then
-        echo no | "$AVDM" create avd -n PrimeRecomp -k "system-images;$(echo $IMAGE | tr '/' ';')" -d pixel_8 --force
+    if [ ! -d "$A/avd/Reprimed.avd" ]; then
+        echo no | "$AVDM" create avd -n Reprimed -k "system-images;$(echo $IMAGE | tr '/' ';')" -d pixel_8 --force
         # the game needs room: 8 GB of RAM (the guest heap alone is 3.25 GB), 32 GB of storage (7 GB of game files),
         # the host's GPU for Vulkan, a keyboard (the PC controls)
-        C=$A/avd/PrimeRecomp.avd/config.ini
+        C=$A/avd/Reprimed.avd/config.ini
         grep -v '^hw.ramSize\|^disk.dataPartition.size\|^hw.gpu\.\|^hw.keyboard' "$C" > "$C.new" || true
         printf 'hw.ramSize=8192\ndisk.dataPartition.size=32G\nhw.gpu.enabled=yes\nhw.gpu.mode=host\nhw.keyboard=yes\n' >> "$C.new"
         mv "$C.new" "$C"
     fi
-    echo "virtual device PrimeRecomp ready: tools/android/emulator.sh starts it"
+    echo "virtual device Reprimed ready: tools/android/emulator.sh starts it"
 fi
 echo "Android SDK ready in build/android"

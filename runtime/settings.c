@@ -11,10 +11,10 @@
 
 #define SETTINGS_FILE settings_file()
 
-// LARECOMP_SETTINGS=<path>: another settings file (test runs never touch the player's primerecomp.ini)
+// LARECOMP_SETTINGS=<path>: another settings file (test runs never touch the player's reprimed.ini)
 static const char *settings_file(void) {
     const char *e = getenv("LARECOMP_SETTINGS");
-    return e && *e ? e : "primerecomp.ini";
+    return e && *e ? e : "reprimed.ini";
 }
 
 Settings g_settings = {
@@ -210,12 +210,15 @@ void settings_load(void) {
     static bool loaded;
     if (loaded) return;
     loaded = true;
-    FILE *f = fopen(SETTINGS_FILE, "r");
-    // larecomp.ini until 2026-10-25: renamed, then saved again below (without Link's Awakening's keys)
-    bool migrated = !f && !getenv("LARECOMP_SETTINGS") && rename("larecomp.ini", SETTINGS_FILE) == 0;
-    if (migrated) {
-        LOG("[settings] larecomp.ini renamed to %s\n", SETTINGS_FILE);
-        f = fopen(SETTINGS_FILE, "r");
+    FILE *f = fopen(SETTINGS_FILE, "r"), *older = NULL;
+    // primerecomp.ini until v1.0.0, larecomp.ini until 2026-10-25: renamed, then saved again below (without what's no
+    // setting any more). Both there (a launcher wrote a few settings into the new one already): the old one's first.
+    static const char *const OLD[] = {"primerecomp.ini", "larecomp.ini"};
+    bool migrated = false;
+    for (int i = 0; i < 2 && !migrated && !getenv("LARECOMP_SETTINGS"); i++) {
+        if (f) migrated = i == 0 && (older = fopen(OLD[i], "r")) != NULL;
+        else if ((migrated = rename(OLD[i], SETTINGS_FILE) == 0)) f = fopen(SETTINGS_FILE, "r");
+        if (migrated) LOG("[settings] %s is %s now\n", OLD[i], SETTINGS_FILE);
     }
     if (!f) {  // (a first start: on a Steam Deck its steady 30 fps preset)
         if (settings_on_steam_deck()) settings_steam_deck_preset(30);
@@ -224,7 +227,13 @@ void settings_load(void) {
     }
     char line[4400];  // (mods_order / mods_disabled: lists of folder names)
     bool tip_key = false;
-    for (bool first = true; fgets(line, sizeof line, f); first = false) {
+    FILE *in = older ? older : f;
+    for (bool first = true;; first = false) {
+        if (!fgets(line, sizeof line, in)) {
+            if (in == f) break;
+            in = f, first = true;
+            if (!fgets(line, sizeof line, in)) break;
+        }
         char key[64];
         char val[4200] = "";
         // (a file saved by an editor as "UTF-8 with BOM": the mark hid the first line's key)
@@ -253,12 +262,13 @@ void settings_load(void) {
         else if (!strcmp(key, "show_fps")) g_settings.show_fps = atoi(val) != 0;
         else if (!strcmp(key, "frame_rate")) {
             int r = atoi(val);
-            g_settings.frame_rate = r == 240 || r == 144 || r == 120 || r == 90 || r == 30 ? r : r == 0 ? 120 : 60;  // (0: Uncapped, gone since 2026-10-27)
+            g_settings.frame_rate = r == 240 || r == 144 || r == 120 || r == 90 || r == 30 ? r : r == 0 ? FRAME_RATE_DISPLAY : 60;
         }
         else if (!strcmp(key, "vsync")) g_settings.vsync = atoi(val) != 0;
         else if (!strcmp(key, "preload_shaders")) g_settings.preload_shaders = atoi(val) != 0;
         else if (!strcmp(key, "texture_mods")) g_settings.texture_mods = atoi(val) != 0;
         else if (!strcmp(key, "dump_textures")) g_settings.dump_textures = atoi(val) != 0;
+        else if (!strcmp(key, "mods_format")) g_settings.mods_format = atoi(val);
         else if (!strcmp(key, "mods_order")) snprintf(g_settings.mods_order, sizeof g_settings.mods_order, "%s", val);
         else if (!strcmp(key, "mods_disabled")) snprintf(g_settings.mods_disabled, sizeof g_settings.mods_disabled, "%s", val);
         else if (!strcmp(key, "cheats_on")) snprintf(g_settings.cheats_on, sizeof g_settings.cheats_on, "%s", val);
@@ -281,6 +291,9 @@ void settings_load(void) {
             g_settings.stereo_screen = !(v >= STEREO_SCREEN_MIN) ? STEREO_SCREEN_MIN : v > STEREO_SCREEN_MAX ? STEREO_SCREEN_MAX : v;
         } else if (!strcmp(key, "stereo_swap")) g_settings.stereo_swap = atoi(val) != 0;
         else if (!strcmp(key, "scan_dash")) g_settings.scan_dash = atoi(val) != 0;
+        else if (!strcmp(key, "charge_at_once")) g_settings.charge_at_once = atoi(val) != 0;
+        else if (!strcmp(key, "costume")) snprintf(g_settings.costume, sizeof g_settings.costume, "%s", val);
+        else if (!strcmp(key, "original_doors")) g_settings.original_doors = atoi(val) != 0;
         else if (!strcmp(key, "scan_speed")) g_settings.scan_speed = settings_scan_speed(val);
         else if (!strcmp(key, "crosshair")) g_settings.crosshair = atoi(val) != 0;
         else if (!strcmp(key, "show_hud")) g_settings.show_hud = atoi(val) != 0;
@@ -418,9 +431,10 @@ void settings_load(void) {
     LOG("[settings] loaded %s\n", SETTINGS_FILE);
     log_settings(true);
     if (migrated) settings_save();
+    if (older) fclose(older), remove(OLD[0]);
 }
 
-// The settings as primerecomp.ini has them, written through put: to the file, or to a buffer (Out.s) for the log
+// The settings as reprimed.ini has them, written through put: to the file, or to a buffer (Out.s) for the log
 typedef struct { FILE *f; char *s; size_t n, cap; } Out;
 static void put(void *ctx, const char *fmt, ...) {
     Out *o = ctx;
@@ -435,7 +449,7 @@ static void put(void *ctx, const char *fmt, ...) {
 }
 
 static void write_settings(void *o) {
-    put(o, "# PrimeRecomp settings (edited from the in-game menu: F1, or L3+R3 on a controller)\n");
+    put(o, "# Reprimed settings (edited from the in-game menu: F1, or L3+R3 on a controller)\n");
     put(o, "aspect = %s\n", g_settings.aspect == ASPECT_ORIGINAL ? "original" : "unlocked");
     put(o, "hud = %s\n", g_settings.hud == HUD_MIDDLE ? "middle" : g_settings.hud == HUD_21_9 ? "21:9" : "edges");
     put(o, "pause = %s\n", g_settings.pause == PAUSE_MIDDLE ? "middle" : "fill");
@@ -450,10 +464,12 @@ static void write_settings(void *o) {
     put(o, "left_stick_straight = %d\n", g_settings.straight_deg);
     put(o, "movie_audio = %d\n", g_settings.movie_audio);
     put(o, "show_fps = %d\n", g_settings.show_fps);
-    put(o, "frame_rate = %d\n", g_settings.frame_rate);
+    if (g_settings.frame_rate == FRAME_RATE_DISPLAY) put(o, "frame_rate = display\n");
+    else put(o, "frame_rate = %d\n", g_settings.frame_rate);
     put(o, "vsync = %d\n", g_settings.vsync);
     put(o, "preload_shaders = %d\n", g_settings.preload_shaders);
     put(o, "texture_mods = %d\ndump_textures = %d\n", g_settings.texture_mods, g_settings.dump_textures);
+    put(o, "mods_format = %d\n", g_settings.mods_format);
     if (g_settings.mods_order[0]) put(o, "mods_order = %s\n", g_settings.mods_order);
     if (g_settings.mods_disabled[0]) put(o, "mods_disabled = %s\n", g_settings.mods_disabled);
     if (g_settings.cheats_on[0]) put(o, "cheats_on = %s\n", g_settings.cheats_on);
@@ -479,7 +495,8 @@ static void write_settings(void *o) {
     put(o, "stereo = %s\nstereo_depth = %d\nstereo_screen = %.2f\nstereo_swap = %d\n",
         g_settings.stereo == STEREO_HALF ? "half" : g_settings.stereo == STEREO_FULL ? "full" : "off", g_settings.stereo_depth,
         g_settings.stereo_screen, g_settings.stereo_swap);
-    put(o, "scan_dash = %d\n", g_settings.scan_dash);
+    put(o, "scan_dash = %d\ncharge_at_once = %d\n", g_settings.scan_dash, g_settings.charge_at_once);
+    put(o, "costume = %s\noriginal_doors = %d\n", g_settings.costume, g_settings.original_doors);
     if (g_settings.scan_speed == SCAN_INSTANT) put(o, "scan_speed = instant\n");
     else put(o, "scan_speed = %d\n", g_settings.scan_speed);
     put(o, "save_here_exact = %d\n", g_settings.save_here_exact);

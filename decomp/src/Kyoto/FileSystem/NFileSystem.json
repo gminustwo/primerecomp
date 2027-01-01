@@ -1,0 +1,15 @@
+{
+  "functions": {
+    "_ZL11StoreResultRKN9NGameFile7EResultEPv": [
+      "0x3730",
+      16
+    ]
+  },
+  "statics": {
+    "_ZL8sMounted": "0x2129aa8",
+    "_ZL9spManager": "0x2129ab0"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ]
+}

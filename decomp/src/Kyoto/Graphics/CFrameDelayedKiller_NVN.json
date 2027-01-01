@@ -1,0 +1,29 @@
+{
+  "statics": {
+    "_ZL6sState": "0x455d5b8"
+  },
+  "functions": {
+    "_ZN12_GLOBAL__N_16SOwnedaSEOS0_": ["0x10f99c", 736],
+    "_ZL10FlushFrameRN12_GLOBAL__N_16SFrameEb": [
+      "0x10fe30",
+      4760
+    ],
+    "_ZN12_GLOBAL__N_16SOwnedD2Ev": [
+      "0x10fc7c",
+      428
+    ]
+  },
+  "seconds": 8,
+  "dead": {
+    "_ZN23CFrameDelayedKiller_NVN21AddTextureDescriptorsEPKjj": [
+      ["0xcc", "0xd0", "the new room is more than the old one, which isn't negative: never 0 items"],
+      ["0x190", "0x1a4", "room for all new items was made at 5c to 174: count < room at every push_back"],
+      ["0x1f0", "0x2cc", "the same growth"]
+    ],
+    "_ZN23CFrameDelayedKiller_NVN21AddSamplerDescriptorsEPKjj": [
+      ["0xcc", "0xd0", "the new room is more than the old one, which isn't negative: never 0 items"],
+      ["0x190", "0x1a4", "room for all new items was made before: count < room at every push_back"],
+      ["0x1f0", "0x2cc", "the same growth"]
+    ]
+  }
+}

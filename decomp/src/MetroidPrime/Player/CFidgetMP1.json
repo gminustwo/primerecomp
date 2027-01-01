@@ -1,0 +1,7 @@
+{
+  "statics": {
+    "_ZL11sMinorDelay": "0x20e7b28",
+    "_ZL11sMajorDelay": "0x20e7b2c"
+  },
+  "flags": ["-mno-global-merge"]
+}

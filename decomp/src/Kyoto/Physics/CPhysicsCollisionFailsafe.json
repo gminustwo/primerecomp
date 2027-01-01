@@ -1,0 +1,8 @@
+{
+  "statics": {
+    "_ZZN25CPhysicsCollisionFailsafe19DoTunnelingFailsafeERK13CPhysicsWorldRK24CPhysicsSimulationObjectRK12CTransform4fS8_RS6_E8skMoving": "0x459c698",
+    "_ZGVZN25CPhysicsCollisionFailsafe19DoTunnelingFailsafeERK13CPhysicsWorldRK24CPhysicsSimulationObjectRK12CTransform4fS8_RS6_E8skMoving": "0x459c6a0",
+    "_ZGVZN25CPhysicsCollisionFailsafe19DoTunnelingFailsafeERK13CPhysicsWorldRK24CPhysicsSimulationObjectRK12CTransform4fS8_RS6_E13skStillFilter": "0x459c6a8",
+    "_ZZN25CPhysicsCollisionFailsafe19DoTunnelingFailsafeERK13CPhysicsWorldRK24CPhysicsSimulationObjectRK12CTransform4fS8_RS6_E13skStillFilter": "0x459c6b0"
+  }
+}

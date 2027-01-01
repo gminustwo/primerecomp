@@ -1,0 +1,41 @@
+{
+  "statics": {
+    "_ZZN23NMaterialDataView_Model17get_function_descEvE6skDesc": "0x4562b88",
+    "_ZGVZN23NMaterialDataView_Model17get_function_descEvE6skDesc": "0x4562b78",
+    "_ZTVN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialEEE": "0x2070970",
+    "_ZTVN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialE": "0x20709a0"
+  },
+  "flags": [
+    "-mno-global-merge"
+  ],
+  "functions": {
+    "_ZZN29SFeaturedMaterialFunctionDescIN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialEEC1ERK5CGuidENUlRKN16NMaterialArchive19SMaterialImportDescEE_8__invokeESA_": [
+      "0x195e60",
+      208
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialEE7releaseEv": [
+      "0x195f30",
+      8
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialEE7destroyEv": [
+      "0x195f38",
+      20
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialEED2Ev": [
+      "0x195f4c",
+      24
+    ],
+    "_ZN4rstl14rc_ptr_private28rc_ptr_emplace_control_blockIN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialEED0Ev": [
+      "0x195f64",
+      56
+    ],
+    "_ZN23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterialD0Ev": [
+      "0x195f9c",
+      36
+    ],
+    "_ZNK23NMaterialDataView_Model12_GLOBAL__N_117CDataViewMaterial23ApplyRedirectedMaterialER22CGraphicsDeviceContextRK15CMaterialParamsRKN15NMaterialFormat26CMaterialIdentifierRuntimeER17SMaterialDrawInfo": [
+      "0x195fc0",
+      8
+    ]
+  }
+}

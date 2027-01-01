@@ -1,0 +1,48 @@
+{
+  "functions": {
+    "_ZL18NewAdditionalValueRKN10NEvaluator14SAddVarAddressE": [
+      "0x278020",
+      380
+    ],
+    "_ZN12_GLOBAL__N_122CCopySharedPtrDataEval8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278cf0",
+      28
+    ],
+    "_ZN12_GLOBAL__N_110CMoverEval8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278cc0",
+      16
+    ],
+    "_ZN12_GLOBAL__N_115TAdditionalEvalI16CElementTypeRealfE8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278c1c",
+      28
+    ],
+    "_ZN12_GLOBAL__N_115TAdditionalEvalI20CElementTypeRotation11CQuaternionE8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278c74",
+      24
+    ],
+    "_ZN12_GLOBAL__N_115TAdditionalEvalI19CElementTypeTexture13SUVElementSetE8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278c90",
+      24
+    ],
+    "_ZN12_GLOBAL__N_115TAdditionalEvalI15CElementTypeIntiE8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278c00",
+      24
+    ],
+    "_ZN12_GLOBAL__N_115TAdditionalEvalI18CElementTypeVector9CVector3fE8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278c3c",
+      24
+    ],
+    "_ZN12_GLOBAL__N_112CComplexEval8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278cac",
+      16
+    ],
+    "_ZN12_GLOBAL__N_115TAdditionalEvalI17CElementTypeColor10CColor4f16E8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278c58",
+      24
+    ],
+    "_ZN12_GLOBAL__N_115TAdditionalEvalI42CElementTypeCustomMaterialTextureTransform9CVector4fE8EvaluateERKN10NEvaluator11CVarContextEiPf": [
+      "0x278cd4",
+      24
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "_ZNK18CParticleSceneNode17WriteSpriteCustomIN12_GLOBAL__N_113SSpriteWriterEEEvRKN9NParticle9CParticleERT_iRKNS_24SUpdateRenderDataContextE": ["0x2b44c0", 372],
+    "_ZNK18CParticleSceneNode11WriteSpriteIN12_GLOBAL__N_113SSpriteWriterEEEvRKN9NParticle9CParticleERT_iRKNS_24SUpdateRenderDataContextE": ["0x2b4634", 1420]
+  }
+}

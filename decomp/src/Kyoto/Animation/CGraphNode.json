@@ -1,0 +1,10 @@
+{
+  "flags": ["-mno-global-merge"],
+  "statics": {
+    "_ZL7sLastId": "0x20d76d0",
+    "_ZL14sStructureAnim": "0x20d76d8",
+    "_ZL15sStructureChild": "0x20d7570",
+    "_ZL14sStructurePair": "0x20d76e0",
+    "_ZL18sStructureSequence": "0x20d7580"
+  }
+}

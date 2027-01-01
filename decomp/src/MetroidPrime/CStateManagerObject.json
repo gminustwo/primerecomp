@@ -1,0 +1,40 @@
+{
+  "blocks": 200000,
+  "functions": {
+    "_ZN4rstl6detail15control_emplaceIN12_GLOBAL__N_113CGraveyardJobEED2Ev": [
+      "0xb0b394",
+      88
+    ],
+    "_ZN4rstl6detail15control_emplaceIN12_GLOBAL__N_113CGraveyardJobEED0Ev": [
+      "0xb0b3ec",
+      96
+    ],
+    "_ZN4rstl6detail15control_emplaceIN12_GLOBAL__N_113CGraveyardJobEE12destroy_dataEv": [
+      "0xb0b44c",
+      28
+    ],
+    "_ZN12_GLOBAL__N_113CGraveyardJobD2Ev": [
+      "0xb0b468",
+      108
+    ],
+    "_ZN12_GLOBAL__N_113CGraveyardJobD0Ev": [
+      "0xb0b4d4",
+      100
+    ],
+    "_ZN12_GLOBAL__N_113CGraveyardJob10PerformJobEv": [
+      "0xb0b538",
+      296
+    ]
+  },
+  "statics": {
+    "_ZL18skGraveyardPadding": "0x4599f90",
+    "_ZTVN4rstl6detail15control_emplaceIN12_GLOBAL__N_113CGraveyardJobEEE": "0x20d36d8",
+    "_ZTVN12_GLOBAL__N_113CGraveyardJobE": "0x20d3700"
+  },
+  "dead": {
+    "_ZN19CStateManagerObject23AddGameObjectSmallListsERKN4rstl6vectorINS0_8ncrc_ptrI20IGameObjectSmallListEENS0_17rmemory_allocatorEEE": [
+      ["0x31c", "0x320", "the lists were made right before (count 0): nothing to move over"],
+      ["0x36c", "0x4e8", "the lists were made right before (count 0): nothing to move over"]
+    ]
+  }
+}

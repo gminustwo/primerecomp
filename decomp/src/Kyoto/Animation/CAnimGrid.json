@@ -1,0 +1,7 @@
+{
+  "settled": {
+    "_ZNK9CAnimGrid14GetAvgMovementEP14CCoordsNoScaleRK5CChar": [
+      ["68>104", "a grid without points: both versions copy the first item of an empty array on the stack, whatever is there"]
+    ]
+  }
+}

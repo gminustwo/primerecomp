@@ -1,0 +1,18 @@
+{
+  "functions": {
+    "_ZNK12_GLOBAL__N_123CIsActiveChildPredicate7IsValidERK19CStateManagerObject15CValueVersionIdIjjtLj16ELj16EE": [
+      "0x8139a8",
+      168
+    ]
+  },
+  "dead": {
+    "_ZN11CRespawnGOC17OnAction_ResetFSMER13CStateManagerRK10CScriptMsg": [
+      ["0x28", "0x64", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0x74", "0x8c", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ],
+    "_ZN11CRespawnGOC23OnActivationStateChangeER13CStateManagerRK10CScriptMsg": [
+      ["0x94", "0xd0", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"],
+      ["0x104", "0x118", "the optional argument was made empty right before and is only read by the call: nothing in it to destroy"]
+    ]
+  }
+}
