@@ -1039,12 +1039,6 @@ static void tab_gameplay(void) {
                        "the game's own.", false))
             g_settings.scan_speed = speeds[i];
     }
-    opt_toggle("Charge at once", &g_settings.charge_at_once, false,  // (decomp/ CPlayerGunMP1::UpdateChargeState)
-               "With the Charge Beam, holding fire charges a shot right away, as in the GameCube game. The remaster fires a "
-               "short burst first. Tapping fire works as always.");
-    opt_toggle("Scan dash", &g_settings.scan_dash, false,  // (runtime/hle/cheats.c scan_dash_frame; discussion #174)
-               "Dash sideways off what you've locked on to with the Scan Visor, as in the GameCube game's first version: "
-               "lock on, hold left or right and jump. Let go of the lock-on during the dash to fly on.");
     opt_section("Cutscenes");
     opt_toggle("Skip any cutscene", &g_settings.skippable_cutscenes, false,
                "Every cutscene can be skipped, the first time too: press the game's A or + (Start) once it has played for "
@@ -1187,9 +1181,9 @@ static void open_mods_folder(void) {
 
 // Mods: emulator mods (runtime/mods.c - game files and cheat files made for Ryujinx / yuzu and the Switch, a folder
 // each in mods/: switched on and off, in order) and texture mods (runtime/nvn/vulkan/texmods.c)
-// Samus' suit colors (runtime/nvn/vulkan/suitmods.c): the Mods tab's first section, a mod built in
-static void suit_rows(void) {
-    opt_section("Suit");
+// Samus' suit colors (runtime/nvn/vulkan/suitmods.c): on the Costumes tab (costumes_ui.mm)
+void menu_suit_rows(void) {
+    opt_section("Suit colors");
     {   // runtime/nvn/vulkan/suitmods.c
         static const char *const styles[SUIT_STYLES] = {"Original", "Custom"};
         static const char *const where =
@@ -1200,7 +1194,7 @@ static void suit_rows(void) {
         char d[900];
         snprintf(d, sizeof d, "Samus' suit in other colors. Original: the game's. Custom: your own, below.%s%s",
                  g_settings.costume[0] ? "\n\nNot seen now: only the game's own suits change, not the costume "
-                                         "that is on (Costumes tab)." : "", where);
+                                         "she wears (above)." : "", where);
         opt_choice("Suit colors", &g_settings.suit_style, styles, SUIT_STYLES, SUIT_ORIGINAL, d, true);
         if (opt_button("Random colors",
                        "Picks a helmet, armor and body color at random (Custom, each one other than before) - press "
@@ -1228,10 +1222,11 @@ static void suit_rows(void) {
     }
 }
 
+void mods_store_rows(float scale);
 static void tab_mods(void) {
     if (ImGui::IsWindowAppearing()) mods_scan();  // (the folder as it is when the tab opens)
     opt_begin("##mods", ImGui::GetFontSize() / 34);
-    suit_rows();
+    mods_store_rows(ImGui::GetFontSize() / 34);  // (mods_ui.mm)
     opt_section("Emulator mods");
     static const char *how =
         "Mods made for the Switch emulators (Ryujinx, yuzu and its successors) or a modded Switch: game file mods from "
@@ -1240,7 +1235,7 @@ static void tab_mods(void) {
         "folder, or where an archive for the Switch's SD card has it (atmosphere\\contents\\010012101468C000\\romfs); "
         "PrimeRecomp finds it either way. Mods made for version 1.0.0 of Metroid Prime Remastered.";
     int n = mods_count(), move_from = -1, move_to = -1;  // (a move: after the rows - the row keeps its id, and the cursor)
-    if (!n) opt_action("No mods in the mods folder", "", how, false);
+    if (!n) opt_action("No mods in the mods folder", "", how);
     for (int i = 0; i < n; i++) {
         ModInfo m;
         if (!mods_info(i, &m)) break;
@@ -1269,7 +1264,7 @@ static void tab_mods(void) {
                  "used from the game's next start (Quit tab: Quit to Start Screen, then PLAY).",
                  parts);
         snprintf(value, sizeof value, "%d.", i + 1);  // (its place in the order, then its check box)
-        if (opt_check(m.name, m.on, value, d, false)) { mods_set_on(i, !m.on); settings_save(); }
+        if (opt_check(m.name, m.on, value, d)) { mods_set_on(i, !m.on); settings_save(); }
         if (ImGui::IsItemFocused()) {
             // (X and Y, as key_from_pad has them: GamepadFaceUp / R3. FaceUp is also ImGui's "activate" - it switched
             // the mod: the row's while it has the cursor)
@@ -1320,7 +1315,7 @@ static void cheat_files_section(void) {
              "when this tab opens; cheats run 12 times a second while you play.",
              atmo_cheats_file()[0] ? atmo_cheats_file() : "<build id>.txt");
     int n = atmo_cheats_count();
-    if (!n) { opt_action("No cheat files in the mods", "", how, false); return; }
+    if (!n) { opt_action("No cheat files in the mods", "", how); return; }
     for (int i = 0; i < n; i++) {
         AtmoCheat c;
         if (!atmo_cheat_info(i, &c)) break;
@@ -1329,22 +1324,22 @@ static void cheat_files_section(void) {
         switch (c.kind) {
         case ATMO_HEADING:
             opt_disable_next();
-            opt_action(label, "", how, false);
+            opt_action(label, "", how);
             continue;
         case ATMO_MASTER:
             snprintf(d, sizeof d, "From %s. A master cheat: always on, as on the Switch (the file's {...} entry).\n\n%s",
                      c.mod, how);
             opt_disable_next();
-            opt_action(label, "Always", d, false);
+            opt_action(label, "Always", d);
             continue;
         case ATMO_CODE: case ATMO_UNSUPPORTED:
             snprintf(d, sizeof d, "From %s. Can't run here: %s.\n\n%s", c.mod, c.note, how);
             opt_disable_next();
-            opt_action(label, "-", d, false);
+            opt_action(label, "-", d);
             continue;
         default:
             snprintf(d, sizeof d, "From %s.\n\n%s", c.mod, how);
-            if (opt_check(label, c.on, "", d, false)) { atmo_cheat_set(i, !c.on); settings_save(); }
+            if (opt_check(label, c.on, "", d)) { atmo_cheat_set(i, !c.on); settings_save(); }
         }
     }
 }
@@ -1511,8 +1506,8 @@ static void save_sync_rows(void) {
     snprintf(server, sizeof server, "%s, %s", st.server_device[0] ? st.server_device : "?", st.server_when);
     snprintf(desc, sizeof desc, "The newest save on the save server: the device that saved it, and when%s%s.",
              st.server_note[0] ? ". Where it was: " : "", st.server_note);
-    opt_action("This device", st.local_when, "This device's save, and when it last changed.", true);
-    opt_action("Server", server, desc, true);
+    opt_action("This device", st.local_when, "This device's save, and when it last changed.");
+    opt_action("Server", server, desc);
     const char *keep = "This device's save goes up to the save server, and the other devices get it at their next "
                        "start. The server keeps the other save in its history.";
     const char *use = st.booted ? "The server's save replaces this device's when the game next starts (Quit to Start "
@@ -1697,7 +1692,7 @@ static void sticks_section(void) {
     // (runtime/hle/input.c straight_snap)
     if (opt_int("Left stick straight ahead", &g_settings.straight_deg, 0, STRAIGHT_MAX, 1, 0, "%d degrees",
                 "The left stick pushed within this angle of straight forward or back counts as dead straight (the wedges in its "
-                "picture).\n\nFor the game's Classic controls and Legacy sticks, where pushing the stick sideways turns Samus: a "
+                "picture).\n\nFor the game's Classic controls and the Legacy Sticks mod, where pushing the stick sideways turns Samus: a "
                 "stick in a round gate is rarely pushed exactly straight, so she walks in curves. 8 to 10 degrees is about a "
                 "GameCube stick's notch.", "Off"))
         settings_save();
@@ -1941,26 +1936,9 @@ static void tab_input(void) {
     }
     opt_section("Controller sticks");
     sticks_section();
-    // (Flick stick and Legacy sticks: one or the other)
-    if (g_settings.legacy_sticks && !g_settings.flick_stick) opt_disable_next();
-    toggle("Flick stick", &g_settings.flick_stick, false,
-           "Push the right stick all the way out and Samus turns to face that way at once: up is ahead, right a quarter turn "
-           "right, down behind you. Keep it out and turn it round, and she turns with it. Let it back in to stop.\n\nLook up and "
-           "down with the gyro (Gyro aiming above, with the game's Hybrid or Pointer controls) or the mouse; the right stick no "
-           "longer does. In the Morph Ball and while locked on the stick works as before.\n\nNot together with Legacy sticks.");
-    // (runtime/hle/game.c legacy_frame; issue #68)
-    if (g_settings.flick_stick && !g_settings.legacy_sticks) opt_disable_next();
-    toggle("Legacy sticks", &g_settings.legacy_sticks, false,
-           "The left stick walks forward and back and turns Samus; the right stick looks up and down and strafes, as the Legacy "
-           "stick layout of many shooters.\n\nFor the game's Dual Stick controls (pause, Options -> Controls -> Control Scheme); "
-           "the other schemes keep the sticks as they are. In the Morph Ball, and while locked on (circling the target), the "
-           "left stick works as before.\n\nNot together with Flick stick.");
-    // (runtime/hle/input.c fill_state; issues #91, #112)
-    toggle("Swap map sticks", &g_settings.swap_map_sticks, false,
-           "On the map screen the left stick moves the map around and the right stick turns it, as the sticks move and look in "
-           "play. The game has them the other way round, and the map's prompts still show its own sticks.");
+    // (Flick Stick, Legacy Sticks and Swap Map Sticks: mods now, Mods tab - user 2026-12-31)
     static const char *const inv = "On the map screen the stick that turns the map turns it the other way: the left stick, or the "
-                                   "right one with Swap map sticks, and W A S D on the keyboard. Moving the map around stays as "
+                                   "right one with the Swap Map Sticks mod, and W A S D on the keyboard. Moving the map around stays as "
                                    "it is.";
     toggle("Invert map left and right", &g_settings.invert_map_x, false, inv);
     toggle("Invert map up and down", &g_settings.invert_map_y, false, inv);
@@ -2136,14 +2114,15 @@ static const char *menu_face_name(int label) {
     return label == BIND_A ? "A" : label == BIND_B ? "B" : "X";
 }
 
-// A button's name on a cut-corner cap, around c; its width
+const char *g_menu_x_does;  // what X (Del) does to the row selected, for this frame's bottom bar (mods_ui.mm)
+
+// A button's name in a small outline, around c; its width
 static float key_cap_width(const char *text, float px) { return fmaxf(ImGui::GetFont()->CalcTextSizeA(px, FLT_MAX, 0, text).x + px * 0.95f, px * 1.75f); }
 static void key_cap(ImDrawList *dl, ImVec2 c, const char *text, float px, float k, bool lit) {
     float w = key_cap_width(text, px), h = px * 1.42f, tw = ImGui::GetFont()->CalcTextSizeA(px, FLT_MAX, 0, text).x;
     ImVec2 a(c.x - w * 0.5f, c.y - h * 0.5f), b(c.x + w * 0.5f, c.y + h * 0.5f);
-    theme::chamfer_fill(dl, a, b, h * 0.26f, theme::u32(lit ? theme::mp_fill_hot : theme::mp_fill));
-    if (lit) theme::chamfer_glow(dl, a, b, h * 0.26f, theme::mp_bright, 2.0f * k, k);
-    else theme::chamfer_line(dl, a, b, h * 0.26f, theme::u32(theme::mp_line), 1.6f * k);
+    if (lit) dl->AddRectFilled(a, b, theme::u32(theme::mp_line, 0.55f), 6 * k);
+    dl->AddRect(a, b, theme::u32(lit ? theme::mp_bright : theme::mp_line, lit ? 1 : 0.6f), 6 * k, 0, 1.6f * k);
     dl->AddText(ImGui::GetFont(), px, ImVec2(c.x - tw * 0.5f, c.y - px * 0.5f), theme::u32(lit ? theme::mp_text : theme::mp_bright), text);
 }
 
@@ -2151,15 +2130,10 @@ static void key_cap(ImDrawList *dl, ImVec2 c, const char *text, float px, float 
 static void menu_backdrop(const MenuFrame &f, float k) {
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(f.a, f.b, theme::u32(theme::mp_bg));
-    theme::dot_grid(dl, ImVec2(f.a.x, f.bar), ImVec2(f.b.x, f.foot), 26 * k, theme::u32(theme::mp_line, 0.07f));
-    ImU32 hi = IM_COL32(74, 28, 8, 245), lo = IM_COL32(22, 9, 4, 245);
-    dl->AddRectFilledMultiColor(f.a, ImVec2(f.b.x, f.bar), hi, hi, lo, lo);
-    dl->AddRectFilledMultiColor(ImVec2(f.a.x, f.foot), f.b, lo, lo, hi, hi);
-    for (float y : {f.bar, f.foot}) {  // (glowing edges, as the pause screens' frames)
-        for (int i = 3; i >= 1; i--)
-            dl->AddLine(ImVec2(f.a.x, y), ImVec2(f.b.x, y), theme::u32(theme::mp_line, 0.08f), (2 + i * 3.0f) * k);
-        dl->AddLine(ImVec2(f.a.x, y), ImVec2(f.b.x, y), theme::u32(theme::mp_line, 0.9f), 2 * k);
-    }
+    dl->AddRectFilled(f.a, ImVec2(f.b.x, f.bar), IM_COL32(26, 11, 4, 215));
+    dl->AddRectFilled(ImVec2(f.a.x, f.foot), f.b, IM_COL32(26, 11, 4, 215));
+    dl->AddLine(ImVec2(f.a.x, f.bar), ImVec2(f.b.x, f.bar), theme::u32(theme::mp_line, 0.75f), 1.6f * k);
+    dl->AddLine(ImVec2(f.a.x, f.foot), ImVec2(f.b.x, f.foot), theme::u32(theme::mp_line, 0.35f), 1.2f * k);
 }
 
 // The bottom bar: what the buttons do (the mouse can press Close), and the version at its right end. True: Close.
@@ -2175,7 +2149,7 @@ static bool menu_footer(const MenuFrame &f, float k, bool in_game, bool can_clos
     const struct { const char *cap, *what; bool close, on; } hints[] = {
         {pad ? "D-pad" : "Arrows", "Move, change", false, true},
         {pad ? menu_face_name(BIND_A) : "Enter", "Select", false, true},
-        {pad ? menu_face_name(BIND_X) : "Del", "Default", false, binds},
+        {pad ? menu_face_name(BIND_X) : "Del", binds ? "Default" : g_menu_x_does, false, binds || g_menu_x_does},
         {pad ? menu_face_name(BIND_B) : "Esc", in_game ? "Close" : "Back", true, can_close},
     };
     for (auto &h : hints) {
@@ -2246,8 +2220,8 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), const
                          (ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown) || ImGui::IsKeyPressed(ImGuiKey_GamepadLStickDown) ||
                           ImGui::IsKeyPressed(ImGuiKey_DownArrow));
     opt_focus_first(down_from_tab);
-    // the tabs as the pause screens' buttons (style_init leaves ImGui's own tab shapes clear): cut-corner boxes drawn
-    // under the labels - a second draw channel for the labels, the shapes put in the first as each tab is laid out
+    // the tabs: their names with a | between, the open one bright with a line under it (as Twin Snakes' menu; style_init
+    // leaves ImGui's own tab shapes clear) - a second draw channel for the labels, what's under them in the first
     ImDrawList *tdl = ImGui::GetWindowDrawList();
     ImDrawListSplitter tsplit;
     tsplit.Split(tdl, 2);
@@ -2304,6 +2278,9 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), const
             // ImGui's outline (it sits 4 px outside the tab and the tab bar's clipping could cut its top off on macOS)
             // (focused_tab: from the frame before - colors go in before the tab is drawn)
             bool lit = focused_tab == t.id && ImGui::GetCurrentContext()->NavCursorVisible;
+            static int hot_tab = -99;  // (the mouse's, from the frame before)
+            ImGui::PushStyleColor(ImGuiCol_Text, t.id == g_tab ? theme::mp_bright : lit || hot_tab == t.id ? theme::mp_text
+                                                                                 : ImVec4(0.86f, 0.74f, 0.60f, 1));
             ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0, 0, 0, 0));
             if (lit) {  // (ImGui's own tab clear: the shape drawn below shows it lit)
                 ImGui::PushStyleColor(ImGuiCol_Tab, ImVec4(0, 0, 0, 0));
@@ -2314,7 +2291,7 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), const
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(tab_pad, ImGui::GetStyle().FramePadding.y));
             bool open = ImGui::BeginTabItem(lbl, NULL, f);
             ImGui::PopStyleVar();  // (the tab's own size only, not its page's controls)
-            ImGui::PopStyleColor(lit ? 3 : 1);
+            ImGui::PopStyleColor(lit ? 4 : 2);
             if (focus_here) {  // the controller's cursor starts on this tab (SetKeyboardFocusHere skips tabs: no tab stop)
                 ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
                 ImGui::SetNavCursorVisible(true);
@@ -2322,18 +2299,21 @@ static void tabs_body(float scale, bool in_game, void (*prelaunch)(float), const
                 if (++g_focus_frames >= 4) g_focus_tab = -99, g_focus_frames = 0;
                 else g_focus_tab = t.id;
             }
-            {   // its shape: dim orange-brown; the open page's lit, with a glowing outline; the cursor's (controller /
-                // keyboard focus) or the mouse's a little lit
+            {
                 ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-                a.x += 2 * scale, b.x -= 2 * scale, b.y -= 3 * scale;
-                bool hot = lit || ImGui::IsItemHovered();
-                float cut = (b.y - a.y) * 0.32f;
-                ImVec4 fill = open ? theme::mp_fill_hot : hot ? ImVec4(0.46f, 0.18f, 0.05f, 0.88f) : theme::mp_fill;
-                if (!t.on) fill.w *= 0.45f;
+                if (ImGui::IsItemHovered()) hot_tab = t.id;
+                else if (hot_tab == t.id) hot_tab = -99;
                 tsplit.SetCurrentChannel(tdl, 0);
-                theme::chamfer_fill(tdl, a, b, cut, theme::u32(fill));
-                if (open || lit) theme::chamfer_glow(tdl, a, b, cut, theme::mp_bright, 2.0f * scale, scale, open ? 1 : 0.6f);
-                else theme::chamfer_line(tdl, a, b, cut, theme::u32(theme::mp_line, t.on ? 0.6f : 0.25f), 1.2f * scale);
+                if (k) {  // (between it and the one before)
+                    float x = a.x - ImGui::GetStyle().ItemInnerSpacing.x * 0.5f, h = b.y - a.y;
+                    tdl->AddLine(ImVec2(x, a.y + h * 0.24f), ImVec2(x, b.y - h * 0.24f), theme::u32(theme::mp_line, 0.5f), fmaxf(1, 1.8f * scale));
+                }
+                ImVec2 q(a.x + 3 * scale, fr.a.y), r(b.x - 3 * scale, fr.bar - 1 * scale);
+                if (open) {
+                    ImU32 on = theme::u32(theme::mp_line, 0.34f), none = theme::u32(theme::mp_line, 0);
+                    tdl->AddRectFilledMultiColor(q, r, none, none, on, on);
+                }
+                if (open || lit) tdl->AddRectFilled(ImVec2(q.x, r.y - 4 * scale), r, theme::u32(theme::mp_bright, open ? 1 : 0.4f));
                 tsplit.SetCurrentChannel(tdl, 1);
             }
             if (ImGui::IsItemFocused()) focused_tab = t.id;
@@ -2381,6 +2361,7 @@ static bool menu_screen(float scale, bool in_game, void (*prelaunch)(float)) {
     MenuFrame f = menu_frame(scale);
     menu_backdrop(f, scale);
     bool close = menu_footer(f, scale, in_game, true, g_tab == 8);
+    g_menu_x_does = NULL;
     tabs_body(scale, in_game, prelaunch, f);
     return close;
 }

@@ -1,5 +1,5 @@
-// Settings pages in two panes (runtime/ui/option_rows.mm): option rows on the left - an uppercase label, the value on
-// the right (brighter when it isn't the default) - and the selected (controller) or hovered (mouse) row's description on
+// Settings pages in two panes (runtime/ui/option_rows.mm): option rows on the left - plain lines, the label, the value on
+// the right (brighter when it isn't the default), the selected one lit - and the selected (controller) or hovered (mouse) row's description on
 // the right, instead of tooltips. A / click changes a row (toggle / next value), left / right step it.
 //
 //   opt_begin("##gameplay", scale);
@@ -23,12 +23,11 @@ bool opt_int(const char *label, int *v, int lo, int hi, int step, int def, const
 bool opt_button(const char *label, const char *desc);
 // one of a set of choices (a ring on the right, filled when selected); true when chosen
 bool opt_radio(const char *label, bool selected, const char *desc);
-// an action / item row with a value on the right (upper: the label in capitals, as option rows; false: as written,
-// e.g. a file name); true when activated
-bool opt_action(const char *label, const char *value, const char *desc, bool upper = true);
+// an action / item row with a value on the right (none: an arrow); true when activated
+bool opt_action(const char *label, const char *value, const char *desc);
 // an on / off item (a mod, a cheat file's entry): a check box on the right, the value (if any) before it; true when
 // activated (the caller flips it)
-bool opt_check(const char *label, bool on, const char *value, const char *desc, bool upper = true);
+bool opt_check(const char *label, bool on, const char *value, const char *desc);
 // a control's binding: its name, what it does, and two cells (the controller's, the keyboard's) picked with left / right or
 // the mouse. Returns 1 / 2: that cell chosen (A / click), -1 / -2: back to its default (X / Delete / right-click), else 0.
 struct OptCell {
@@ -53,9 +52,10 @@ bool opt_text_editing(const char *label);
 // name: the panel's heading; hovered / focused (by the controller or the keyboard): how to draw it
 bool opt_item(const char *id, const char *name, const char *desc, ImVec2 size, bool *hovered, bool *focused);
 // a picture under the row just drawn's description (when that description is the one shown): draw paints it at `at`
-// within w x h and returns the height it used. ud: the caller's (kept past this frame: static)
+// within w x h and returns the height it used. ud: the caller's (kept past this frame: static). over: between the name
+// and the description instead, in at most the upper half of the panel
 typedef float (*OptDescDraw)(ImDrawList *dl, ImVec2 at, float w, float h, void *ud);
-void opt_desc_picture(OptDescDraw draw, void *ud);
+void opt_desc_picture(OptDescDraw draw, void *ud, bool over = false);
 // the next row is shown greyed out and can't be changed (e.g. not used with the current choice above)
 void opt_disable_next(void);
 // rows after this sit one step in (+1) or back out (-1): options that belong to the row above

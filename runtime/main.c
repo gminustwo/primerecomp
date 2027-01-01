@@ -154,6 +154,7 @@ static bool boot(const char *root) {
     }
     loader_load(exefs);
     { extern void settings_load(void); settings_load(); }
+    { extern void store_scan(void); store_scan(); }  // (the port's own mods: runtime/modstore.c)
     {   // the game's memory layout (Graphics tab "Game memory"): from this start on (runtime/kernel.c)
         extern void kernel_set_memory_layout(int gb);
         kernel_set_memory_layout(g_settings.game_memory);

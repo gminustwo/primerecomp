@@ -379,36 +379,6 @@
       "defaults": {"mouse_flick_jump": "0"}
     },
     {
-      "id": "flick_stick",
-      "label": "Flick stick",
-      "group": "Controls",
-      "choices": [
-        {"label": "Off", "set": {"flick_stick": "0"}},
-        {"label": "On", "set": {"flick_stick": "1"}}
-      ],
-      "defaults": {"flick_stick": "0"}
-    },
-    {
-      "id": "legacy_sticks",
-      "label": "Legacy sticks",
-      "group": "Controls",
-      "choices": [
-        {"label": "Off", "set": {"legacy_sticks": "0"}},
-        {"label": "On", "set": {"legacy_sticks": "1"}}
-      ],
-      "defaults": {"legacy_sticks": "0"}
-    },
-    {
-      "id": "swap_map_sticks",
-      "label": "Swap map sticks",
-      "group": "Controls",
-      "choices": [
-        {"label": "Off", "set": {"swap_map_sticks": "0"}},
-        {"label": "On", "set": {"swap_map_sticks": "1"}}
-      ],
-      "defaults": {"swap_map_sticks": "0"}
-    },
-    {
       "id": "face_buttons",
       "label": "Face buttons",
       "group": "Controls",
@@ -511,16 +481,6 @@
         {"label": "On", "set": {"skippable_cutscenes": "1"}}
       ],
       "defaults": {"skippable_cutscenes": "0"}
-    },
-    {
-      "id": "charge_at_once",
-      "label": "Charge at once",
-      "group": "Gameplay",
-      "choices": [
-        {"label": "Off", "set": {"charge_at_once": "0"}},
-        {"label": "On", "set": {"charge_at_once": "1"}}
-      ],
-      "defaults": {"charge_at_once": "0"}
     },
     {
       "id": "discord_status",

@@ -1611,8 +1611,8 @@ static void prelaunch_tab(float sc) {
         fprintf(stderr, "[launcher] opening the Discord invite\n");
         SDL_OpenURL(DISCORD_INVITE);
     }
-    if (opt_action("Buy Me a Coffee", "", "Opens the project's Buy Me a Coffee page in your browser, to support it.")) {
-        fprintf(stderr, "[launcher] opening Buy Me a Coffee\n");
+    if (opt_action("Support this project", "", "Opens the project's support page (Buy Me a Coffee) in your browser.")) {
+        fprintf(stderr, "[launcher] opening the support page\n");
         SDL_OpenURL(SUPPORT_URL);
     }
     opt_section("About");
@@ -2496,13 +2496,13 @@ extern "C" void launcher_run(const char *root) {
                     opt_section("Your copy of the game");
                     if (busy) opt_disable_next();
                     std::string folder_v = src_pkg ? "Choose..." : src_v, pkg_v = src_pkg ? src_v : "Choose...";
-                    if (opt_action("Game files folder", folder_v.c_str(), src_d.c_str(), true))
+                    if (opt_action("Game files folder", folder_v.c_str(), src_d.c_str()))
                         SDL_ShowOpenFolderDialog(picked, NULL, win, NULL, false);
                     check_left_of_value(folder_v);
                     first_row();
                     if (busy) opt_disable_next();
                     static const SDL_DialogFileFilter nup_filter[] = {{"Switch game package (.nup)", "nup"}};
-                    if (opt_action("Game package (.nup)", pkg_v.c_str(), pkg_d.c_str(), true))
+                    if (opt_action("Game package (.nup)", pkg_v.c_str(), pkg_d.c_str()))
                         SDL_ShowOpenFileDialog(picked, NULL, win, nup_filter, 1, NULL, false);
                     check_left_of_value(pkg_v);
                     opt_section("Set up");
@@ -2515,7 +2515,7 @@ extern "C" void launcher_run(const char *root) {
                     if (busy || (src.empty() && g_earlier.empty() &&
                                  (!check_copied_files(g_root).empty() || status == FILES_INCOMPLETE)))
                         opt_disable_next();
-                    if (opt_action("Set up game files", busy ? "Working..." : "", ex_d.c_str(), true)) {
+                    if (opt_action("Set up game files", busy ? "Working..." : "", ex_d.c_str())) {
                         pthread_mutex_lock(&g_lock);
                         g_busy = true;
                         pthread_mutex_unlock(&g_lock);
@@ -2534,11 +2534,11 @@ extern "C" void launcher_run(const char *root) {
                     if (!g_confirm_delete) {
                         if (opt_action("Delete game files", gb, "Frees the space PrimeRecomp's copy of the game files takes. "
                                        "Saves and settings are kept, and your own game files aren't touched: you can "
-                                       "set the game files up again from them.", true))
+                                       "set the game files up again from them."))
                             g_confirm_delete = true;
                         first_row();
                     } else {
-                        if (opt_action("Yes, delete them", gb, "Deletes the extracted game files now.", true)) {
+                        if (opt_action("Yes, delete them", gb, "Deletes the extracted game files now.")) {
                             bool ok = rt_remove_game_files(g_root.c_str());
                             status = check_game_files(g_root);
                             if (ok) set_job("Game files deleted.");
@@ -2547,7 +2547,7 @@ extern "C" void launcher_run(const char *root) {
                             if (!status.empty()) bg_close(), g_bg = 0, g_title = false;
                             g_confirm_delete = false, files_gb = -1;
                         }
-                        if (opt_action("Cancel", "", "Keeps the game files.", true)) g_confirm_delete = false;
+                        if (opt_action("Cancel", "", "Keeps the game files.")) g_confirm_delete = false;
                     }
                 }
                 if (!job_line.empty()) {  // the current step / result

@@ -259,6 +259,7 @@ void settings_load(void) {
         else if (!strcmp(key, "preload_shaders")) g_settings.preload_shaders = atoi(val) != 0;
         else if (!strcmp(key, "texture_mods")) g_settings.texture_mods = atoi(val) != 0;
         else if (!strcmp(key, "dump_textures")) g_settings.dump_textures = atoi(val) != 0;
+        else if (!strcmp(key, "mods_format")) g_settings.mods_format = atoi(val);
         else if (!strcmp(key, "mods_order")) snprintf(g_settings.mods_order, sizeof g_settings.mods_order, "%s", val);
         else if (!strcmp(key, "mods_disabled")) snprintf(g_settings.mods_disabled, sizeof g_settings.mods_disabled, "%s", val);
         else if (!strcmp(key, "cheats_on")) snprintf(g_settings.cheats_on, sizeof g_settings.cheats_on, "%s", val);
@@ -458,6 +459,7 @@ static void write_settings(void *o) {
     put(o, "vsync = %d\n", g_settings.vsync);
     put(o, "preload_shaders = %d\n", g_settings.preload_shaders);
     put(o, "texture_mods = %d\ndump_textures = %d\n", g_settings.texture_mods, g_settings.dump_textures);
+    put(o, "mods_format = %d\n", g_settings.mods_format);
     if (g_settings.mods_order[0]) put(o, "mods_order = %s\n", g_settings.mods_order);
     if (g_settings.mods_disabled[0]) put(o, "mods_disabled = %s\n", g_settings.mods_disabled);
     if (g_settings.cheats_on[0]) put(o, "cheats_on = %s\n", g_settings.cheats_on);

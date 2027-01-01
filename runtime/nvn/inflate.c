@@ -8,3 +8,8 @@ uint8_t *rt_inflate(const void *src, size_t n, size_t *out) {
     *out = 0;
     return tinfl_decompress_mem_to_heap(src, n, out, TINFL_FLAG_PARSE_ZLIB_HEADER);
 }
+
+uint8_t *rt_inflate_raw(const void *src, size_t n, size_t *out) {
+    *out = 0;
+    return tinfl_decompress_mem_to_heap(src, n, out, 0);
+}

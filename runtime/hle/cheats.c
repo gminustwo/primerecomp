@@ -520,7 +520,7 @@ static void scan_frame(void) {
     seen = since;
 }
 
-// ---- Scan dash (Gameplay tab, g_settings.scan_dash; discussion #174)
+// ---- Scan dash (a mod: runtime/modstore.c, g_settings.scan_dash; discussion #174)
 // Locked on to an enemy, a jump with the stick held sideways is a dash (CPlayerMP1::ComputeDash). The GameCube game's
 // first version let it start from a scan target too; from then on, and here, SidewaysDashAllowed refuses with the Scan
 // Visor on. A dash that's begun isn't asked about the visor again, so with the option on it's begun here, as the jump
