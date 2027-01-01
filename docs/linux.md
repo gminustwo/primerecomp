@@ -106,6 +106,9 @@ Then from the repo root:
     make -j         # -> build/primerecomp and the game code library build/primegame.so
     make decomp     # after a change in decomp/, then make -j again
 
+The game's source needs clang 20 or newer. Ubuntu 24.04's `clang` is 18: there, install `clang-20 lld-20` too and give
+`DECOMP_CLANG=clang-20 DECOMP_LLD=ld.lld-20` to `make gen` and `make decomp`.
+
 Run `./build/primerecomp` from the repo root: with `extracted/` in the starting folder it uses that folder for
 everything (dev mode) instead of `~/.local/share/primerecomp`.
 

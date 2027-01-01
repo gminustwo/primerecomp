@@ -53,6 +53,14 @@ def current(obj, stamp):
         return False
 
 
+def known(clang, flags):
+    """the flags without -fno-lifetime-dse for a clang too old to know it (up to 20 at least): those always keep a destructor's
+    writes, which is what the flag asks of the newer ones"""
+    f = '-fno-lifetime-dse'
+    r = subprocess.run([clang, f, '-fsyntax-only', '-x', 'c', os.devnull], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return [x for x in flags if x != f or not r.returncode]
+
+
 def build(job):
     unit, conf, out, clang = job
     obj = os.path.join(out, object_name(unit))
@@ -84,6 +92,7 @@ def main():
     a = ap.parse_args()
     a.clang = shutil.which(a.clang) or a.clang
     os.makedirs(a.out, exist_ok=True)
+    COMMON[:] = known(a.clang, COMMON)
     todo = units(a.only)
     if not a.only:  # units that are gone
         want = {object_name(u) for u, _ in todo}
