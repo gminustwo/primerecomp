@@ -154,7 +154,12 @@ static bool boot(const char *root) {
     }
     loader_load(exefs);
     { extern void settings_load(void); settings_load(); }
-    { extern void store_scan(void); store_scan(); }  // (the port's own mods: runtime/modstore.c)
+    {   // (the mods page's mods - runtime/modstore.c - and the texture files of mods/ as they are for this start)
+        extern void store_scan(void), texmods_rescan(void), store_started(void);
+        store_scan();
+        texmods_rescan();
+        store_started();
+    }
     {   // the game's memory layout (Graphics tab "Game memory"): from this start on (runtime/kernel.c)
         extern void kernel_set_memory_layout(int gb);
         kernel_set_memory_layout(g_settings.game_memory);

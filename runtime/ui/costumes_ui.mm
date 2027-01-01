@@ -20,6 +20,7 @@ extern "C" {
 #include "../rt.h"
 #include "../settings.h"
 #include "../mods.h"
+#include "../modstore.h"
 uint64_t vk_imgui_picture(const uint8_t *const *level, int levels, int w, int h);  // runtime/nvn/vulkan/imgui_glue.cpp
 void vk_imgui_pictures_drop(const uint64_t *id, int n, bool wait);
 }
@@ -492,7 +493,7 @@ static void disc_rows(float s, bool in_game) {
 bool costumes_restart_rows(void) {
     static bool ask, ask_moved, asked_before;  // "Restart the game now" asks first
     if (ImGui::IsWindowAppearing()) ask = false;
-    if (!costumes_pending()) { ask = false; return false; }
+    if (!costumes_pending() && !store_pending()) { ask = false; return false; }
     opt_section("Used from the game's next start");
     const char *why =
         "Starts the game again, back at its title screen, with what you chose here.\n\nProgress since "

@@ -1,5 +1,5 @@
-// The menu's Mods page, its first half: the port's own mods (runtime/modstore.c) - those that are here, and those to get
-// from the mods site. (Emulator and texture mods: menu.mm tab_mods.)
+// The menu's Mods page, its first half: the mods site's mods (runtime/modstore.c) - those that are here, and those to get
+// from it. (Emulator mods, and texture files put into the mods folder by hand: menu.mm tab_mods.)
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdio.h>
@@ -20,7 +20,7 @@ bool menu_uses_pad(void);              // menu.mm
 extern const char *g_menu_x_does;      // (the same) what X does to the row selected: in the bar at the bottom
 bool costumes_restart_rows(void);      // costumes_ui.mm
 
-static StoreMod g_shown[16];  // (the picture beside the rows is drawn after them: kept)
+static StoreMod g_shown[64];  // (the picture beside the rows is drawn after them: kept)
 static float mod_picture(ImDrawList *dl, ImVec2 at, float w, float h, void *ud) {
     const StoreMod &m = *(const StoreMod *)ud;
     float pw = fminf(w, h * 16 / 9), ph = pw * 9 / 16;
@@ -35,7 +35,8 @@ static float mod_picture(ImDrawList *dl, ImVec2 at, float w, float h, void *ud) 
 }
 
 static const char *kind_name(const char *kind) {
-    return !strcmp(kind, "controls") ? "Controls" : !strcmp(kind, "gameplay") ? "Gameplay" : !strcmp(kind, "look") ? "Look" : "";
+    return !strcmp(kind, "controls") ? "Controls" : !strcmp(kind, "gameplay") ? "Gameplay" : !strcmp(kind, "look") ? "Look" :
+           !strcmp(kind, "textures") ? "Textures" : "";
 }
 
 static std::string about(const StoreMod &m) {
@@ -52,9 +53,10 @@ void mods_store_rows(float s) {
     costumes_job(&job);
     bool doors = costumes_have_doors();
     std::string remove;
+    static char sure[sizeof m.id];  // (a mod with textures asks first: that deletes files)
+    if (ImGui::IsWindowAppearing()) sure[0] = 0;
     auto picture = [&] {
-        static_assert(sizeof g_shown / sizeof *g_shown >= 16, "");
-        StoreMod &k = g_shown[pic++ % 16];
+        StoreMod &k = g_shown[pic++ % (sizeof g_shown / sizeof *g_shown)];
         k = m;
         opt_desc_picture(mod_picture, &k, true);
     };
@@ -76,7 +78,10 @@ void mods_store_rows(float s) {
             snprintf(value, sizeof value, "Made on a PC");
             d += "\n\nThe doors can't be made on this device: copy the costumes folder from a PC.";
         }
-        if (!menu_uses_pad()) d += "\n\nDelete or right-click: remove it.";
+        if (m.textures) d += "\n\nIts textures come and go with the game's next start.";
+        bool asked = !strcmp(sure, m.id);
+        if (asked) snprintf(value, sizeof value, "Again: remove");
+        if (!menu_uses_pad()) d += m.textures ? "\n\nDelete or right-click, twice: remove it, with its files." : "\n\nDelete or right-click: remove it.";
         bool pressed = opt_check(m.name, m.on && !needs, value, d.c_str());
         bool del = ImGui::IsItemClicked(ImGuiMouseButton_Right);
         if (ImGui::IsItemFocused()) {
@@ -86,7 +91,9 @@ void mods_store_rows(float s) {
             del |= ImGui::IsKeyPressed(ImGuiKey_Delete, false);
         }
         picture();
-        if (del) remove = m.id;
+        if (asked && (pressed || (!ImGui::IsItemFocused() && !ImGui::IsItemHovered()))) sure[0] = 0;
+        if (del && m.textures && !asked) snprintf(sure, sizeof sure, "%s", m.id);
+        else if (del) remove = m.id, sure[0] = 0;
         else if (pressed && needs) {
             if (costumes_can_add() && !job.running) store_set_on(m.id, true), settings_save(), costumes_ask_disc(false);
         } else if (pressed) store_set_on(m.id, !m.on), settings_save();
@@ -105,8 +112,10 @@ void mods_store_rows(float s) {
         char size[32] = "";
         if (m.size) snprintf(size, sizeof size, m.size >= 104858 ? "%.1f MB" : "%.0f KB", m.size >= 104858 ? m.size / 1048576.0 : fmax(1, m.size / 1024.0));
         d += m.newer ? "\n\nThe site has a newer version than the one you have." : m.size ? std::string("\n\nA download of ") + size + "." : "\n\nComes with the program.";
+        char busy[32];
+        snprintf(busy, sizeof busy, m.size >= 1048576 ? "Downloading: %d%%" : "Downloading...", (int)(fminf(m.got, 1) * 100));
         if (m.busy) opt_disable_next();
-        if (opt_action(m.name, m.busy ? "Downloading..." : m.newer ? "Update" : m.size ? "Download" : "Install", d.c_str())) store_get(m.id);
+        if (opt_action(m.name, m.busy ? busy : m.newer ? "Update" : m.size ? "Download" : "Install", d.c_str())) store_get(m.id);
         picture();
     }
     if (!left && !store_looking()) ImGui::TextColored(theme::mp_text_dim, "You have them all.");

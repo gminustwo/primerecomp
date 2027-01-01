@@ -127,6 +127,7 @@ typedef struct {
     int mods_format;     // the port's own mods (runtime/modstore.c): 0 until the settings they replaced were taken over
     char mods_order[2048];     // emulator mods (runtime/mods.c): their folder names, highest priority first, '|' between
     char mods_disabled[2048];  // ... and those switched off, '|' between (a mod in neither: on, below the ordered ones)
+    char store_mods_off[2048]; // the mods page's mods that are textures (runtime/modstore.c): the ids of those switched off, '|' between
     char cheats_on[4096];      // the mods' Atmosphere cheats switched on (runtime/hle/atmocheats.c): "<mod>/<cheat>", '|'
     bool hdr;            // HDR output when the display takes it (runtime/nvn/vulkan/hdr.c): the game's highlights
                          // past paper white, up to hdr_peak
