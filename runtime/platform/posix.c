@@ -47,7 +47,7 @@ void posix_log_to_file(void) {
         if (*c == '/') { *c = 0; mkdir(dir, 0755); *c = '/'; }
     mkdir(dir, 0755);
     snprintf(g_log_path, sizeof g_log_path, "%s/reprimed.log", dir);
-    bool append = getenv("LASRECOMP_LOG_APPEND") != NULL;
+    bool append = getenv("REPRIMED_LOG_APPEND") != NULL;
     if (!append) {
         char prev[1024];
         snprintf(prev, sizeof prev, "%s/reprimed.previous.log", dir);
@@ -59,7 +59,7 @@ void posix_log_to_file(void) {
     }
     if (!freopen(g_log_path, append ? "a" : "w", stderr)) { g_log_path[0] = 0; return; }
     dup2(STDERR_FILENO, STDOUT_FILENO);
-    setenv("LASRECOMP_LOG_APPEND", "1", 1);
+    setenv("REPRIMED_LOG_APPEND", "1", 1);
 }
 
 // Fatal error without a terminal: the last FATAL / signal line of the log in a message box rather than vanishing

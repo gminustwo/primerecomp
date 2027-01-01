@@ -297,7 +297,7 @@ static void log_to_file_without_console(void) {
         if (slash) slash[1] = 0;
     }
     snprintf(g_log_path, sizeof g_log_path, "%sreprimed.log", exe);
-    bool append = getenv("LASRECOMP_LOG_APPEND") != NULL;
+    bool append = getenv("REPRIMED_LOG_APPEND") != NULL;
     if (!append) {  // the run before this one stays readable (started straight from Steam: no .bat rotates it)
         char prev[MAX_PATH], old[MAX_PATH];
         snprintf(prev, sizeof prev, "%sreprimed.previous.log", exe);
@@ -312,7 +312,7 @@ static void log_to_file_without_console(void) {
     if (!freopen(g_log_path, append ? "ab" : "wb", stderr)) { g_log_path[0] = 0; return; }
     setvbuf(stderr, NULL, _IONBF, 0);
     _dup2(_fileno(stderr), _fileno(stdout));
-    _putenv("LASRECOMP_LOG_APPEND=1");
+    _putenv("REPRIMED_LOG_APPEND=1");
 }
 
 // The recompiled game code is built for x86-64-v3 (Makefile GENARCH: AVX2, FMA, BMI2), or for x86-64-v2 on a CPU

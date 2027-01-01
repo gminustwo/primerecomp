@@ -362,11 +362,6 @@ instead, where others can upvote them; if someone asked already, upvote theirs.
 The decompilations of Metroid Prime and Metroid Prime 2: Echoes (GameCube) by
 [PrimeDecomp](https://github.com/PrimeDecomp) and its contributors were a guide for the code Remastered shares with them.
 
-### LAS Recomp
-
-Reprimed is a fork of [LAS Recomp](https://github.com/peiikai/LASRecomp) (MIT), starting from upstream commit
-`b846e72`. LAS Recomp's full history is in its own repository.
-
 ## Legal
 
 Reprimed is a fan project. It is not affiliated with, endorsed by or sponsored by Nintendo or Retro Studios.
@@ -375,8 +370,7 @@ not in this repository and not in release builds. You must provide your own lega
 
 ## License
 
-Reprimed's code - LAS Recomp's code and the changes made for Metroid Prime Remastered - is open source under the
-[MIT License](LICENSE) (copyright Peiikai, and the Reprimed contributors for their changes). It covers the port, not the
+Reprimed's code is open source under the [MIT License](LICENSE), which names its copyright holders. It covers the port, not the
 decompiled game code in [`decomp/`](decomp): that game is Nintendo's and Retro Studios'. Third-party
 components keep their own licenses: Dear ImGui (MIT), Vulkan Memory Allocator (MIT), SMAA (MIT), AMD FSR 1 (MIT),
 AMD's FSR API headers (MIT), SPIRV-Cross (Apache 2.0; the Windows release's OpenGL renderer), AMD's FSR 3 / 4 runtime in the Windows release (AMD's license, binary form only:
