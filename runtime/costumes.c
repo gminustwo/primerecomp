@@ -30,6 +30,7 @@
 #include "platform.h"
 #include "rt.h"
 #include "settings.h"
+#include "ui/file_picker.h"
 
 #define DIR_NAME "costumes"
 #define PACKAGE "costume.pak.patch"
@@ -485,12 +486,9 @@ static void *add_thread(void *path) {
     return NULL;
 }
 
-static void SDLCALL picked(void *ud, const char *const *files, int filter) {  // (on any thread)
-    (void)ud, (void)filter;
-    if (!files) LOG("[costumes] no file dialog: %s\n", SDL_GetError());
-    if (!files || !files[0]) return;
+static void picked(const char *path) {  // (on any thread)
     pthread_t t;
-    if (!pthread_create(&t, NULL, add_thread, strdup(files[0]))) pthread_detach(t);  // (it may wait a moment)
+    if (!pthread_create(&t, NULL, add_thread, strdup(path))) pthread_detach(t);  // (it may wait a moment)
 }
 
 void costumes_window_requests(void *win) {
@@ -499,12 +497,11 @@ void costumes_window_requests(void *win) {
     g_ask = 0;
     const char *test = getenv("LARECOMP_COSTUME_PICK");  // (test) as if chosen
     if (test && *test) {
-        const char *const files[] = {test, NULL};
-        picked(NULL, files, 0);
+        picked(test);
         return;
     }
-    static const SDL_DialogFileFilter images[] = {
-        {"Metroid Prime games (iso, gcm, ciso, rvz, wia, nup)", "iso;gcm;ciso;rvz;wia;nup"}};
-    if (ask == 1) SDL_ShowOpenFileDialog(picked, NULL, win, images, 1, NULL, false);
-    else SDL_ShowOpenFolderDialog(picked, NULL, win, NULL, false);
+    if (ask == 1)
+        file_pick(win, "Choose a Metroid Prime game", "Metroid Prime games (iso, gcm, ciso, rvz, wia, nup)",
+                  "iso;gcm;ciso;rvz;wia;nup", picked);
+    else file_pick(win, "Choose an extracted Metroid Prime game", NULL, NULL, picked);
 }
