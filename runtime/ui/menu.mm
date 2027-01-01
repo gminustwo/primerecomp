@@ -617,6 +617,8 @@ extern "C" void renderer_frame_times(float out[3]);  // runtime/nvn/vulkan/exec.
 extern "C" void output_scale_render_size(double *w, double *h);
 extern "C" uint64_t g_heap_max;  // runtime/kernel.c: the game's largest heap this run
 
+extern "C" double game_display_rate(void);  // runtime/hle/game.c: the display's refresh rate (0: not known)
+
 // Display: the window, the frame rate, wide screens and HDR (Graphics: how the game image is rendered and scaled)
 static void tab_display(void) {
     float scale = ImGui::GetFontSize() / 34;
@@ -634,17 +636,21 @@ static void tab_display(void) {
                "the moment it's done - a little less input lag, but tearing (a line across the image where two "
                "frames meet).");
     {
-        static const char *const rates[] = {"30", "60 (original)", "90", "120", "144", "240"};
-        static const int values[] = {30, 60, 90, 120, 144, 240};
-        int i = 1;
-        for (int k = 0; k < 6; k++) if (g_settings.frame_rate == values[k]) i = k;
-        if (opt_choice("Frame rate", &i, rates, 6, 1,
-                       "Frames per second. 60 is the game's own rate. 90, 120, 144 and 240 also run the game's "
-                       "simulation 1.5 to 4 times as often, so motion is smoother; game speed stays the same. 90: for "
-                       "90 Hz and 180 Hz screens - a Steam Deck OLED's - and machines that can't hold 120. 144 and "
-                       "240: for 144 Hz and 240 Hz screens; they need a fast CPU. 30: for slower machines and the "
-                       "Steam Deck - a steady 30 at full game speed.\n\nPick one your screen's "
-                       "refresh rate is a multiple of (with V-Sync on, 90 on a 60 or 144 Hz screen judders).\n\nWhen "
+        static char match[40];
+        double hz = game_display_rate();
+        if (hz > 1) snprintf(match, sizeof match, "Match display (%.0f)", hz);
+        else snprintf(match, sizeof match, "Match display");
+        static const char *const rates[] = {match, "30", "60 (original)", "90", "120", "144", "240"};
+        static const int values[] = {FRAME_RATE_DISPLAY, 30, 60, 90, 120, 144, 240};
+        int i = 2;
+        for (int k = 0; k < 7; k++) if (g_settings.frame_rate == values[k]) i = k;
+        if (opt_choice("Frame rate", &i, rates, 7, 2,
+                       "Frames per second; the game's speed is the same at every one.\n\nMatch display: as many as your "
+                       "monitor or TV shows, whatever its refresh rate, and it follows when that changes. If your machine "
+                       "doesn't get that far, each frame moves the game on by exactly the time it took - ideal for G-Sync, "
+                       "FreeSync and VRR screens.\n\n60 is the game's own rate. The higher ones fix the rate: pick one your "
+                       "screen's refresh rate is a multiple of (with V-Sync on, 90 on a 60 or 144 Hz screen judders). 30: for "
+                       "slower machines and the Steam Deck - a steady 30.\n\nWhen "
                        "your machine can't keep up, the game still runs at full speed (down to 20 fps), only less "
                        "smoothly.", false))
             g_settings.frame_rate = values[i];

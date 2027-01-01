@@ -253,7 +253,7 @@ void settings_load(void) {
         else if (!strcmp(key, "show_fps")) g_settings.show_fps = atoi(val) != 0;
         else if (!strcmp(key, "frame_rate")) {
             int r = atoi(val);
-            g_settings.frame_rate = r == 240 || r == 144 || r == 120 || r == 90 || r == 30 ? r : r == 0 ? 120 : 60;  // (0: Uncapped, gone since 2026-10-27)
+            g_settings.frame_rate = r == 240 || r == 144 || r == 120 || r == 90 || r == 30 ? r : r == 0 ? FRAME_RATE_DISPLAY : 60;
         }
         else if (!strcmp(key, "vsync")) g_settings.vsync = atoi(val) != 0;
         else if (!strcmp(key, "preload_shaders")) g_settings.preload_shaders = atoi(val) != 0;
@@ -453,7 +453,8 @@ static void write_settings(void *o) {
     put(o, "left_stick_straight = %d\n", g_settings.straight_deg);
     put(o, "movie_audio = %d\n", g_settings.movie_audio);
     put(o, "show_fps = %d\n", g_settings.show_fps);
-    put(o, "frame_rate = %d\n", g_settings.frame_rate);
+    if (g_settings.frame_rate == FRAME_RATE_DISPLAY) put(o, "frame_rate = display\n");
+    else put(o, "frame_rate = %d\n", g_settings.frame_rate);
     put(o, "vsync = %d\n", g_settings.vsync);
     put(o, "preload_shaders = %d\n", g_settings.preload_shaders);
     put(o, "texture_mods = %d\ndump_textures = %d\n", g_settings.texture_mods, g_settings.dump_textures);

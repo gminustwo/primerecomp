@@ -1,4 +1,5 @@
 #include "MetroidPrime/HUD/NGuiReticlesMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Kyoto/Math/CMath.hpp"
 #include "Kyoto/Math/CMatrix4f.hpp"
@@ -140,7 +141,7 @@ bool SUpdateData::Update(float dt, const CStateManager& mgr) {
   if (player.GetAimingCursor().ShowOffScreen(mgr)) {
     mShowOffScreen = true;
     mOffScreenTime += dt;
-    ++mOffScreenFrames;
+    mOffScreenFrames += PORT_SIXTIETHS;
     if (mOffScreenTime > kOffScreenPeriod) {
       mOffScreenTime -= kOffScreenPeriod;
     }

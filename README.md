@@ -60,8 +60,9 @@ screen).
 - Any screen shape filled, without stretching: ultrawide (21:9, 32:9) shows more of the world to the sides, 16:10 (the
   Steam Deck), 3:2 and 4:3 more above and below, the HUD out at the screen's edges (or a 21:9 frame's, or the 16:9 middle);
   adjustable field of view, and the arm cannon's apart from it (it keeps its size at a wide view)
-- 30, 60, 90, 120, 144 or 240 frames per second - the game's simulation runs that often too, with menus, map and
-  HUD animations at their own speed - at full game speed even when the frame rate drops; V-Sync on or off
+- As many frames per second as your monitor or TV shows, whatever its refresh rate (F1 menu, Display tab: Frame rate -
+  Match display), or a fixed 30, 60, 90, 120, 144 or 240 - the game's simulation runs that often too, with menus, map
+  and HUD animations at their own speed - at full game speed even when the frame rate drops; V-Sync on or off
 - Model detail: things far away keep their full detail (F1 menu, Graphics tab: Model detail - High swaps models for
   their simpler versions at twice the distance, Highest never does)
 - Vulkan, or OpenGL 4.5 on Windows for graphics cards and drivers without Vulkan (F1 menu, Graphics tab: Graphics API;

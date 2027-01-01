@@ -1,4 +1,5 @@
 #include "MetroidPrime/Player/CPlayerMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Collision/CCollidableAABox.hpp"
 #include "Collision/CCollidableObject.hpp"
@@ -2637,8 +2638,10 @@ void CPlayerMP1::ProcessInput(const CFinalInput& input, CStateManager& mgr) {
           const float left = GetAnalogInput(mgr, input, NControlCommands::kC_StrafeLeft);
           const float forward = GetAnalogInput(mgr, input, NControlCommands::kC_Forward);
           const float backward = GetAnalogInput(mgr, input, NControlCommands::kC_Backward);
-          mPlayerStuckTracker->AddState(state, GetTranslation(), GetVelocityWR(mgr),
-                                        CVector2f(right - left, forward - backward));
+          if (PORT_SIXTIETHS != 0) { // (it compares the last third of a second: 20 steps of 1/60 s)
+            mPlayerStuckTracker->AddState(state, GetTranslation(), GetVelocityWR(mgr),
+                                          CVector2f(right - left, forward - backward));
+          }
         }
       }
 

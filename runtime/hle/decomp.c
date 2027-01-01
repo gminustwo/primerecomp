@@ -23,8 +23,8 @@ static __uint128_t bits(float f) {
 HLE_FUNC("reprimed_time_step", port_time_step) { c->v[0] = (__uint128_t)rt_sim_step_bits(0); }
 
 HLE_FUNC("reprimed_frame_time", port_frame_time) {
-    extern float rt_frame_step(float elapsed);
-    c->v[0] = bits(rt_frame_step(f32(c->v[0])));
+    extern float rt_frame_step(float elapsed, float left);
+    c->v[0] = bits(rt_frame_step(f32(c->v[0]), f32(c->v[1])));
 }
 
 HLE_FUNC("reprimed_begin_tick", port_begin_tick) {
@@ -38,6 +38,11 @@ HLE_FUNC("reprimed_begin_tick", port_begin_tick) {
 HLE_FUNC("reprimed_per_tick", port_per_tick) {
     if (rt_sim_step_bits(0) == 0x3c888889u) return;  // (1/60 s: the game's own, to the bit)
     c->v[0] = bits(f32(c->v[0]) * (f32(rt_sim_step_bits(0)) * 60.0f));
+}
+
+HLE_FUNC("reprimed_sixtieths", port_sixtieths) {
+    extern int rt_sixtieths(void);
+    c->x[0] = (uint64_t)rt_sixtieths();
 }
 
 HLE_FUNC("reprimed_begin_frame", port_begin_frame) {

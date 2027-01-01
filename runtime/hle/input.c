@@ -1193,10 +1193,20 @@ void input_frame(uint64_t frame) {
         // (the same script at any frame rate: LARECOMP_INPUT_CLOCK=60 at 120 fps)
         static int hz = -1;
         static uint64_t t0;
-        if (hz < 0) hz = getenv("LARECOMP_INPUT_CLOCK") ? atoi(getenv("LARECOMP_INPUT_CLOCK")) : 0;
+        // LARECOMP_INPUT_CLOCK=play: 1/60 s, and 3000 is the moment Samus first moves, by the game's own clock from there
+        // (the same walk however long the loading took)
+        static bool play;
+        extern uint64_t game_play_ns(void);
+        if (hz < 0) {
+            const char *e = getenv("LARECOMP_INPUT_CLOCK");
+            play = e && !strcmp(e, "play");
+            hz = play ? 60 : e ? atoi(e) : 0;
+        }
         if (hz > 0) {
             if (!t0) t0 = plat_now_ns();
             frame = (plat_now_ns() - t0) * hz / 1000000000ull;
+            uint64_t ns = play ? game_play_ns() : 0;
+            if (play) frame = ns ? 3000 + ns * 60 / 1000000000ull : frame < 2999 ? frame : 2999;
         }
     }
     static const char *const names[] = {"A", "B", "X", "Y", "LSTICK", "RSTICK", "L", "R", "ZL", "ZR", "PLUS",

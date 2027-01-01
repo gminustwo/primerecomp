@@ -494,8 +494,9 @@ void report_setup_text(char *buf, size_t n) {
     const char *up = g_settings.dlss ? "DLSS" : g_settings.upscaler == UPSCALE_FSR4 ? "FSR 4" :
                      g_settings.upscaler == UPSCALE_FSR3 ? "FSR 3" : "none";
     int sf = g_settings.scale_filter >= 0 && g_settings.scale_filter < FILTER_COUNT ? g_settings.scale_filter : 0;
-    str_printf(&b, "; %d FPS, V-Sync %s, HDR %s, upscaler %s, scaling filter %s, sharpening %d%%, model detail %s",
-               g_settings.frame_rate, g_settings.vsync ? "on" : "off", g_settings.hdr ? "on" : "off", up,
+    extern int game_frame_rate(void);
+    str_printf(&b, "; %d FPS%s, V-Sync %s, HDR %s, upscaler %s, scaling filter %s, sharpening %d%%, model detail %s",
+               game_frame_rate(), g_settings.frame_rate == FRAME_RATE_DISPLAY ? " (match display)" : "", g_settings.vsync ? "on" : "off", g_settings.hdr ? "on" : "off", up,
                g_filter_names[sf], g_settings.sharpness,
                g_settings.model_detail == DETAIL_HIGHEST ? "highest" : g_settings.model_detail == DETAIL_HIGH ? "high" : "original");
     int mods = mods_count(), tex = texmods_count();

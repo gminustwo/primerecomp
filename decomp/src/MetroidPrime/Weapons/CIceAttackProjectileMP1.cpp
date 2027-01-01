@@ -1,4 +1,5 @@
 #include "MetroidPrime/Weapons/CIceAttackProjectileMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Collision/CMaterialFilterMP1.hpp"
 #include "Collision/CPassAllCollisionFilter.hpp"
@@ -356,8 +357,8 @@ void CIceAttackProjectileMP1::Think(float dt, CStateManager& mgr) {
         mMovingSound.SetNull();
       }
     }
-    ++mFrameCount;
-    if (mFrameCount % 4 == 0 && hasFloor) {
+    mFrameCount += PORT_SIXTIETHS;
+    if (PORT_SIXTIETHS != 0 && mFrameCount % 4 == 0 && hasFloor) {
       CreateTrailObject(mgr, floorResult.GetPlane().GetNormal(), dt);
     }
   }

@@ -813,6 +813,9 @@ static bool present_unwatched(void) {
     return hidden || (window && (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)));
 }
 
+static _Atomic bool g_fifo;  // the swapchain in use waits for the display's refresh (present_mode)
+bool renderer_waits_for_display(void) { return g_fifo; }
+
 static VkPresentModeKHR present_mode(void) {
     // V-Sync on (Video tab, the default): FIFO, the display's own V-Sync - each frame waits for a refresh. It used to
     // be MAILBOX (the game paces itself: game.c game_pace_present), which NVIDIA's driver doesn't take for V-Sync: on a
@@ -840,6 +843,7 @@ static VkPresentModeKHR present_mode(void) {
     bool has_want = false, has_then = false;
     for (uint32_t i = 0; i < n; i++) has_want |= m[i] == want, has_then |= m[i] == then;
     VkPresentModeKHR got = has_want ? want : has_then ? then : VK_PRESENT_MODE_FIFO_KHR;
+    g_fifo = got == VK_PRESENT_MODE_FIFO_KHR;
     static int logged = -1;  // (the log says which and why, and the display's refresh rate: tearing / judder reports)
     static const char *logged_why;
     if ((int)got != logged || why != logged_why) {
@@ -1435,6 +1439,20 @@ static void stop_at_close(void) {  // (the render thread, holding nothing)
     for (;;) SDL_Delay(1000);
 }
 
+// The refresh rate of the display the window is on, for "Frame rate: Match display" (runtime/hle/game.c): looked up once a
+// second, which catches a window moved to another display, a mode changed in the system's settings and a TV that wakes up
+// at another rate alike. (The UI thread: SDL's display functions belong to it.)
+void display_rate_update(SDL_Window *w) {  // (the start screen's loop too: runtime/ui/launcher.mm)
+    extern void game_set_display_rate(float hz);
+    static uint64_t next;
+    uint64_t now = SDL_GetTicksNS();
+    if (!w || now < next) return;
+    next = now + 1000000000ull;
+    const SDL_DisplayMode *dm = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(w));
+    if (dm) game_set_display_rate(dm->refresh_rate_denominator ? (float)dm->refresh_rate_numerator / (float)dm->refresh_rate_denominator
+                                                               : dm->refresh_rate);
+}
+
 static void close_game(void) {
     g_closing = 1;
     for (int i = 0; i < 100 && g_closing != 2; i++) SDL_Delay(5);  // (half a second at most: it may be stuck itself)
@@ -1713,6 +1731,7 @@ int ui_run(void) {
             if (menu_handle_event(&e)) continue;
             input_handle_event(&e);
         } while (++nev < 256 && SDL_PollEvent(&e));
+        display_rate_update(window);
         uint64_t t2 = SDL_GetTicksNS();
         extern void input_rumble_pump(void);
         input_rumble_pump();

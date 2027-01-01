@@ -9,6 +9,7 @@ enum { HUD_EDGES = 0, HUD_21_9 = 1, HUD_MIDDLE = 2 };
 // The pause screens (map, inventory, log book, options) in a window wider than 16:9 (runtime/nvn/vulkan/exec.c
 // pause_fill): stretched across it, or in the middle 16:9
 enum { PAUSE_FILL = 0, PAUSE_MIDDLE = 1 };
+enum { FRAME_RATE_DISPLAY = 0 };  // (frame_rate; "display" in the settings file)
 enum { RES_MATCH = 0, /* 1..8: LAS's 1x..8x, now RES_FIXED */ RES_DYNAMIC = 9, RES_Q75 = 10, RES_Q25 = 11, RES_Q50 = 12,
        RES_FIXED = 13 /* g_settings.res_lines lines */, RES_Q150 = 14, RES_Q200 = 15 /* supersampling */ };
 // (11 was 67% of the display: "67%" in the settings file now loads as RES_Q75)
@@ -113,8 +114,8 @@ typedef struct {
                          // 0 off): walking straight in the Classic scheme, where sideways turns (issue #59)
     bool movie_audio;
     bool show_fps;
-    int frame_rate;      // frames per second: 60 (the Switch's), 90, 120, 144 or 240 (the simulation too) or 30 (two 60 Hz steps a
-                         // frame)
+    int frame_rate;      // frames per second: 60 (the Switch's), 90, 120, 144 or 240 (the simulation too), 30 (two 60 Hz steps a
+                         // frame) or FRAME_RATE_DISPLAY (as many as the display shows)
                          // (runtime/hle/game.c); LARECOMP_FPS overrides it
     bool vsync;          // no tearing (runtime/nvn/vulkan/device.c present_mode)
     int renderer;        // RENDERER_*: the graphics API, from the next start (device.c choose_api; Auto: Vulkan where it

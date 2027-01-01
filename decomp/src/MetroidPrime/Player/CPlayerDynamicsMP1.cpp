@@ -170,7 +170,7 @@ void CPlayerMP1::UpdateBombJumpStuff(CStateManager& mgr) {
   } else if (mBombJumpCount > 1) {
     SetBallJump(false);
   }
-  if (--mBombJumpCheckDelayFrames > 0) {
+  if ((mBombJumpCheckDelayFrames -= PORT_SIXTIETHS) > 0) {
     return;
   }
   CVector3f flatVelocity = GetVelocityWR(mgr);

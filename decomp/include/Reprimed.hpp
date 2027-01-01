@@ -15,13 +15,16 @@ class CObjectId;
 extern "C" {
 // One step of the simulation in seconds: 1/60, less from 90 frames a second on.
 float reprimed_time_step();
-// The time a frame adds to the simulation, from the time that was measured: up to a few steps, so that a slow frame
-// doesn't slow the game down, and steady ones snapped to whole steps.
-float reprimed_frame_time(float elapsed);
+// The time a frame simulates, from the time that was measured and what was left from the frame before: up to a few steps,
+// so that a slow frame doesn't slow the game down, and steady ones snapped to whole steps. Sets the length of its steps.
+float reprimed_frame_time(float elapsed, float left);
 // A step begins; returns its length.
 float reprimed_begin_tick();
 // What the game takes per step where it means per 1/60 s, for the step in use.
 float reprimed_per_tick(float amount);
+// How many sixtieths of a second end with this step, for what the game counts in steps: 1, or now and then 0 when the
+// steps are shorter.
+int reprimed_sixtieths();
 // Each frame of play: before the game's own work, with the player, with the current area.
 void reprimed_begin_frame(CStateManager* mgr);
 void reprimed_player_frame(void* player, CStateManager* mgr);
@@ -41,6 +44,8 @@ CHealthInfoMP1* reprimed_player_hit(CHealthInfoMP1* health);
 }
 
 #define PORT_TIME_STEP reprimed_time_step()
+#define PORT_SIXTIETHS reprimed_sixtieths()
+#define PORT_PER_TICK(amount) reprimed_per_tick(amount)
 // A table of the game that the port reads: its address under a name the port can look up.
 #define PORT_TABLE(name, table)                                                                    \
   extern "C" {                                                                                     \
@@ -51,6 +56,8 @@ CHealthInfoMP1* reprimed_player_hit(CHealthInfoMP1* health);
 #else
 
 #define PORT_TIME_STEP (1.f / 60.f)
+#define PORT_SIXTIETHS 1
+#define PORT_PER_TICK(amount) (amount)
 #define PORT_TABLE(name, table)
 
 #endif

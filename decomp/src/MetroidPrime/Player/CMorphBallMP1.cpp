@@ -1,4 +1,5 @@
 #include "MetroidPrime/Player/CMorphBallMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Collision/CCollidableSphere.hpp"
 #include "Collision/CCollisionInfoList.hpp"
@@ -1418,7 +1419,7 @@ void CMorphBallMP1::UpdateMorphBallSound(const CStateManager& mgr, float dt) {
     }
     mSlowRollFrames = 0;
   } else if (!(mRollSfx == CAudioHandle::NullHandle())) {
-    ++mSlowRollFrames;
+    mSlowRollFrames += PORT_SIXTIETHS;
     if (uint(mSlowRollFrames) > 4) {
       mRollSfx.Stop();
       mRollSfx.SetNull();
@@ -2462,7 +2463,7 @@ void CMorphBallMP1::UpdateEffects(float dt, CStateManager& mgr) {
     }
   }
 
-  if (mWallSparkFrameCountdown > 0 && --mWallSparkFrameCountdown == 0 && mWallSparkEffect.get() != nullptr) {
+  if (mWallSparkFrameCountdown > 0 && (mWallSparkFrameCountdown -= PORT_SIXTIETHS) == 0 && mWallSparkEffect.get() != nullptr) {
     mWallSparkEffect->Stop(NScriptEffect::kSB_Reset);
   }
   if (mWallSparkEffect.get() != nullptr) {

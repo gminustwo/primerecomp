@@ -1,4 +1,5 @@
 #include "MetroidPrime/Enemies/CWallCrawlerSwarmMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Collision/CMaterialFilterMP1.hpp"
 #include "Collision/CMaterialListMP1.hpp"
@@ -1185,7 +1186,7 @@ void CWallCrawlerSwarmMP1::Think(float dt, CStateManager& mgr) {
       for (auto it = mBoids.begin(); it != mBoids.end() && launched < mMaxLaunches; ++it) {
         if (it->mActive && close_enough(it->mTimeToDie, 0.f) && !it->mLaunched &&
             (it->GetTranslation() - target).MagSquared() < 18.f * 18.f &&
-            Area()->Random().Float() <= 0.02f) {
+            Area()->Random().Float() <= PORT_PER_TICK(0.02f)) {
           const CVector3f pos = it->GetTranslation();
           const float distance = (target - pos).Magnitude();
           if (!gameLogic.RayStaticIntersection(pos, (target - pos) / distance, distance, skSolidFilter)
@@ -1307,7 +1308,7 @@ void CWallCrawlerSwarmMP1::UpdateBoid(CStateManager& mgr, CWallCrawlerSurfaceIte
                                                    : CPhysicsActorMP1::kGravityAccel;
       boid.mVelocity += gravity * CVector3f(0.f, -1.f, 0.f) * dt;
       if (boid.mRemainingLaunchNotOnSurfaceFrames != 0) {
-        boid.mRemainingLaunchNotOnSurfaceFrames--;
+        boid.mRemainingLaunchNotOnSurfaceFrames -= PORT_SIXTIETHS;
       }
       if (mFlavor == kWCT_Scarab && boid.mVelocity.IsNormalizable()) {
         boid.mTransform = LookAt(boid.GetTransform().GetColumn(1), -boid.mVelocity.AsNormalized(),

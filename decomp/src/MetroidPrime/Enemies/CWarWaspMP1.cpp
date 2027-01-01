@@ -1,4 +1,5 @@
 #include "MetroidPrime/Enemies/CWarWaspMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Collision/CCollidableObject.hpp"
 #include "Collision/CCollidableSphere.hpp"
@@ -1171,9 +1172,9 @@ bool CWarWaspMP1::SteerToDeactivatePos(CStateManager& mgr, EStateMsg msg, float 
     PassSolids(*this, mgr);
     CQuaternion targetRot = CQuaternion::Multiply(
         mInitialRot, CQuaternion::YawRotation(CRelAngle::FromRadians(CMath::skPi)));
-    CVector3f pos = CVector3f::Lerp(GetTranslation(), mLatestLeashPosition, 0.1f);
+    CVector3f pos = CVector3f::Lerp(GetTranslation(), mLatestLeashPosition, PORT_PER_TICK(0.1f));
     CQuaternion rot =
-        CQuaternion::SlerpLocal(CQuaternion::FromMatrix(GetTransform()), targetRot, 0.1f);
+        CQuaternion::SlerpLocal(CQuaternion::FromMatrix(GetTransform()), targetRot, PORT_PER_TICK(0.1f));
     SetTranslation(pos);
     SetTransform((rot.BuildNormalized()).BuildTransform4f(GetTranslation()));
     return false;

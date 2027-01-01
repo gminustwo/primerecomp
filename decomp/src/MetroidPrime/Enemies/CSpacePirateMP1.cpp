@@ -1,4 +1,5 @@
 #include "MetroidPrime/Enemies/CSpacePirateMP1.hpp"
+#include "Reprimed.hpp"
 
 #include "Kyoto/Animation/CSpacePirateGridAim.hpp"
 #include "Kyoto/Physics/CPhysicsObject.hpp"
@@ -2646,6 +2647,11 @@ bool CSpacePirateMP1::ShouldFrenzy(CStateManager& mgr) {
   if (reset) {
     mFrenzyFrames = Area()->Random().RangeI(2, 4);
   }
+#ifdef REPRIMED
+  if (PORT_SIXTIETHS == 0) {
+    return mFrenzyFrames > 0;
+  }
+#endif
   return --mFrenzyFrames >= 0;
 }
 

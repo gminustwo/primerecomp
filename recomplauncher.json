@@ -67,10 +67,13 @@
       "label": "Frame rate",
       "group": "Video",
       "choices": [
+        {"label": "Match display", "set": {"frame_rate": "display"}},
         {"label": "30 fps", "set": {"frame_rate": "30"}},
         {"label": "60 fps (original)", "set": {"frame_rate": "60"}},
         {"label": "90 fps", "set": {"frame_rate": "90"}},
-        {"label": "120 fps", "set": {"frame_rate": "120"}}
+        {"label": "120 fps", "set": {"frame_rate": "120"}},
+        {"label": "144 fps", "set": {"frame_rate": "144"}},
+        {"label": "240 fps", "set": {"frame_rate": "240"}}
       ],
       "defaults": {"frame_rate": "60"}
     },

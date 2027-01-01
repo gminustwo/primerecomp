@@ -27,6 +27,7 @@
 #include "imgui_impl_vulkan.h"
 #include "imgui_impl_sdl3.h"
 
+extern "C" void display_rate_update(SDL_Window *w);  // runtime/nvn/vulkan/device.c: for "Frame rate: Match display"
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -2088,6 +2089,7 @@ extern "C" void launcher_run(const char *root) {
             // one frame per refresh of the window's display: the swapchain presents without waiting (mailbox, for the
             // game's own pacing: device.c), so the start screen alone would draw as fast as the GPU goes
             static uint64_t next_frame;
+            display_rate_update(win);
             const SDL_DisplayMode *dm = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
             uint64_t period = (uint64_t)(1e9 / (dm && dm->refresh_rate > 1 ? dm->refresh_rate : 60.0f)), now = plat_now_ns();
             bool on_time = next_frame > now && next_frame - now <= period;  // (else late, or the rate changed: start over)

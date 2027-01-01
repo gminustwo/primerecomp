@@ -45,7 +45,7 @@ void CGameArchitectureSupport::Update(float* seconds) {
   const float elapsed = CStopwatch::ToSeconds(CStopwatch::Now() - mFrameWatch.GetStart());
   mFrameWatch.Reset();
 #ifdef REPRIMED
-  mTimeToSimulate += reprimed_frame_time(elapsed);
+  mTimeToSimulate = reprimed_frame_time(elapsed, mTimeToSimulate);
 #else
   // The game would rather run slower than do several steps in a frame.
   mTimeToSimulate += skTimeStep - elapsed >= 0.f ? elapsed : skTimeStep;
