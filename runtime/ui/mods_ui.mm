@@ -103,7 +103,7 @@ static bool card(Cards &g, const char *id, const StoreMod &m, int on, const char
     snprintf(c.picture, sizeof c.picture, "%s", m.picture);
     c.stamp = m.stamp;
     ImVec2 q(b.x, a.y + ph);
-    if (!costume_picture(c, dl, a, q, lit || on ? 1 : 0.5f, cut)) {  // (none yet)
+    if (!costume_picture(c, dl, a, q, lit || on ? 1 : 0.65f, cut)) {  // (none yet)
         theme::dot_grid(dl, ImVec2(a.x + cut, a.y + cut * 0.5f), q, 18 * s, theme::u32(theme::mp_line, 0.14f));
         line_fit(dl, (a.x + b.x) * 0.5f, a.y + ph * 0.5f - fs * 0.45f, fs * 0.9f, g.w - 2 * PAD * s, theme::u32(theme::mp_text_dim), m.name);
     }
