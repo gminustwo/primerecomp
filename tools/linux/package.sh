@@ -49,6 +49,10 @@ cp runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h tools/gameli
    "$APPDIR/usr/bin/gamelib-src/"
 [ -f build/decomp/main.template ] || { echo "make decomp first (the game's program)"; exit 1; }
 cp build/decomp/main.template "$APPDIR/usr/bin/gamelib-src/main.decomp"  # (without any game data: Setup adds the player's own)
+if [ "$(uname -m)" = x86_64 ]; then  # the same compiled for x86-64 processors
+    [ -f build/native/main.x86_64.template ] || { echo "make native first (the game's program for x86-64)"; exit 1; }
+    cp build/native/main.x86_64.template "$APPDIR/usr/bin/gamelib-src/main.x86_64"
+fi
 cp tools/linux/AppRun "$APPDIR/" && chmod +x "$APPDIR/AppRun"
 cp recomplauncher.json "$APPDIR/recomplauncher.json"  # (the launcher reads it from the image)
 cp tools/linux/primerecomp.desktop "$APPDIR/"

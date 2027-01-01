@@ -4,6 +4,7 @@
 
 #include "codepatch.h"
 #include "gamebuild.h"
+#include "gamelib.h"
 #include "native.h"
 #include "rt.h"
 
@@ -295,9 +296,14 @@ void loader_load(const char *exefs) {
         // the game built from its decompiled source (decomp/, tools/decomp_main.py) stands next to the player's own main
         FILE *f = NULL;
 #if defined(__x86_64__)
+        char why[200] = "";
+        if (i == 0 && gamebuild_native() && !gamebuild_native_program(exefs, why, sizeof why))
+            LOG("[gamebuild] the game's program for this processor: %s\n", why);
         snprintf(path, sizeof path, "%s/%s.x86_64", exefs, m->name);
         const char *e = getenv("LARECOMP_NATIVE");
-        f = i == 0 && !(e && *e == '0') ? fopen(path, "rb") : NULL;
+        f = i == 0 && !(e && *e == '0') && gamebuild_x86_level() == 3 ? fopen(path, "rb") : NULL;
+        if (i == 0 && !f && !*gamelib_tables()->counts[0])  // (a library without the game's part can't do without it)
+            FATAL("the game's program %s can't be opened%s%s\n", path, why[0] ? ": " : "", why);
 #endif
         if (!f) snprintf(path, sizeof path, "%s/%s.decomp", exefs, m->name), f = i == 0 ? fopen(path, "rb") : NULL;
         if (f) fclose(f), g_decompiled = true, LOG("[decomp] the game runs its decompiled code\n");

@@ -189,13 +189,19 @@ GAMELIB_SRCS := tools/gen.py tools/lifter.py tools/analyze.py tools/nso.py tools
                 runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h
 # (the decompiled game itself, as releases carry it: tools/decomp_main.py)
 DECOMP_TEMPLATE := build/decomp/main.template
+GAMELIB_SDK_SRCS := $(GAMELIB_SRCS)
 GAMELIB_SRCS += $(wildcard $(DECOMP_TEMPLATE))
+# the same for x86-64 processors: the game itself compiled for them (make native), which needs no library of its own
+NATIVE_TEMPLATE := build/native/main.x86_64.template
 ifneq ($(WINDOWFLAG),)
 # (another guest window: libraries for different windows get different ids)
 GAMELIB_SRCS += tools/gen_window.py
+GAMELIB_SDK_SRCS += tools/gen_window.py
 GENFLAGS += $(WINDOWFLAG)
 endif
 GAMELIB_ID := $(shell (cat $(GAMELIB_SRCS); echo '$(GENFLAGS)') | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-16)
+# (the system library's part alone, where the game is native: an update of the game's own code leaves it as it is)
+GAMELIB_SDK_ID := $(shell (cat $(GAMELIB_SDK_SRCS); echo '$(GENFLAGS)') | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-16)
 
 RT_OBJ   := $(patsubst runtime/%.c,$(B)/rt/%.o,$(RT_SRC))
 RTFLAGS  := -O2 -g -fno-strict-aliasing -Wall -Wno-unused-function -Iruntime -Iruntime/nvn $(DEPINC) $(OSFLAGS) $(WINDOWFLAG) $(VKGLFLAG)
@@ -214,7 +220,7 @@ $(B)/rt/gamelib.o: $(GAMELIB_SRCS)
 $(B)/rt/gamelib.o: RTFLAGS += -DGAMELIB_ID='"$(GAMELIB_ID)"'
 # the start screen's build of it (runtime/gamebuild.c) uses the same flags
 $(B)/rt/gamebuild.o: $(GAMELIB_SRCS) Makefile
-$(B)/rt/gamebuild.o: RTFLAGS += -DGAMELIB_ID='"$(GAMELIB_ID)"' -DGAMELIB_CFLAGS='"$(strip $(filter-out -Iruntime,$(GENFLAGS)))"' \
+$(B)/rt/gamebuild.o: RTFLAGS += -DGAMELIB_ID='"$(GAMELIB_ID)"' -DGAMELIB_SDK_ID='"$(GAMELIB_SDK_ID)"' -DGAMELIB_CFLAGS='"$(strip $(filter-out -Iruntime,$(GENFLAGS)))"' \
                                 -DGAMELIB_SHARED='"$(GAMELIB_SHARED)"'
 
 $(B)/rt/%.o: runtime/%.c $(RT_HDRS)
@@ -303,6 +309,19 @@ decomp:
 	    cp $(DECOMP_B)/main extracted/exefs/main.decomp && cp $(DECOMP_B)/main $(GEN)/main/.decomp; \
 	else echo "the game's program is unchanged"; fi
 
+# The same source for x86-64 processors (runtime/native.c): extracted/exefs/main.x86_64, which the game then runs instead,
+# and the program releases carry ($(NATIVE_TEMPLATE)). decomp/native/libc.c: the few C functions the console's library
+# has as its processor's own code.
+NATIVE_B := build/native
+native:
+	@mkdir -p $(NATIVE_B)/libc
+	$(PY) tools/decomp_units.py --arch x86_64 --out $(NATIVE_B)/obj --clang $(DECOMP_CLANG)
+	$(DECOMP_CLANG) --target=x86_64-none-elf -march=x86-64-v3 -O2 -ffreestanding -fPIE -mno-red-zone -fno-vectorize \
+	    -ffunction-sections -fno-omit-frame-pointer -c decomp/native/libc.c -o $(NATIVE_B)/libc/libc.o
+	$(PY) tools/decomp_main.py --arch x86_64 --objs $(NATIVE_B)/obj --port $(NATIVE_B)/libc --order decomp/config/order.txt \
+	    --game extracted/exefs/main --lld $(DECOMP_LLD) --clang $(DECOMP_CLANG) --work $(NATIVE_B) --out $(NATIVE_B)/main.x86_64
+	cp $(NATIVE_B)/main.x86_64 extracted/exefs/main.x86_64
+
 gen: decomp
 	cd tools && $(abspath $(PY)) $(GENPY) sdk ../extracted/exefs/sdk $(SDK_BASE) ../$(GEN)/sdk --hle ../runtime/hle/hle_symbols.txt $(GENSIMD)
 
@@ -356,6 +375,7 @@ dist:
 	@[ -f build/deps-win/lib/libavcodec.dll.a ] || { echo "make deps-windows first (LGPL FFmpeg)"; exit 1; }
 	@[ -d build/helper/primegen ] || { echo "make gen-helper first (the game code generator)"; exit 1; }
 	@[ -f $(DECOMP_TEMPLATE) ] || { echo "make decomp first (the game's program)"; exit 1; }
+	@[ -f $(NATIVE_TEMPLATE) ] || { echo "make native first (the game's program for x86-64)"; exit 1; }
 	@[ -x build/zig/zig.exe ] || { echo "tools/fetch_zig.sh first (the compiler)"; exit 1; }
 	@[ -f build/ffx/amd_fidelityfx_upscaler_vk.dll ] || { echo "tools/fetch_ffx.sh first (AMD FSR 3 / 4)"; exit 1; }
 	$(MAKE) B=$(WIN_B) DEPS=$(CURDIR)/build/deps-win RELEASE=1 $(WIN_B)/primerecomp.exe
@@ -370,6 +390,7 @@ dist:
 	cp runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h tools/gamelib_entry.c runtime/hle/hle_symbols.txt \
 	    "$(DIST)/gamelib-src/"
 	cp $(DECOMP_TEMPLATE) "$(DIST)/gamelib-src/main.decomp"  # (without any game data: Setup adds the player's own)
+	cp $(NATIVE_TEMPLATE) "$(DIST)/gamelib-src/main.x86_64"  # (the same)
 	cp third_party/fonts/Baloo2/Baloo2-SemiBold.ttf "$(DIST)/"  # (start screen font, OFL)
 	cp third_party/fonts/Baloo2/OFL.txt "$(DIST)/Baloo2-OFL.txt"
 	cp recomplauncher.json "$(DIST)/"  # (the launcher's profile: setup, settings, saves)
@@ -426,4 +447,4 @@ appimages:
 	tools/linux/appimage.sh x86_64
 	tools/linux/appimage.sh aarch64
 
-.PHONY: dmg all gen decomp gen-helper gen-objs runtime-objs deps deps-windows app dist appimage appimages
+.PHONY: dmg all gen decomp native gen-helper gen-objs runtime-objs deps deps-windows app dist appimage appimages

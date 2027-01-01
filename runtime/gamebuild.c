@@ -318,16 +318,84 @@ int gamebuild_code_patches(const char **paths, int max) {
     return g_npatch;
 }
 
+// ------------------------------------------------------------------ the game compiled for this PC's own processor
+// Releases for x86-64 carry the decompiled game compiled for it (gamelib-src/main.x86_64, without the few tables of game
+// data: tools/decomp_main.py --arch x86_64, runtime/native.c). On a CPU with AVX2 that is the game's program, and the
+// game code library only holds the system library (exefs/sdk): Setup has a third as much to compile, and an update that
+// changes the game alone compiles nothing (GAMELIB_SDK_ID leaves the game's program out). Other CPUs, and the test
+// switch LARECOMP_NATIVE=0, get the whole library as before.
+#define NATIVE_PROGRAM "main.x86_64"
+static bool native_template(char *out, size_t n) {
+    return rt_resource("gamelib-src" SEP NATIVE_PROGRAM, "build/native/main.x86_64.template", out, n);
+}
+
+bool gamebuild_native(void) {
+    static int on = -1;
+    if (on < 0) {
+        char t[1100];
+        const char *e = getenv("LARECOMP_NATIVE");
+        on = !(e && *e == '0') && gamebuild_x86_level() == 3 && native_template(t, sizeof t);
+    }
+    return on;
+}
+
+// Each build of the program has an id of its own in its header (+0x40 to +0x60, kept by loader_fill_decomp)
+static bool same_program(const char *a, const char *b) {
+    uint8_t h[2][0x60];
+    const char *p[2] = {a, b};
+    for (int i = 0; i < 2; i++) {
+        FILE *f = fopen(p[i], "rb");
+        size_t n = f ? fread(h[i], 1, sizeof h[i], f) : 0;
+        if (f) fclose(f);
+        if (n != sizeof h[i]) return false;
+    }
+    return !memcmp(h[0] + 0x40, h[1] + 0x40, 0x20);
+}
+
+// exefs/main.x86_64 from this version's program and the player's own main, if it isn't there yet or is another version's
+bool gamebuild_native_program(const char *exefs, char *why, size_t why_size) {
+    char t[1100], game_main[1100], out[1200], part[1210];
+    if (!gamebuild_native() || !native_template(t, sizeof t)) return false;
+    snprintf(game_main, sizeof game_main, "%s/main", exefs);
+    snprintf(out, sizeof out, "%s/" NATIVE_PROGRAM, exefs);
+    if (same_program(t, out)) return true;
+    snprintf(part, sizeof part, "%s.part", out);  // (never a half-written program under its real name)
+    if (!loader_fill_decomp(t, game_main, part, why, why_size)) { remove(part); return false; }
+    remove(out);
+    if (rename(part, out) != 0) {
+        snprintf(why, why_size, "the game's program couldn't be saved");
+        return false;
+    }
+    LOG("[gamebuild] the game's program for this processor: %s\n", out);
+    return true;
+}
+
+static const char *build_id(void) { return gamebuild_native() ? GAMELIB_SDK_ID : GAMELIB_ID; }
+
 // (and "+mods-<hash>" with code patches from mods: a library built with other ones is built again)
+static void library_id(char *id, size_t n, const char *base) {
+    code_patches();
+    if (g_npatch > 0) snprintf(id, n, "%s+mods-%016llx", base, (unsigned long long)g_patch_hash);
+    else snprintf(id, n, "%s", base);
+}
+
 const char *gamebuild_expected_id(void) {
     static char id[96];
-    if (!id[0]) {
-        code_patches();
-        const char *base = gamebuild_x86_level() == 2 ? GAMELIB_ID "-v2" : GAMELIB_ID;
-        if (g_npatch > 0) snprintf(id, sizeof id, "%s+mods-%016llx", base, (unsigned long long)g_patch_hash);
-        else snprintf(id, sizeof id, "%s", base);
-    }
+    if (!id[0]) library_id(id, sizeof id, gamebuild_native() ? GAMELIB_SDK_ID "-sdk"
+                                          : gamebuild_x86_level() == 2 ? GAMELIB_ID "-v2" : GAMELIB_ID);
     return id;
+}
+
+// (a whole library serves the native game as well: its game part is left unused)
+bool gamebuild_id_fits(const char *id) {
+    char whole[96];
+    if (!strcmp(id, gamebuild_expected_id())) return true;
+    if (!gamebuild_native()) return false;
+    library_id(whole, sizeof whole, GAMELIB_ID);
+    return !strcmp(id, whole);
+}
+bool gamebuild_own_id_fits(const char *id) {  // (the one compiled into the library: GameLibTables)
+    return !strcmp(id, GAMELIB_ID) || (gamebuild_native() && !strcmp(id, GAMELIB_SDK_ID));
 }
 
 // the generator's lines about code patches (applied, or for another build) into the log: its own log is deleted
@@ -372,7 +440,9 @@ static PlatProc start_compile(const Tools *t, const Unit *u) {
     char inc[1200];
     snprintf(inc, sizeof inc, "-I%s", t->inc);
     add(&a, inc);
-    add(&a, "-DGAMELIB_ID=\"" GAMELIB_ID "\"");
+    char def[96];
+    snprintf(def, sizeof def, "-DGAMELIB_ID=\"%s\"", build_id());
+    add(&a, def);
     add(&a, "-c");
     static int flaky = -1;  // (test) LARECOMP_GAMEBUILD_FLAKY=1: each file's first compile fails (the retry)
     if (flaky < 0) flaky = getenv("LARECOMP_GAMEBUILD_FLAKY") != NULL;
@@ -417,20 +487,24 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         t.cc, t.zig ? " cc" : "", o->jobs);
 
     // the game's program: the decompiled one, with the few tables of game data it lacks taken from the player's own main
-    char game_main[1100], program[1200];
-    snprintf(game_main, sizeof game_main, "%s" SEP "exefs" SEP "main", game_dir);
+    const int first = gamebuild_native() ? 1 : 0;  // the first module the library needs (1: the sdk, the game is native)
+    char game_main[1100], program[1200], exefs[1100];
+    snprintf(exefs, sizeof exefs, "%s" SEP "exefs", game_dir);
+    snprintf(game_main, sizeof game_main, "%s" SEP "main", exefs);
     snprintf(program, sizeof program, "%s.decomp", game_main);
-    if (!loader_fill_decomp(t.program, game_main, program, why, why_size)) {
-        LOG("[gamebuild] %s (%s)\n", why, t.program);
+    if (first ? !gamebuild_native_program(exefs, why, why_size)
+              : !loader_fill_decomp(t.program, game_main, program, why, why_size)) {
+        LOG("[gamebuild] %s (%s)\n", why, first ? "the native game" : t.program);
         return false;
     }
+    if (first) remove(program);  // (an earlier setup's, of no use without its part of the library)
 
     // 1. the generator, every module at once; their finished files are compiled while it goes on
     static const struct { const char *name; uint64_t base; } mods[] = GAME_MODULES;
     Gen gens[GAME_NMODULES] = {0};
     char base[GAME_NMODULES][24];
     bool ok = true;
-    for (int i = 0; i < GAME_NMODULES && ok; i++) {
+    for (int i = first; i < GAME_NMODULES && ok; i++) {
         Gen *g = &gens[i];
         g->name = mods[i].name;
         snprintf(base[i], sizeof base[i], "0x%llx", (unsigned long long)mods[i].base);
@@ -467,15 +541,24 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
     char longest_name[64] = "-";
     int heavy_n = 0;  // files of one big function (compiled first)
     double shown = 0;
-    {
-        add_unit(&units, t.entry, work, "gamelib_entry");
+    add_unit(&units, t.entry, work, "gamelib_entry");
+    if (first) {  // (the entry file's table for main, empty)
+        char src[1100];
+        snprintf(src, sizeof src, "%s" SEP "main_none.c", work);
+        FILE *f = fopen(src, "wb");
+        if (f) {
+            fputs("#include \"gamelib.h\"\nconst uint64_t main_fn_addrs[1] = {0}, main_fn_count = 0;\n"
+                  "const GuestFn main_fn_ptrs[1] = {0};\nconst unsigned char main_fn_resumable[1] = {0};\n", f);
+            fclose(f);
+        }
+        add_unit(&units, src, work, "main_none");
     }
     while (ok) {
         // generator progress, newly finished files
         bool gens_done = true;
         double gen_frac = 0;
         unsigned long long written = 0;
-        for (int i = 0; i < GAME_NMODULES; i++) {
+        for (int i = first; i < GAME_NMODULES; i++) {
             Gen *g = &gens[i];
             if (g->exit < 0) {
                 read_gen_log(g);
@@ -511,7 +594,7 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
                 add_unit(&units, src, work, stem);
                 tables[i] = true;
             }
-            gen_frac += (g->exit == 0 ? 1.0 : g->n ? (double)g->ci / (double)g->n : 0) / GAME_NMODULES;
+            gen_frac += (g->exit == 0 ? 1.0 : g->n ? (double)g->ci / (double)g->n : 0) / (GAME_NMODULES - first);
         }
         if (!ok) break;
         for (int k = 0; k < units.n; k++) written += units.u[k].bytes;
@@ -586,7 +669,7 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         sleep_ms(50);
     }
     for (int k = 0; k < nrun; k++) stop(run[k].p);  // (a failure: the rest is of no use - the failure shows at once)
-    for (int i = 0; i < GAME_NMODULES; i++)
+    for (int i = first; i < GAME_NMODULES; i++)
         if (gens[i].p && gens[i].exit < 0) stop(gens[i].p);
 
     // 2. link
@@ -663,8 +746,8 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
     LOG("[gamebuild] %s in %.0fs\n", ok ? "done" : "failed", (double)(plat_now_ns() - t0) / 1e9);
     if (ok) {  // where the time went (a slow setup's log shows which step)
         char gens_s[200] = "";
-        for (int i = 0, n = 0; i < GAME_NMODULES; i++)
-            n += snprintf(gens_s + n, sizeof gens_s - n, "%s%s %.1f s", i ? ", " : "", gens[i].name,
+        for (int i = first, n = 0; i < GAME_NMODULES; i++)
+            n += snprintf(gens_s + n, sizeof gens_s - n, "%s%s %.1f s", i > first ? ", " : "", gens[i].name,
                           (double)gen_end[i] / 1e9);
         LOG("[gamebuild] generator done at: %s; %d files compiled from %.1f s to %.1f s (%d of one function first; %.0f s "
             "of compiling, longest %.1f s: %s); linked in %.1f s\n", gens_s, units.n - 1, (double)first_compile / 1e9,

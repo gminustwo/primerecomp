@@ -105,9 +105,15 @@ Then from the repo root:
     make gen        # once: build the game from its source in decomp/ and your own game files
     make -j         # -> build/primerecomp and the game code library build/primegame.so
     make decomp     # after a change in decomp/, then make -j again
+    make native     # x86-64 only: the same source for the PC's own processor, faster (below)
+
+`make native` compiles the same source for x86-64 processors with AVX2 (a few minutes): the game then runs as this
+processor's own code instead of the recompiled one, which halves the time its logic takes (`LARECOMP_NATIVE=0` goes back to
+the recompiled one, to compare). Packages need it: Setup then only recompiles the console's system library.
 
 The game's source needs clang 20 or newer. Ubuntu 24.04's `clang` is 18: there, install `clang-20 lld-20` too and give
-`DECOMP_CLANG=clang-20 DECOMP_LLD=ld.lld-20` to `make gen` and `make decomp`.
+`DECOMP_CLANG=clang-20 DECOMP_LLD=ld.lld-20` to `make gen`, `make decomp` and
+`make native`.
 
 Run `./build/primerecomp` from the repo root: with `extracted/` in the starting folder it uses that folder for
 everything (dev mode) instead of `~/.local/share/primerecomp`.

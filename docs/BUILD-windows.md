@@ -19,6 +19,11 @@ From an MSYS2 UCRT64 shell, or Git Bash with MSYS2 first on PATH:
     make gen        # once: build the game from its source in decomp/ and your own game files (extracted/exefs)
     make -j         # -> build/primerecomp.exe and the game code library build/primegame.dll
     make decomp     # after a change in decomp/, then make -j again
+    make native     # the same source for the PC's own processor: faster (below)
+
+`make native` compiles the same source for x86-64 processors with AVX2 (a few minutes): the game then runs as this
+processor's own code instead of the recompiled one, which halves the time its logic takes (`LARECOMP_NATIVE=0` goes back to
+the recompiled one, to compare). Packages need it: Setup then only recompiles the console's system library.
 
 Without `generated/` only the app is built: the start screen builds the game code itself when you set up the game
 files (as for players), given the generator and the compiler (`make gen-helper`, `tools/fetch_zig.sh`).
