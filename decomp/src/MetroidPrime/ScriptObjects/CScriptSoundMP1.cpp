@@ -102,7 +102,7 @@ void CScriptSoundMP1::Think(float dt, CStateManager& mgr) {
   if (mHandle.IsValid() && !mNonEmitter && mOcclusionTest) {
     if (mOcclusionTimer <= 0.f && sFirstInFrame) {
       sFirstInFrame = false;
-      short volume = short(mVolume * GetOccludedVolumeAmount(GetTranslation(), mgr));
+      short volume = short(int(mVolume * GetOccludedVolumeAmount(GetTranslation(), mgr)));
       if (volume < mMinVolume) {
         volume = mMinVolume;
       }
@@ -209,7 +209,7 @@ void CScriptSoundMP1::PlaySound(CStateManager& mgr) {
     }
   } else {
     const float amount = mOcclusionTest ? GetOccludedVolumeAmount(GetTranslation(), mgr) : 1.f;
-    mMaxVolume = short(short(mVolume + volumeOffset) * amount);
+    mMaxVolume = short(int(short(mVolume + volumeOffset) * amount));
     mCurrentVolume = mMaxVolume;
     parms.mRoutingMode = NAudioManager::kRM_Unknown4;
     parms.x24_ = NMP1AudioUtils::ConvertVolume(clamp_volume(mCurrentVolume, 0xff));

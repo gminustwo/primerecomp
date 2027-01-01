@@ -38,7 +38,7 @@ bool plat_guest_move(uint64_t addr, void *from, uint64_t size);
 int plat_guest_dmabuf(uint64_t addr, uint64_t size);
 // The GPU holds that memory some other way after all (a host-pointer import): plat_written_pages stops tracking it.
 void plat_guest_untrack(void);
-enum { PLAT_PROT_NONE = 0, PLAT_PROT_READ = 1, PLAT_PROT_RW = 3 };
+enum { PLAT_PROT_NONE = 0, PLAT_PROT_READ = 1, PLAT_PROT_RW = 3, PLAT_PROT_RX = 5, PLAT_PROT_RWX = 7 };
 int plat_protect(uint64_t addr, uint64_t size, int prot);  // 0 on success
 #define PLAT_PAGE 0x4000ull  // largest page size we deal with (macOS 16K; multiple of Windows' 4K)
 

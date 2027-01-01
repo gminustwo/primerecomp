@@ -1123,7 +1123,7 @@ void CMorphBallMP1::TakeDamage(float damage) {
 void CMorphBallMP1::Land(const CStateManager& mgr) {
   if (mPlayer.GetLastVelocity().GetY() < -5.f && mLandSfxId != CObjectId::Invalid()) {
     const float volume = CMath::Clamp(95.f, mPlayer.GetLastVelocity().GetY() * 1.6f + 95.f, 127.f);
-    mPlayer.DoSfxEffects(NMP1AudioUtils::CSfxManager::SfxStart(mLandSfxId, *mPlayer.GetOwnerGOC(), short(volume), 64, true,
+    mPlayer.DoSfxEffects(NMP1AudioUtils::CSfxManager::SfxStart(mLandSfxId, *mPlayer.GetOwnerGOC(), short(int(volume)), 64, true,
                                                                127, false, 0));
   }
 }

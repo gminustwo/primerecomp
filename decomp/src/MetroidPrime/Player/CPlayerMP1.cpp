@@ -1876,7 +1876,7 @@ void CPlayerMP1::AcceptScriptMsg(EScriptObjectMessage msg, TUniqueId id, CStateM
         } else {
           sound = GetMaterialSoundUnderPlayer(mgr, kLandSounds, CObjectId::Invalid());
         }
-        DoSfxEffects(NMP1AudioUtils::CSfxManager::SfxStart(sound, *GetOwnerGOC(), short(volume), 0x40, true, 0x7f,
+        DoSfxEffects(NMP1AudioUtils::CSfxManager::SfxStart(sound, *GetOwnerGOC(), short(int(volume)), 0x40, true, 0x7f,
                                                            false, 0));
         const float rumble = mLastVelocity.GetY() * -0.0090909091f;
         if (rumble > 0.f) {

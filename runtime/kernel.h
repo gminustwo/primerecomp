@@ -18,6 +18,10 @@ typedef struct KObject {
 
 typedef KObject KEvent;
 
+#if defined(_WIN32) && defined(__x86_64__)
+int rt_setjmp(uint64_t *buf) __attribute__((returns_twice));
+void rt_longjmp(uint64_t *buf) __attribute__((noreturn));
+#endif
 struct KThread {
     KObject obj;  // signaled when the thread exits
     Cpu cpu;
@@ -26,7 +30,7 @@ struct KThread {
 #else
     pthread_t host;
 #endif
-    uint64_t entry, tlr, id;
+    uint64_t entry, tlr, id, stack_top;
     uint32_t handle;
     int prio, core;
     bool cancel, in_sync_wait;
@@ -38,7 +42,16 @@ struct KThread {
     KThread *snext;        // in WaitSynchronization (g_syncwaiters)
     pthread_cond_t cond;   // each thread sleeps on its own condition; wakers signal it directly
     // in-place reboot (kernel_stop_threads): thread_main's setjmp point, where the thread unwinds to and ends
+#if defined(_WIN32) && defined(__x86_64__)  // (our own, kernel.c: the C library's longjmp looks for handlers on the way back,
+                                            // and the native game's code has no tables for that: runtime/native.h)
+    uint64_t unwind[32];
+#define thread_setjmp(t) rt_setjmp((t)->unwind)
+#define thread_longjmp(t) rt_longjmp((t)->unwind)
+#else
     jmp_buf unwind;
+#define thread_setjmp(t) setjmp((t)->unwind)
+#define thread_longjmp(t) longjmp((t)->unwind, 1)
+#endif
     bool started, finished;
     KThread *anext;        // every thread of this boot (g_klock)
     uint64_t last_fn, last_fn_lr;  // (debug, with the function profiler on: the last guest function entered)

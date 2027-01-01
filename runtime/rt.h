@@ -76,6 +76,7 @@ typedef void (*HostFn)(Cpu *c);
 void dispatch_init(void);
 GuestFn dispatch_lookup(uint64_t addr);
 uint64_t hle_register(const char *name, HostFn fn);  // returns fake guest address
+uint64_t hle_alias(const char *name, uint64_t target);  // such an address for one of the guest's own functions
 HostFn hle_lookup_impl(const char *name);
 void hle_override(uint64_t guest_addr, HostFn fn, const char *name);
 void rt_fatal_trace(void) __attribute__((noreturn));
@@ -89,6 +90,7 @@ void kernel_reset(void);                       // reboot: empty handle table, me
 KThread *kernel_create_main_thread(uint64_t entry, uint64_t stack_size, int prio);
 void kernel_run_main(KThread *t, uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3, uint64_t x4);
 Cpu *kernel_current_cpu(void);
+uint64_t kernel_stack_top(const Cpu *c);  // where the stack of the thread began
 
 // ---- ipc.c
 typedef struct Service Service;

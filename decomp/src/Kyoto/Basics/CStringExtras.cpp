@@ -851,13 +851,23 @@ CStringExtras::ConcatenateStrings(const std::initializer_list< rstl::string >& s
 }
 
 void CStringExtras::SPrintf(const char* format, const __builtin_va_list& args, rstl::string& out) {
+#if defined(__x86_64__)  // (an array there: no assignment)
+  __builtin_va_list copy;
+  __builtin_va_copy(copy, const_cast< __builtin_va_list& >(args));
+#else
   __builtin_va_list copy = args;
+#endif
   if (CMemory::HasAllocator()) {
     const int length = vsnprintf(nullptr, 0, format, copy);
     out.clear();
     if (length >= 0) {
       out.assign(uint(length), '\0');
+#if defined(__x86_64__)
+      __builtin_va_end(copy);
+      __builtin_va_copy(copy, const_cast< __builtin_va_list& >(args));
+#else
       copy = args;
+#endif
       vsnprintf(out.nc_data(), uint(length) + 1, format, copy);
     }
   } else {
