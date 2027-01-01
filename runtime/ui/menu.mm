@@ -16,6 +16,7 @@
 #include "theme.h"
 #include "imgui_internal.h"  // (NavCursorVisible)
 #include "osk.h"
+#include "file_picker.h"
 #include "imgui_impl_vulkan.h"
 extern "C" bool vk_imgui_backend_init(void);  // runtime/nvn/vulkan/imgui_glue.cpp
 
@@ -94,7 +95,7 @@ static void set_open(bool open) {
         menu_tabs_focus(!opened);  // selected one
         opened = true;
     }
-    else { settings_save(); osk_cancel(); g_text_busy = false; }
+    else { settings_save(); osk_cancel(); file_picker_cancel(); g_text_busy = false; }
 }
 
 static ImGuiKey key_from_scancode(SDL_Scancode sc) {
@@ -2480,6 +2481,7 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
         g_font_big = keep_big;
         ImGui::End();
         osk_draw(g_font_big, scale);  // (a text field activated with the controller)
+        file_picker_draw(g_menu_font, g_menu_font_big, scale);  // (a file or folder to choose: Game Mode)
     }
 
     if (popup && !open && !kbd) achievements_popup_draw(io.DisplaySize, g_menu_font, g_menu_font_big, scale);

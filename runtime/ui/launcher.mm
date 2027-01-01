@@ -22,6 +22,7 @@
 #include "costumes_ui.h"
 #include "option_rows.h"
 #include "osk.h"
+#include "file_picker.h"
 #include "theme.h"
 #include "menu.h"
 #include "imgui_impl_vulkan.h"
@@ -628,11 +629,10 @@ extern "C" int prime_prepare(const char *source) {
     }
 }
 
-// ------------------------------------------------------------------ folder dialog (SDL calls back on any thread)
-static void SDLCALL picked(void *, const char *const *files, int) {
-    if (!files || !files[0]) return;
+// ------------------------------------------------------------------ folder dialog (file_picker.h: answers on any thread)
+static void picked(const char *path) {
     pthread_mutex_lock(&g_lock);
-    g_src = files[0];
+    g_src = path;
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -1325,11 +1325,10 @@ static bool g_files_deleted;  // set here: the start screen goes back to setting
 // (runtime/saveimport.c) - the current one moved aside as a backup, listed with the others to go back to.
 // LARECOMP_LAUNCHER_SHOT=<frame>:askimport (test): the list; :askimport<n> the question for its n-th; :import<n> that
 // one imported, as if Import was chosen.
-static std::string g_save_pick;  // (the folder dialog's pick: SDL calls back on any thread - under g_lock)
-static void SDLCALL picked_save_folder(void *, const char *const *files, int) {
-    if (!files || !files[0]) return;
+static std::string g_save_pick;  // (the folder dialog's pick, on any thread: under g_lock)
+static void picked_save_folder(const char *path) {
     pthread_mutex_lock(&g_lock);
-    g_save_pick = files[0];
+    g_save_pick = path;
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -1444,7 +1443,7 @@ static void saves_popups(float sc) {
         ImGui::PopTextWrapPos();
         ImGui::Spacing();
         if (ImGui::Button("Choose a folder...", ImVec2(260 * sc, 0))) {
-            SDL_ShowOpenFolderDialog(picked_save_folder, NULL, g_launcher_win, NULL, false);
+            file_pick(g_launcher_win, "Choose your save's folder", NULL, NULL, picked_save_folder);
             ImGui::CloseCurrentPopup();
         }
         if (!g_imp.nfound) ImGui::SetItemDefaultFocus();
@@ -2498,13 +2497,12 @@ extern "C" void launcher_run(const char *root) {
                     if (busy) opt_disable_next();
                     std::string folder_v = src_pkg ? "Choose..." : src_v, pkg_v = src_pkg ? src_v : "Choose...";
                     if (opt_action("Game files folder", folder_v.c_str(), src_d.c_str()))
-                        SDL_ShowOpenFolderDialog(picked, NULL, win, NULL, false);
+                        file_pick(win, "Choose your game files folder", NULL, NULL, picked);
                     check_left_of_value(folder_v);
                     first_row();
                     if (busy) opt_disable_next();
-                    static const SDL_DialogFileFilter nup_filter[] = {{"Switch game package (.nup)", "nup"}};
                     if (opt_action("Game package (.nup)", pkg_v.c_str(), pkg_d.c_str()))
-                        SDL_ShowOpenFileDialog(picked, NULL, win, nup_filter, 1, NULL, false);
+                        file_pick(win, "Choose your game package", "Switch game package (.nup)", "nup", picked);
                     check_left_of_value(pkg_v);
                     opt_section("Set up");
                     if (busy) opt_disable_next();
@@ -2563,7 +2561,8 @@ extern "C" void launcher_run(const char *root) {
                 if (g_confirm_delete && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
                                          ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
                     g_confirm_delete = false;  // (B / Esc: back out of the question first)
-                else if (!busy && !typing && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+                else if (!busy && !typing && !file_picker_is_open() &&
+                         (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
                                               ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
                     back = true;
                 ImGui::EndChild();
@@ -2674,6 +2673,7 @@ extern "C" void launcher_run(const char *root) {
             ImGui::End();
             ImGui::PopStyleColor();
             osk_draw(g_font_menu, s * 0.7f);  // (a text field activated with the controller)
+            file_picker_draw(g_font_small, g_font_menu, ds.y / 1080.0f);  // (a file or folder to choose: Game Mode)
             typed_before = ui_text_busy();
 
             {   // PLAY while the shader pre-load runs: wait for it (B / back: play now, the game takes what's ready)

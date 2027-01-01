@@ -254,7 +254,7 @@ distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
    Properties -> Permissions -> "Is executable", and copy your game files (the folder with `exefs` and `romfs`, or
    your `.nup` package) onto the Deck or its SD card.
 2. Run the AppImage, choose the game folder and **Set up** (once; it takes a while on the Deck).
-   Do this in Desktop Mode: the file picker is a desktop file dialog.
+   Files and folders are chosen in Reprimed's own file browser, with the Deck's controls.
 3. Add it to Steam: Games -> Add a Non-Steam Game to My Library -> Browse (set the file type to "All Files") -> the
    AppImage. It then starts from Game Mode.
 4. The first start on a Deck picks Reprimed's **steady 30 fps** preset (900p scaled down to the screen, full game
