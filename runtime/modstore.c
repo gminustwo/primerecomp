@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>  // (rmdir)
 
 #include "mods.h"
 #include "modstore_own.h"  // (OWN_MODS: made by tools/mods/make_mods.py)
