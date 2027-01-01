@@ -417,7 +417,8 @@ static const char *list_url(void) {
     const char *t = getenv("LARECOMP_MODS_LIST");
     return t ? t : SITE "catalog.json";
 }
-static bool may_ask(void) { return getenv("LARECOMP_MODS_LIST") || !rt_dev_mode(); }
+// (a source checkout: no network in tests. Not rt_dev_mode: a Windows player's folder is that too)
+static bool may_ask(void) { return getenv("LARECOMP_MODS_LIST") || !rt_from_source(); }
 
 static bool fetch(const char *url, const char *path, const char *most) {
     char curl[512], log[1100];

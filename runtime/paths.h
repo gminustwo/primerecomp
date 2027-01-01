@@ -29,6 +29,9 @@ void rt_default_root(char *out, size_t n);
 void rt_paths_init(void);         // first thing in main(), after plat_init
 const char *rt_data_root(void);   // absolute
 bool rt_dev_mode(void);           // dev / portable mode (rule 2 above): e.g. a source checkout
+// A source checkout's build, not a package: rt_dev_mode (a release folder is that too, once its game files are set up)
+// and no primegen shipped beside the program (packages bring it; runtime/update.c tells them apart the same way)
+bool rt_from_source(void);
 
 // A shipped file: `name` next to the executable or in Contents/Resources, else `dev_rel` in the source tree (the
 // starting directory or the executable's parent; NULL = shipped builds only). Absolute path in out; false = none.

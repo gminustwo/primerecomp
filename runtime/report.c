@@ -447,21 +447,13 @@ int report_logs(ReportLog out[2]) {
 }
 
 // ------------------------------------------------------------------ the report
-// A source checkout's build, not a package: started from a folder with extracted/ (rt_dev_mode - as a release folder
-// is too, once its game files are set up) and no primegen shipped beside the program (packages bring it; the updater,
-// runtime/update.c, tells them apart the same way)
-static bool from_source(void) {
-    char p[1100];
-    return rt_dev_mode() && !rt_resource("primegen", NULL, p, sizeof p);
-}
-
 const char *report_platform(void) {  // (the Bug report form's Platform options, word for word)
 #if defined(__ANDROID__)
     return "Android (the APK)";
 #elif defined(__APPLE__)
-    return from_source() ? "Built from source" : "macOS, Apple Silicon (the dmg)";
+    return rt_from_source() ? "Built from source" : "macOS, Apple Silicon (the dmg)";
 #elif defined(_WIN32)
-    return from_source() ? "Built from source" : "Windows (the release zip)";
+    return rt_from_source() ? "Built from source" : "Windows (the release zip)";
 #else
     const char *ai = getenv("APPIMAGE");
     if (!ai || !*ai) return "Built from source";
