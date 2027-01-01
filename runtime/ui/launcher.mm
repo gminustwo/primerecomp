@@ -576,6 +576,7 @@ extern "C" int prime_prepare(const char *source) {
         fprintf(stderr, "[launcher] the last setup, on all processor cores, didn't finish: this one uses half of them\n");
     }
     std::string stamp = setup_source(source), previous;
+    rename(".primerecomp-setup-source", ".reprimed-setup-source");  // (its name before v1.0.0)
     if (FILE *f = fopen(".reprimed-setup-source", "rb")) {
         char buf[1024]; size_t n;
         while ((n = fread(buf, 1, sizeof buf, f))) previous.append(buf, n);
