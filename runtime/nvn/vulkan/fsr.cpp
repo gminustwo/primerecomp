@@ -290,16 +290,21 @@ bool fsr_evaluate(int major, const DlssEval *e, int color_space, void *reactive,
     d.motionVectorScale = {1.0f, 1.0f};  // (in pixels: the camera's, exec.c dlss_mv)
     d.renderSize = {e->in_w, e->in_h};
     d.upscaleSize = {e->out_w, e->out_h};
-    d.enableSharpening = true;
-    d.sharpness = 0.8f;  // (AMD's samples' default)
+    // FSR's own sharpening is off: Video > Sharpening (exec.c post_process) sharpens what comes out, and until v1.0.0 the
+    // two ran one after the other, FSR's at AMD's samples' 0.8 whatever the setting - fine texture shimmered as the view
+    // turned (issue #221: a fifth less without). LARECOMP_FSR_SHARPEN=1: as it was
+    static int sharpen = -1;
+    if (sharpen < 0) sharpen = getenv("LARECOMP_FSR_SHARPEN") && atoi(getenv("LARECOMP_FSR_SHARPEN"));
+    d.enableSharpening = sharpen != 0;
+    d.sharpness = 0.8f;
     d.frameTimeDelta = ms;
     d.preExposure = 1.0f;
     d.reset = reset;
-    // Metroid Prime's first-person camera: near 0.2, far 750 (in meters), 55 degrees up and down (FSR orders near and
-    // far itself; DEPTH_INVERTED says which end of the depth range is near)
+    // Metroid Prime's first-person camera: near 0.2, far 750 (in meters), as wide as the frame has it, else 55 degrees up
+    // and down (FSR orders near and far itself; DEPTH_INVERTED says which end of the depth range is near)
     d.cameraNear = 0.2f;
     d.cameraFar = 750.0f;
-    d.cameraFovAngleVertical = 55.0f * 3.14159265f / 180.0f;
+    d.cameraFovAngleVertical = e->fov_y > 0 ? e->fov_y : 55.0f * 3.14159265f / 180.0f;
     d.viewSpaceToMetersFactor = 1.0f;
     d.flags = color_space == 2 ? FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_PQ : color_space == 1 ? FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_SRGB : 0;
     ffxReturnCode_t rc = R.dispatch(&g_ctx, &d.header);

@@ -269,10 +269,13 @@ const char *vk_api_status(void) {
 }
 
 static bool g_fault_ext;
-// After VK_ERROR_DEVICE_LOST: what the driver says faulted (VK_EXT_device_fault), into the log.
+// After VK_ERROR_DEVICE_LOST: the last GPU operations and what the driver says faulted (VK_EXT_device_fault), into the log.
 void vk_device_fault_report(void) {
+    extern void vk_devlost_dump(void);  // (exec.c)
     static int once;
-    if (once++ || !g_fault_ext) return;
+    if (once++) return;
+    vk_devlost_dump();
+    if (!g_fault_ext) return;
     PFN_vkGetDeviceFaultInfoEXT get = (PFN_vkGetDeviceFaultInfoEXT)vkGetDeviceProcAddr(g_vk.dev, "vkGetDeviceFaultInfoEXT");
     if (!get) return;
     VkDeviceFaultCountsEXT c = {.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT};

@@ -2465,8 +2465,8 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         sp(&s, "uint gfind(uint g) { uint n = gmap[%d].x; for (uint i = 0u; i < n; i++) { uint o = g - gmap[i].x; "
                "if (g >= gmap[i].x && o < gmap[i].y) return gmap[i].z + (o >> 2); } return 0xFFFFFFFFu; }\n", GMAP_MAX);
     }
-    // (the edge stretch reads rscale[0] in the vertex epilogue: x_mode bits 1 to 3)
-    if (c->uses_rscale || (stage == STAGE_VERTEX && key && (key->x_mode & 14))) {
+    // (the edge stretch reads rscale[0] in the vertex epilogue: x_mode bits 1 to 3; the arm cannon's size: bit 4)
+    if (c->uses_rscale || (stage == STAGE_VERTEX && key && (key->x_mode & 30))) {
         sp(&s, "layout(std140, set = %d, binding = 18) uniform RScale { vec4 rscale[%d]; };\n", set,
            key && (key->x_mode & 1) ? 66 : 65);  // ([65]: mirror mode's render target width)
         info->uses_rscale = true;
@@ -2624,6 +2624,7 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         if (key && (key->x_mode & 8))  // ... and the spread there
             sp(&s, "  { float ew_ = gl_Position.w, ey_ = ew_ != 0.0 ? gl_Position.y / ew_ : 0.0;\n"
                    "    gl_Position.y = (gl_Position.y + (rscale[0].y - 1.0) * clamp(ey_ / 0.33, -1.0, 1.0) * ew_) / rscale[0].y; }\n");
+        if (key && (key->x_mode & 16)) sp(&s, "  gl_Position.xy *= rscale[0].xy;\n");  // the arm cannon, smaller
         if (key && key->flip_y) sp(&s, "  gl_Position.y = -gl_Position.y;\n");
         if (key && (key->x_mode & 1)) sp(&s, "  gl_Position.x = -gl_Position.x;\n");
         if (key && key->depth_minus_one) sp(&s, "  gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5f;\n");

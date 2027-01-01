@@ -103,6 +103,7 @@ typedef struct {
     bool main_begun, upload_begun, ts;  // ts: GPU timestamps written (profiling)
     uint64_t seq;
     VkDescriptorPool pools[16];
+    uint32_t pool_has[16][8];  // (of each descriptor type: vk_alloc_set)
     int npools, cur_pool;
 } Sub;
 static Sub subs[SUBS];
@@ -148,8 +149,6 @@ void vk_wait_seq(uint64_t seq) {
     if (r == VK_TIMEOUT) LOG("[vk] GPU did not finish submission %llu within 10 s (device lost?)\n", (unsigned long long)seq);
     else if (r == VK_SUCCESS) cq_resolve_done(seq);  // (the game reads its timing counters after waiting)
     else {
-        extern void vk_devlost_dump(void);
-        vk_devlost_dump();
         vk_device_fault_report();
         FATAL("vkWaitSemaphores: %d (device lost)\n", r);
     }
@@ -545,24 +544,26 @@ static VkQueryPool gp_qp;
 static int gp_n;
 static char gp_label[512][112];
 static uint32_t gp_draws[512];
-// LARECOMP_VK_DEVLOST_TRACE=1: the last 64 GPU operations, dumped on device loss (with LARECOMP_SYNC_SUBMIT=1 the
-// dump ends with the command list that faulted).
-static char dl_ring[64][128];
+// The last 128 GPU operations (two or three frames'), into the log when the device is lost: what a player's log says of
+// it is this and the driver's fault report. Some 50 short notes a frame: about 0.01 ms. LARECOMP_VK_DEVLOST_TRACE=0:
+// none, 2: see its uses (with LARECOMP_SYNC_SUBMIT=1 the dump ends with the command list that faulted).
+enum { DL_RING = 128 };
+static char dl_ring[DL_RING][128];
 static unsigned dl_n;
 static int dl_on = -1;
 static void dl_note(const char *fmt, ...) {
-    if (dl_on < 0) dl_on = getenv("LARECOMP_VK_DEVLOST_TRACE") ? atoi(getenv("LARECOMP_VK_DEVLOST_TRACE")) : 0;
+    if (dl_on < 0) dl_on = getenv("LARECOMP_VK_DEVLOST_TRACE") ? atoi(getenv("LARECOMP_VK_DEVLOST_TRACE")) : 1;
     if (!dl_on) return;
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(dl_ring[dl_n++ & 63], sizeof dl_ring[0], fmt, ap);
+    vsnprintf(dl_ring[dl_n++ % DL_RING], sizeof dl_ring[0], fmt, ap);
     va_end(ap);
 }
 void vk_dl_note_upload(void *img, uint32_t w, uint32_t h, uint32_t lv) { dl_note("  upload %p %ux%u lv%u", img, w, h, lv); }
 void vk_devlost_dump(void) {
     if (!dl_on) return;
     LOG("[vk] last GPU operations before the device loss (oldest first):\n");
-    for (unsigned i = dl_n > 64 ? dl_n - 64 : 0; i < dl_n; i++) LOG("[vk]   %s\n", dl_ring[i & 63]);
+    for (unsigned i = dl_n > DL_RING ? dl_n - DL_RING : 0; i < dl_n; i++) LOG("[vk]   %s\n", dl_ring[i % DL_RING]);
 }
 static void gp_mark(VkCommandBuffer cb, const char *fmt, ...) {
     if (!g_gpuprof_frame || gp_n >= 511) return;
@@ -630,7 +631,6 @@ void vk_submit_extra(VkSemaphore wait, VkSemaphore signal, VkCommandBuffer extra
         PROF_T0();
         dl_note("submit %llu", (unsigned long long)submit_seq + 1);
         VkResult sr = vkQueueSubmit2(g_vk.queue, 1, &si, VK_NULL_HANDLE);
-        if (sr == VK_ERROR_DEVICE_LOST) vk_devlost_dump();
         VK_CHECK(sr);
         PROF_ADD(prof_submit);
     }
@@ -696,24 +696,49 @@ uint64_t renderer_submitted_seq(void) {
     return s;
 }
 
+// A set from this submission's pools. A pool gives only the descriptor types it was made with: NVIDIA's and AMD's drivers
+// hand out others all the same, Mali's doesn't (VK_ERROR_OUT_OF_POOL_MEMORY, as the spec allows) - the frigate's
+// hangar has a shader that writes an image, pools had no storage images, and every new one was refused the same way
+// (issue #223). LARECOMP_STRICT_POOLS=1: refuse like that on any device (test).
 VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout layout) {
+    static int strict = -1;
+    if (strict < 0) strict = getenv("LARECOMP_STRICT_POOLS") != NULL;
     Sub *s = sub();
+    uint32_t need[8];
+    bool needs = false, fresh = false;  // (need is filled; the pool was made for this set)
+    VkResult last = VK_SUCCESS;
     for (;;) {
         if (s->cur_pool == s->npools) {
-            if (s->npools == 16) FATAL("descriptor pools exhausted\n");
+            if (!needs) vk_layout_needs(layout, need), needs = true;
+            if (fresh || s->npools == 16)
+                FATAL("descriptor pools exhausted: error %d from %s pool (%d of them) for a set with %u samplers, %u textures + "
+                      "samplers, %u textures, %u storage images, %u uniform and %u storage buffers\n", last, fresh ? "a new" : "the last",
+                      s->npools, need[0], need[1], need[2], need[3], need[6], need[7]);
             VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 32768},
                                             {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4096u * (uint32_t)gmem_nwin()},
                                             {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 32768},
-                                            {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1024}, {VK_DESCRIPTOR_TYPE_SAMPLER, 1024}};
+                                            {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1024}, {VK_DESCRIPTOR_TYPE_SAMPLER, 1024},
+                                            {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1024}};
+            for (int i = 0; i < 6; i++) {  // (never less than some of the sets that asked for it)
+                if (sizes[i].descriptorCount < need[sizes[i].type] * 16) sizes[i].descriptorCount = need[sizes[i].type] * 16;
+                s->pool_has[s->npools][sizes[i].type] = sizes[i].descriptorCount;
+            }
             VkDescriptorPoolCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 8192,
-                                             .poolSizeCount = 5, .pPoolSizes = sizes};
+                                             .poolSizeCount = 6, .pPoolSizes = sizes};
             VK_CHECK(vkCreateDescriptorPool(g_vk.dev, &ci, NULL, &s->pools[s->npools++]));
+            fresh = true;
+        }
+        if (strict) {
+            if (!needs) vk_layout_needs(layout, need), needs = true;
+            bool fits = true;
+            for (int t = 0; t < 8; t++) fits &= need[t] <= s->pool_has[s->cur_pool][t];
+            if (!fits) { last = VK_ERROR_OUT_OF_POOL_MEMORY, s->cur_pool++; continue; }
         }
         VkDescriptorSetAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
                                           .descriptorPool = s->pools[s->cur_pool], .descriptorSetCount = 1, .pSetLayouts = &layout};
         VkDescriptorSet set;
-        VkResult r = vkAllocateDescriptorSets(g_vk.dev, &ai, &set);
-        if (r == VK_SUCCESS) return set;
+        last = vkAllocateDescriptorSets(g_vk.dev, &ai, &set);
+        if (last == VK_SUCCESS) return set;
         s->cur_pool++;
     }
 }
@@ -1573,6 +1598,7 @@ static struct {
     float vp[16], vp_prev[16];  // this frame's and the last frame's camera (view-projection, column-major)
     bool vp_ok, vp_prev_ok;
     float zworld;               // where the world's depth range starts (0.039)
+    float fov_y;                // the camera's field of view up and down (radians)
     TexBackend hud;             // the game image just before its first camera-attached draw (the HUD) this frame
     const TexBackend *hud_of;   // the image it is of (hud_valid)
     bool hud_valid;
@@ -1621,6 +1647,7 @@ static void dlss_note_camera(uint32_t vcbuf_mask, float zn) {
     memcpy(dl.vp, f, sizeof dl.vp);
     dl.vp_ok = true;
     dl.zworld = zn;
+    dl.fov_y = 2 * atanf(1 / p[5]);
 }
 
 static VkFormat raw_format(const TexBackend *b);
@@ -3407,8 +3434,9 @@ static void *preload_thread(void *arg) {
     return NULL;
 }
 
-// Video > Pre-load shaders on and not done yet in this process: start (from the start screen; or at the game's
-// start without one - then beside it, the game taking what's ready). Off with debug options that change translations.
+// Video > Pre-load shaders on and not done yet in this process: start (from the start screen, once the game is set up;
+// or at the game's start without one - then beside it, the game taking what's ready). Off with debug options that
+// change translations.
 bool g_cli_preload_shaders;  // --preload-shaders (runtime/main.c): this run's pre-load, whatever the setting
 
 void vk_preload_start(void) {
@@ -6509,6 +6537,26 @@ static void draw_(CmdRec *r, bool indexed) {
         Prog *p2 = get_program(st.program, &vk2, &fkey, cls0);
         if (p2 && atomic_load(&p2->state) == 1) pr = p2, edge = true, edge_k = hud_k, hud_k = 1;
     }
+    // The arm cannon at a wider field of view than the view's: smaller. A smaller viewport would do (below, as for a
+    // larger one), but the gun ends where the view does, and that edge came up into the picture: the arm cut off along
+    // a straight line (issue #222). So its vertex shader scales it (x_mode bit 4) and what lies past the view's edge
+    // is drawn too. All of its draws or none: its depth pre-pass and the colors tested EQUAL against it must agree, so
+    // while a shader is still missing they all take the smaller viewport.
+    bool gun = !edge && !boxed && st.depth_range[0][0] == 0.009765623f && st.depth_range[0][1] == 0.038671874f, gun_vs = false;
+    float gun_s = 1;
+    if (gun) {
+        extern float rt_gun_view_scale(void);
+        extern uint64_t vk_frame_counter(void);
+        static uint64_t missing;  // (the last frame one was, + 1)
+        gun_s = rt_gun_view_scale();
+        if (gun_s < 1 && !pr->has_gs && !pr->gs_emul) {
+            ShaderKey vk2 = vkey;
+            vk2.x_mode |= 16;
+            Prog *p2 = get_program(st.program, &vk2, &fkey, cls0);
+            if (!p2 || atomic_load(&p2->state) != 1) missing = vk_frame_counter() + 1;
+            else if (vk_frame_counter() > missing) pr = p2, gun_vs = true;
+        }
+    }
     vp_edge = edge;
 
     uint32_t mode = (uint32_t)r->x[0];
@@ -6706,8 +6754,9 @@ static void draw_(CmdRec *r, bool indexed) {
     if (prof) prof_dyn += SDL_GetTicksNS() - prof_td_;
     PROF_T0();
     // (the edge stretch's vertex shader: rscale[0].x = how much wider the window is than the box; .y: how much taller)
-    float vrs0[4] = {tall ? 1 : edge_k, tall ? edge_k : 1, 0, 0};
-    VkDescriptorSet vset = stage_set(pr, pr->set_layout[0], 0, 0, pr->vi, edge ? vrs0 : NULL, 0, 0, 0, NULL);
+    // (the gun's: both as large as it's drawn)
+    float vrs0[4] = {gun_vs ? gun_s : tall ? 1 : edge_k, gun_vs ? gun_s : tall ? edge_k : 1, 0, 0};
+    VkDescriptorSet vset = stage_set(pr, pr->set_layout[0], 0, 0, pr->vi, edge || gun_vs ? vrs0 : NULL, 0, 0, 0, NULL);
     PROF_ADD(prof_sets);
     VkDescriptorImageInfo fii[64];
     uint64_t prof_tx_ = prof ? SDL_GetTicksNS() : 0;
@@ -6735,9 +6784,9 @@ static void draw_(CmdRec *r, bool indexed) {
         // group - its depth pre-pass, its colour passes, its effects - has the depth range the game gives that group
         // alone (NCustomRender::construct_depth_range_from_flags, model flag 0x100); its viewport is scaled about its
         // middle, the same picture as a projection at that field of view. (The scissor still clips to the target.)
-        if (!edge && !boxed && zn == 0.009765623f && zf == 0.038671874f) {
-            extern float rt_gun_view_scale(void);
-            float s = rt_gun_view_scale();
+        // Smaller, its vertex shader does it (gun_vs above).
+        if (gun && !gun_vs) {
+            float s = gun_s;
             // (within the device's viewport size and bounds: 16384 / +-32768 on most, the spec's least 4096 / +-8192)
             const VkPhysicalDeviceLimits *l = &g_vk.props.limits;
             float big = fmaxf(fabsf(vw), fabsf(vh)), most = fminf((float)l->maxViewportDimensions[0],
@@ -7866,14 +7915,21 @@ static VkImageView post_process(VkCommandBuffer cb, TexBackend *b, double ow_d, 
                        .mv_image = mv->image, .mv_view = post_view(mv), .mv_format = (uint32_t)mv->format,
                        .out_image = o->image, .out_view = post_view(o), .out_format = (uint32_t)o->format, .out_w = ow, .out_h = oh,
                        .jitter_x = flip ? -dl.jx : dl.jx, .jitter_y = flip ? -dl.jy : dl.jy,
-                       .depth_inverted = dlss_inverted(), .reset = !dl.had || cut};
+                       .fov_y = dl.fov_y, .depth_inverted = dlss_inverted(), .reset = !dl.had || cut};
         vk_full_barrier(cb);
         // (what the color texels are, for FSR: PQ in an HDR frame, else linear float or sRGB-encoded bytes)
         int cs = *pq ? 2 : tex_linear(src_tb) ? 0 : 1;
         TexBackend *re = tk == 1 ? NULL : fsr_reactive(cb, b);
         bool ok = tk == 1 ? dlss_evaluate(&ev) : fsr_evaluate(tk, &ev, cs, re ? (void *)re->image : NULL, re ? (uint32_t)re->format : 0);
         dl.broken = !ok;  // (no jitter while it can't run: the upscaler tries again, the image stays still)
-        if (ok) { v = post_view(o); dl.had = true; dl.kind = tk; }
+        static int show = -1;  // (LARECOMP_FSR_SHOW_MASK=1: the HUD mask on the screen instead)
+        if (show < 0) show = getenv("LARECOMP_FSR_SHOW_MASK") != NULL;
+        if (ok) {
+            v = post_view(show && re ? re : o);
+            if (show && re) sharp = 0;
+            dl.had = true;
+            dl.kind = tk;
+        }
         else {  // (the game image goes on as without it: the scaling filter)
             dl.had = false;
             scale = (!up && !down) || filt == FILTER_BILINEAR ? -1 : filt;
