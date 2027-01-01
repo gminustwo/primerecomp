@@ -5,7 +5,8 @@
   make_mods.py --site FOLDER   also writes them into a checkout of github.com/gminustwo/mods, game folder FOLDER (e.g.
                                ../mods/reprimed): mod.json, the .zip and a picture of each (needs Pillow)
 
-The pictures are drawn here: nothing of the game is in them."""
+The pictures (1.png) are drawn here: nothing of the game is in them. A mod that has a picture from the game there instead
+(1.jpg) keeps it. Nothing in them names the mod: its card does that under the picture."""
 import argparse, io, json, math, os, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,8 +115,7 @@ class Canvas:
         q = 26
         self.d.ellipse(((x - q) * K, (y - q) * K, (x + q) * K, (y + q) * K), fill=(60, 28, 12), outline=color, width=5 * K)
 
-    def done(self, title):
-        self.text(640, 655, title, 40)
+    def done(self):
         return self.im.resize((1280, 720), self.Image.LANCZOS)
 
 
@@ -234,12 +234,14 @@ def site(folder):
         with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as f:
             f.writestr(zipfile.ZipInfo('mod.ini', (2026, 12, 31, 0, 0, 0)), text, zipfile.ZIP_DEFLATED)
         open(os.path.join(to, m['id'] + '.zip'), 'wb').write(z.getvalue())
+        real = os.path.exists(os.path.join(to, '1.jpg'))
         j = {'name': m['name'], 'author': m['author'], 'kind': m['kind'], 'version': m['version'], 'date': DATES.get(m['id'], DATE), 'about': m['about'],
-             'description': m['text'], 'file': m['id'] + '.zip', 'pictures': ['1.png'], 'ai': AI}
+             'description': m['text'], 'file': m['id'] + '.zip', 'pictures': ['1.jpg' if real else '1.png'], 'ai': AI}
         open(os.path.join(to, 'mod.json'), 'w', encoding='utf-8', newline='\n').write(json.dumps(j, indent=2, ensure_ascii=False) + '\n')
-        c = Canvas(font)
-        PICTURES[m['id']](c)
-        c.done(m['name']).save(os.path.join(to, '1.png'), optimize=True)
+        if not real:
+            c = Canvas(font)
+            PICTURES[m['id']](c)
+            c.done().save(os.path.join(to, '1.png'), optimize=True)
         print(to)
 
 
