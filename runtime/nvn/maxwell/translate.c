@@ -2523,9 +2523,7 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
             }
             if (!((c->omap_target >> (rt * 4)) & 0xF)) continue;
             int kind = key ? key->rt_kind[rt] : 0;
-            // (the two outputs of target 0: Adreno's compiler takes them for a conflict unless both give their index)
-            const char *index = rt == 0 && maxwell_flat_stacks && key && key->rt_kind[1] == RT_KIND_DUAL ? ", index = 0" : "";
-            sp(&s, "layout(location = %d%s) out %s c%d;\n", rt, index, kind == 1 ? "ivec4" : kind == 2 ? "uvec4" : "vec4", rt);
+            sp(&s, "layout(location = %d) out %s c%d;\n", rt, kind == 1 ? "ivec4" : kind == 2 ? "uvec4" : "vec4", rt);
         }
         if (c->omap_depth) info->writes_depth = true;
     } else if (stage == STAGE_GEOMETRY) {
