@@ -6477,7 +6477,11 @@ static void draw_(CmdRec *r, bool indexed) {
     int hud = 0;
     const bool tall = pass_sy > pass_sx * 1.01f;
     bool spread = false;
-    if (tall && !boxed && st.rt.ncolor && st.rt.color[0] && helmet_shape(r)) boxed = true;
+    // (The helmet's black shape is drawn twice before the frame: into the depth pre-pass, which has no color target, then
+    // black. Both go where the frame does, which is drawn LEQUAL against their depth: with the pre-pass's stretched like
+    // the world, the frame was refused and its place stayed black at 16:10.)
+    NvnTexture *box_rt = st.rt.ncolor && st.rt.color[0] ? st.rt.color[0] : st.rt.depth;
+    if (tall && !boxed && box_rt && helmet_shape(r)) boxed = true;
     if (boxed && (tall || pass_sx > pass_sy * 1.01f)) {
         extern bool game_in_play(void);  // runtime/hle/game.c
         static int env = -2;  // (test) LARECOMP_HUD=edges|21:9|middle: instead of the setting
@@ -6488,7 +6492,7 @@ static void draw_(CmdRec *r, bool indexed) {
         int place = env >= 0 ? env : g_settings.hud;
         int pw, ph;
         pass_size(&pw, &ph);
-        float u = fminf(pass_sx, pass_sy), bw = st.rt.color[0]->width * u, bh = st.rt.color[0]->height * u;
+        float u = fminf(pass_sx, pass_sy), bw = box_rt->width * u, bh = box_rt->height * u;
         float tw = place == HUD_21_9 ? fminf((float)pw, bh * 21 / 9) : (float)pw;  // (the width the HUD spans)
         if (tall) bw = bh, tw = (float)ph, pw = ph;  // (the heights, from here on; 21:9 as the edges)
         hud_far = floorf((tw - bw) * 0.5f);
@@ -6523,7 +6527,7 @@ static void draw_(CmdRec *r, bool indexed) {
                                    hud_k != 1 ? "boxed, stretched (the HUD's span, or the window)" : "boxed (16:9 middle)");
     float edge_k = 1;
     if (boxed && !hud && hud_k == 1 && !pr->has_gs && !pr->gs_emul && (tall || pass_sx > pass_sy) && st.viewport[0][0] == 0 && st.viewport[0][1] == 0 &&
-        st.viewport[0][2] >= st.rt.color[0]->width && st.viewport[0][3] >= st.rt.color[0]->height &&
+        st.viewport[0][2] >= box_rt->width && st.viewport[0][3] >= box_rt->height &&
         ((edge_overlay(g_cur_fs_hash) && !on_glass()) || edge_quad(r)) && !shows_movie(pr)) {
         ShaderKey vk2 = vkey;
         vk2.x_mode |= tall ? 4 : 2;
@@ -6531,7 +6535,7 @@ static void draw_(CmdRec *r, bool indexed) {
         if (p2 && atomic_load(&p2->state) == 1) pr = p2, edge = true, edge_k = tall ? pass_sy / pass_sx : pass_sx / pass_sy;
     }
     if (spread && !pr->has_gs && !pr->gs_emul && st.viewport[0][0] == 0 && st.viewport[0][1] == 0 &&
-        st.viewport[0][2] >= st.rt.color[0]->width && st.viewport[0][3] >= st.rt.color[0]->height) {
+        st.viewport[0][2] >= box_rt->width && st.viewport[0][3] >= box_rt->height) {
         ShaderKey vk2 = vkey;
         vk2.x_mode |= 8;
         Prog *p2 = get_program(st.program, &vk2, &fkey, cls0);
@@ -6771,8 +6775,8 @@ static void draw_(CmdRec *r, bool indexed) {
         pass_size(&pw, &ph);
         float u = fminf(pass_sx, pass_sy);
         vp_sx = tall ? u : u * hud_k, vp_sy = tall ? u * hud_k : u;
-        vp_ox = (pw - st.rt.color[0]->width * vp_sx) * 0.5f + (tall ? 0 : hud_dx);
-        vp_oy = (ph - st.rt.color[0]->height * vp_sy) * 0.5f + (tall ? hud_dx : 0);
+        vp_ox = (pw - box_rt->width * vp_sx) * 0.5f + (tall ? 0 : hud_dx);
+        vp_oy = (ph - box_rt->height * vp_sy) * 0.5f + (tall ? hud_dx : 0);
     }
     {
         // (edge stretch: the viewport is the whole target, the vertex shader puts the box in its middle; fragments
