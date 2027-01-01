@@ -1,32 +1,37 @@
-# PrimeRecomp
+# Reprimed
 
-[![release](https://img.shields.io/github/v/release/gminustwo/primerecomp?filter=v%2A&sort=semver&display_name=tag&label=release&color=orange)](https://github.com/gminustwo/primerecomp/releases/latest)
-[![downloads](https://img.shields.io/github/downloads/gminustwo/primerecomp/total?label=downloads&color=brightgreen)](https://github.com/gminustwo/primerecomp/releases)
+[![release](https://img.shields.io/github/v/release/gminustwo/reprimed?filter=v%2A&sort=semver&display_name=tag&label=release&color=orange)](https://github.com/gminustwo/reprimed/releases/latest)
+[![downloads](https://img.shields.io/github/downloads/gminustwo/reprimed/total?label=downloads&color=brightgreen)](https://github.com/gminustwo/reprimed/releases)
 [![Discord](https://img.shields.io/discord/1563998517536760009?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/CdwFjGCEGf)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/rengar)
 
-**PrimeRecomp** runs *Metroid Prime Remastered* (Nintendo Switch, 2023) natively on Windows, macOS (Apple Silicon) and
-Linux, including the Steam Deck. The game's code is statically recompiled.
+**Reprimed** is a PC port of *Metroid Prime Remastered* (Nintendo Switch, 2023), built on a decompilation of the game.
+It runs on Windows, macOS (Apple Silicon) and Linux, including the Steam Deck. Until v1.0.0 it was called PrimeRecomp.
+
+The game's code is in [`decomp/`](decomp) as C++, written from the original function by function. Version 1.0.0 of the
+game is the only one supported. On Windows and Linux PCs with AVX2, that C++ runs as the processor's own code. On older
+processors, Macs, ARM Linux and Android it is built for the Switch's processor first, then recompiled for yours. The
+console's system library (the game's `sdk` file) is recompiled from your copy everywhere.
 
 Chat and news: the project's Discord server, https://discord.gg/CdwFjGCEGf (also in the start screen's Settings,
-Prelaunch tab; bug reports go on [Issues](https://github.com/gminustwo/primerecomp/issues), below, and feature requests on
-[Discussions](https://github.com/gminustwo/primerecomp/discussions/categories/feature-requests)).
+Prelaunch tab; bug reports go on [Issues](https://github.com/gminustwo/reprimed/issues), below, and feature requests on
+[Discussions](https://github.com/gminustwo/reprimed/discussions/categories/feature-requests)).
 To support the project: [Buy Me a Coffee](https://buymeacoffee.com/rengar) (also in Settings,
 Prelaunch tab).
 
 > [!NOTE]
 > **No game files are included.** You need your own copy of Metroid Prime Remastered for Nintendo Switch,
-> version 1.0.0 (no updates), dumped from your own console. Nothing from the game is in this repository or in the
-> release downloads; the game is recompiled on your PC from your files the first time you set it up.
+> version 1.0.0 (no updates), dumped from your own console. Reprimed does not include any copyrighted assets, in this
+> repository or in the release downloads. Setup takes the game's data and the console library from your files.
 
 > [!IMPORTANT]
 > **Bug reports:**
 >
-> Use the **Bug report** form on [Issues](https://github.com/gminustwo/primerecomp/issues/new/choose) and attach the
-> log of the run where the problem happened: `primerecomp.log`, or `primerecomp.previous.log` if you've started
-> PrimeRecomp again since. [Reporting a problem](#reporting-a-problem) says where it is on each platform.
+> Use the **Bug report** form on [Issues](https://github.com/gminustwo/reprimed/issues/new/choose) and attach the
+> log of the run where the problem happened: `reprimed.log`, or `reprimed.previous.log` if you've started
+> Reprimed again since. [Reporting a problem](#reporting-a-problem) says where it is on each platform.
 
-![The PrimeRecomp start screen](docs/start_screen.jpg)
+![The Reprimed start screen](docs/start_screen.jpg)
 
 ![Samus at the Landing Site on Tallon IV](docs/landing_site.jpg)
 
@@ -97,7 +102,7 @@ Prelaunch tab).
   copies of Metroid Prime, Metroid Prime 2: Echoes, Metroid Prime 3: Corruption, the Metroid Prime Trilogy and Metroid
   Prime 4: Beyond. "Add a game" reads a disc image (ISO, GCM, CISO, RVZ; a Wii disc as RVZ, or extracted to a folder with
   Dolphin) or, for Metroid Prime 4, a [.nup package](https://github.com/a55uka/nup) or the folder with its extracted
-  `romfs` once, in the background. None come with PrimeRecomp. The GameCube game's doors can be made from a Metroid Prime disc too (the
+  `romfs` once, in the background. None come with Reprimed. The GameCube game's doors can be made from a Metroid Prime disc too (the
   Original Doors mod). A choice counts from the game's next start; mods with suits of their own go before a costume
 - Suit colors (F1 menu, Costumes tab): Samus' suit - all four of them, not a costume - in your own colors for the helmet, the
   armor and the rest, or a random set at the press of a button; recolored from your own game files as the suit
@@ -107,7 +112,7 @@ Prelaunch tab).
 - Save here (F1 menu, Quit tab, or F5 on a keyboard): saves the game in the room you're in, not only at a save
   station; loading it puts you back where you stood (Back to the same spot, on by default) or at the room's
   start point. Not during a cutscene or the frigate's self-destruct countdown
-- Mods (F1 menu, Mods tab): small downloads from the [mods site](https://gminustwo.github.io/mods/primerecomp/), picked,
+- Mods (F1 menu, Mods tab): small downloads from the [mods site](https://gminustwo.github.io/mods/reprimed/), picked,
   installed, switched on and off and removed in the menu. Each switches on something the program can do; none contains
   code or anything of the game:
   - Flick Stick: push the right stick out to face that way, turn it around to turn with it
@@ -136,12 +141,12 @@ Prelaunch tab).
   the tab and the popups show the set's own names and descriptions. Only a login token is kept, in
   `retroachievements.txt` next to the `save` folder, not your password. Or log in with your phone: the tab shows a QR
   code that opens a login page the game serves on your home network while the code is shown (the phone needs to be
-  on the same network; Windows may ask once to let PrimeRecomp use it). Not on Android yet
+  on the same network; Windows may ask once to let Reprimed use it). Not on Android yet
 - Completion (F1 menu, or Settings on the start screen: Progress tab): your latest play's item collection as the
   game counts it, with missiles, Energy Tanks, Power Bombs, upgrades and Chozo Artifacts found of each, the Log Book's
   scans, and each area's rooms explored; "Hide the counts" at the top keeps them out of sight
 - Shader pre-load (F1 menu, Graphics tab; on by default): the game's shaders built on the start screen - everything
-  you've seen, and the shaders of the rest of the game that come with PrimeRecomp as a list (hashes and render
+  you've seen, and the shaders of the rest of the game that come with Reprimed as a list (hashes and render
   settings only: their code is read from your own game files) - so nothing pops in or hitches the first time it's
   drawn, on a first visit too. The first start takes longer (B / Esc plays at once; the rest loads while you play)
 - Emulator mods (F1 menu, Mods tab): mods made for Ryujinx / yuzu or a modded Switch - game file (RomFS) mods - in
@@ -157,8 +162,8 @@ Prelaunch tab).
   PNG of any size, or DDS (BC1-BC7) for big packs. Turn on Dump textures to get the game's textures, named the way
   `mods` wants them (`dump\textures\tex_<size>_<name>.png`): edit one and put it in `mods`. Made for Remastered's own
   textures: GameCube / Wii (Dolphin) packs don't fit its models
-- Report bugs from inside PrimeRecomp (F1 menu, or Settings on the start screen: Report bugs): your answers and
-  the log go to the project's [Issues](https://github.com/gminustwo/primerecomp/issues) under your own GitHub account,
+- Report bugs from inside Reprimed (F1 menu, or Settings on the start screen: Report bugs): your answers and
+  the log go to the project's [Issues](https://github.com/gminustwo/reprimed/issues) under your own GitHub account,
   the log always with them
 
 ## Future work
@@ -172,7 +177,7 @@ Prelaunch tab).
   on the Steam Deck, ...)
 - **macOS:** a Mac with Apple Silicon (M1 or newer) and macOS 15 or newer
 - Your own Metroid Prime Remastered v1.0.0 game files, **extracted**: a folder holding `exefs` and `romfs` (extract
-  both from your own dump with your usual Switch tools), or the same files packed as a `.nup` package. PrimeRecomp
+  both from your own dump with your usual Switch tools), or the same files packed as a `.nup` package. Reprimed
   never asks for keys.
 
 ### Hardware
@@ -197,75 +202,85 @@ graphics and 16 GB (60 fps with FSR 1), GeForce GTX 1080 Ti, RTX 4060 Ti and RTX
 
 ### Windows
 
-1. Download `PrimeRecomp-v0.2.4-windows.zip` from [Releases](https://github.com/gminustwo/primerecomp/releases) and
+1. Download `Reprimed-v1.0.0-windows-x64.zip` from [Releases](https://github.com/gminustwo/reprimed/releases) and
    extract it somewhere you can write to (e.g. Documents or a games folder - not Program Files).
-2. Run `primerecomp.exe`. The start screen asks for your game files: choose the folder that holds `exefs` and
-   `romfs` (or your `.nup` package, the row below it), then **Set up**. It copies what it needs and recompiles the
-   game on your PC. This happens once and takes a few minutes or less (about a minute on a 16-core CPU).
-   **Use all processor cores**, above **Set up** (on by default), recompiles on every core of your CPU. If setup
+2. Run `reprimed.exe`. The start screen asks for your game files: choose the folder that holds `exefs` and
+   `romfs` (or your `.nup` package, the row below it), then **Set up**. It copies what it needs and builds the
+   game on your PC. This happens once and takes a few minutes or less (under a minute on a 16-core CPU).
+   **Use all processor cores**, above **Set up** (on by default), builds on every core of your CPU. If setup
    fails, or your PC freezes or restarts during it, turn it off: setup then uses half of the cores, which takes longer
    but is easier on the processor. It's also in Settings > Prelaunch.
 3. Press **Play**.
 
-Everything PrimeRecomp writes - game files, saves, settings (`primerecomp.ini`), logs - stays in its own folder, apart
-from a short note of where that folder is (`%LOCALAPPDATA%\PrimeRecomp\copies.txt`) so that newer versions find it
+Everything Reprimed writes - game files, saves, settings (`reprimed.ini`), logs - stays in its own folder, apart
+from a short note of where that folder is (`%LOCALAPPDATA%\Reprimed\copies.txt`) so that newer versions find it
 ([Updating](#updating)).
 
 ### macOS (Apple Silicon)
 
-1. Download `PrimeRecomp-v0.2.4-macOS.dmg` from [Releases](https://github.com/gminustwo/primerecomp/releases), open
-   it and drag **PrimeRecomp** onto **Applications**.
-2. PrimeRecomp isn't notarized by Apple, so macOS won't open it as downloaded. Open Terminal once and run:
+1. Download `Reprimed-v1.0.0-macOS.dmg` from [Releases](https://github.com/gminustwo/reprimed/releases), open
+   it and drag **Reprimed** onto **Applications**.
+2. Reprimed isn't notarized by Apple, so macOS won't open it as downloaded. Open Terminal once and run:
 
    ```
-   xattr -dr com.apple.quarantine /Applications/PrimeRecomp.app
+   xattr -dr com.apple.quarantine /Applications/Reprimed.app
    ```
 
-   This clears the "downloaded from the internet" mark from the app and from the tools inside it that recompile
-   the game: without this, macOS stops them. Do it again after each update.
-3. Open PrimeRecomp. The start screen works as on Windows: choose the folder that holds `exefs` and `romfs`,
+   This clears the "downloaded from the internet" mark from the app and from the tools inside it that build
+   the game: without this, macOS stops them. Do it again if you download a new version by hand.
+3. Open Reprimed. The start screen works as on Windows: choose the folder that holds `exefs` and `romfs`,
    **Set up**, then **Play**.
 
-Everything it writes goes to `~/Library/Application Support/io.github.primerecomp`. The first time each effect
+Everything it writes goes to `~/Library/Application Support/io.github.reprimed`. The first time each effect
 appears, MoltenVK compiles its shader for Metal, which can show as a brief hitch. More in
 [docs/macos.md](docs/macos.md).
 
 ### Linux
 
-1. Download `PrimeRecomp-v0.2.4-linux-x86_64.AppImage` from
-   [Releases](https://github.com/gminustwo/primerecomp/releases) and make it executable (`chmod +x`, or in your file
+1. Download `Reprimed-v1.0.0-linux-x86_64.AppImage` from
+   [Releases](https://github.com/gminustwo/reprimed/releases) and make it executable (`chmod +x`, or in your file
    manager: Properties -> Permissions -> executable).
 2. Run it. The start screen works as on Windows: choose the folder that holds `exefs` and `romfs`, **Set up**,
    then **Play**.
 
-Everything it writes goes to `~/.local/share/primerecomp`. To keep it all next to the AppImage instead, put an empty
-file named `portable.txt` beside it (the folder is then used as is: move what's in `~/.local/share/primerecomp`
+Everything it writes goes to `~/.local/share/reprimed`. To keep it all next to the AppImage instead, put an empty
+file named `portable.txt` beside it (the folder is then used as is: move what's in `~/.local/share/reprimed`
 there first to keep your setup and saves). If the AppImage won't start with a FUSE error, install your
 distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
 
 ### Steam Deck
 
-1. In Desktop Mode, put the AppImage in your home folder (e.g. `~/Games/PrimeRecomp/`), right-click it ->
+1. In Desktop Mode, put the AppImage in your home folder (e.g. `~/Games/Reprimed/`), right-click it ->
    Properties -> Permissions -> "Is executable", and copy your game files (the folder with `exefs` and `romfs`, or
    your `.nup` package) onto the Deck or its SD card.
 2. Run the AppImage, choose the game folder and **Set up** (once; it takes a while on the Deck).
    Do this in Desktop Mode: the file picker is a desktop file dialog.
 3. Add it to Steam: Games -> Add a Non-Steam Game to My Library -> Browse (set the file type to "All Files") -> the
    AppImage. It then starts from Game Mode.
-4. The first start on a Deck picks PrimeRecomp's **steady 30 fps** preset (900p scaled down to the screen, full game
-   speed). PrimeRecomp's menu (press both sticks in) has it on the Graphics tab and a **60 fps** preset (900p too)
+4. The first start on a Deck picks Reprimed's **steady 30 fps** preset (900p scaled down to the screen, full game
+   speed). Reprimed's menu (press both sticks in) has it on the Graphics tab and a **60 fps** preset (900p too)
    under "Steam Deck" (pick one there after updating from v0.0.2); turn on **Show FPS** to see which one holds where
    you play.
 
-The setup puts about 8 GB in `~/.local/share/primerecomp`; [docs/linux.md](docs/linux.md#steam-deck) shows how to
+The setup puts about 8 GB in `~/.local/share/reprimed`; [docs/linux.md](docs/linux.md#steam-deck) shows how to
 keep it on the SD card instead.
 
 ### Updating
 
-From v0.0.8 on, the start screen checks for a new version and offers it: **UPDATE TO ...** next to PLAY. On Windows
-and with the AppImage (Linux, Steam Deck), **Update now** downloads and installs it in place - your shortcuts
-(Steam, Playnite) keep working - and PrimeRecomp restarts by itself; on macOS it opens the download page. The check
-only asks GitHub for the latest release; turn it off in Settings > Prelaunch (Check for updates).
+The start screen checks for a new version and offers it: **UPDATE TO ...** next to PLAY. **Update now** downloads and
+installs it in place - your shortcuts (Steam, Playnite) keep working - and Reprimed restarts by itself. That goes for
+Windows, the AppImage (Linux, Steam Deck) and, from v1.0.0 on, macOS. The check only asks GitHub for the latest release;
+turn it off in Settings > Prelaunch (Check for updates). The Android app has no check: install the new APK over it.
+
+**From PrimeRecomp** (v0.0.8 to v0.2.4), the start screen's update works the same way. Your game files, saves, settings
+and mods carry over:
+
+- Windows: everything stays in the folder it is in. `primerecomp.exe` stays too and starts `reprimed.exe`, so your
+  shortcuts keep working. `primerecomp.ini` becomes `reprimed.ini`, and the log is now `reprimed.log`.
+- Linux: `~/.local/share/primerecomp` becomes `~/.local/share/reprimed` at the first start.
+- macOS: PrimeRecomp opens the download page. Drag the new app to Applications and delete the old one. Your data folder
+  is renamed at the first start.
+- The game is built again once from the files already there. You don't choose them again.
 
 ### Saves from an emulator or a Switch
 
@@ -283,7 +298,7 @@ and headless setup options. Linux keeps its standalone AppImage.
 
 ### Starting from a launcher (Playnite, Steam, ...)
 
-Two arguments start PrimeRecomp without its start screen, for a game launcher's shortcut (Playnite: the game's
+Two arguments start Reprimed without its start screen, for a game launcher's shortcut (Playnite: the game's
 Actions; Steam: Properties -> Launch Options; the AppImage takes them too):
 
 - `--play` goes straight into the game. With **Pre-load shaders** on (Graphics tab), the shaders load beside the game
@@ -294,69 +309,69 @@ Actions; Steam: Properties -> Launch Options; the AppImage takes them too):
 
 Until the game files are set up, both open the start screen as usual.
 
-**PrimeRecomp's own menu** (graphics, controls, audio, quitting): **F1**, or on a controller both sticks pressed in
+**Reprimed's own menu** (graphics, controls, audio, quitting): **F1**, or on a controller both sticks pressed in
 (or Back + Start; Start + Z on a GameCube controller). It fills the screen, up to 21:9 and wider: L1 / R1 (Q / E) switch
 tabs, the panel on the right explains the selected row, and the bar at the bottom shows the buttons. Fullscreen: F11 or
 Alt+Enter.
 
 ## Reporting a problem
 
-The quickest way is from PrimeRecomp itself: **Report bugs** in the F1 menu (or in Settings on the start screen) asks
-the form's questions, fills in your setup, and sends the report to [Issues](https://github.com/gminustwo/primerecomp/issues)
+The quickest way is from Reprimed itself: **Report bugs** in the F1 menu (or in Settings on the start screen) asks
+the form's questions, fills in your setup, and sends the report to [Issues](https://github.com/gminustwo/reprimed/issues)
 with the log of the run you pick - this run's, or the run before's after a crash. You sign in with your GitHub account
 (a code to enter at github.com/login/device), so the report is yours: GitHub tells you of replies, and you can add
 screenshots there. In the log it sends, your home folder is written as `~` (`%USERPROFILE%` on Windows).
 
-Or open an issue on the [Issues](https://github.com/gminustwo/primerecomp/issues/new/choose) page and pick **Bug report**:
+Or open an issue on the [Issues](https://github.com/gminustwo/reprimed/issues/new/choose) page and pick **Bug report**:
 the form asks for what helps. Please check the open issues first, and report one problem per issue. What to have at
 hand:
 
-- **The version**: in the lower right corner of the start screen, e.g. "Version 0.2.4". A newer version may already
+- **The version**: in the lower right corner of the start screen, e.g. "Version 1.0.0". A newer version may already
   fix it: the start screen offers it (**UPDATE TO ...**).
 - **What happened and where**: the room (the map names it) or the menu, cutscene or start screen, and the moment,
   whether it happens every time, and how to get there.
-- **The log (required)**: a bug report needs the log of the run where the problem happened. PrimeRecomp writes it to
-  `primerecomp.log`, and each start renames the last one to `primerecomp.previous.log` and begins a new one. So if you
-  started PrimeRecomp again after the problem, attach `primerecomp.previous.log`; after a second start the log of the
-  problem is gone, so copy it somewhere before you play again. Drag it into the issue. Both are in PrimeRecomp's
+- **The log (required)**: a bug report needs the log of the run where the problem happened. Reprimed writes it to
+  `reprimed.log`, and each start renames the last one to `reprimed.previous.log` and begins a new one. So if you
+  started Reprimed again after the problem, attach `reprimed.previous.log`; after a second start the log of the
+  problem is gone, so copy it somewhere before you play again. Drag it into the issue. Both are in Reprimed's
   folder (on the start screen, **Settings > Prelaunch > Game files**: Show in Explorer / Open folder / Show in Finder):
-  - Windows: next to `primerecomp.exe`
-  - Linux and Steam Deck: `~/.local/share/primerecomp`, or next to the AppImage with `portable.txt` beside it
-  - macOS: `~/Library/Application Support/io.github.primerecomp`
+  - Windows: next to `reprimed.exe`
+  - Linux and Steam Deck: `~/.local/share/reprimed`, or next to the AppImage with `portable.txt` beside it
+  - macOS: `~/Library/Application Support/io.github.reprimed`
   - Android: `Android/data/io.github.primerecomp/files`
   - Started from RecompLauncher: the game's `recompdata` folder (the launcher's Log folder button opens it)
 
   It notes your build, your PC and graphics card, your settings and what you change, each room you enter and your
   items there, the frame rate, and how the run ended. Nothing leaves your PC unless you attach it; it shows the
-  folders PrimeRecomp uses, which can include your user name.
-- **Your setup**: the controller (and whether you start PrimeRecomp through Steam or another launcher), your display,
+  folders Reprimed uses, which can include your user name.
+- **Your setup**: the controller (and whether you start Reprimed through Steam or another launcher), your display,
   aspect ratio and frame rate, HDR and the upscaler, mods or a texture pack, your CPU and graphics card.
 - **A screenshot or a short video** for anything you can see. For a graphics problem, press **F9** at the spot: it
-  saves a capture of that frame in `build/f9_<frame>/` in PrimeRecomp's folder (zip it up). **F8** notes your position
+  saves a capture of that frame in `build/f9_<frame>/` in Reprimed's folder (zip it up). **F8** notes your position
   in `positions.txt` and the log.
 - **Your save** can help too: zip up the `save` folder, in the same folder.
 
 Ideas and feature requests go on
-[Discussions > Feature Requests](https://github.com/gminustwo/primerecomp/discussions/categories/feature-requests)
+[Discussions > Feature Requests](https://github.com/gminustwo/reprimed/discussions/categories/feature-requests)
 instead, where others can upvote them; if someone asked already, upvote theirs.
 
 ## Credits
 
 ### LAS Recomp
 
-PrimeRecomp is a fork of [LAS Recomp](https://github.com/peiikai/LASRecomp) (MIT), starting from upstream commit
+Reprimed is a fork of [LAS Recomp](https://github.com/peiikai/LASRecomp) (MIT), starting from upstream commit
 `b846e72`. LAS Recomp's full history is in its own repository.
 
 ## Legal
 
-PrimeRecomp is a fan project. It is not affiliated with, endorsed by or sponsored by Nintendo or Retro Studios.
+Reprimed is a fan project. It is not affiliated with, endorsed by or sponsored by Nintendo or Retro Studios.
 *Metroid* and *Metroid Prime* are trademarks of Nintendo. No game files, game code, assets or fonts are included -
 not in this repository and not in release builds. You must provide your own legally obtained copy of the game.
 
 ## License
 
-PrimeRecomp's code - LAS Recomp's code and the changes made for Metroid Prime Remastered - is open source under the
-[MIT License](LICENSE) (copyright Peiikai, and the PrimeRecomp contributors for their changes). Third-party
+Reprimed's code - LAS Recomp's code and the changes made for Metroid Prime Remastered - is open source under the
+[MIT License](LICENSE) (copyright Peiikai, and the Reprimed contributors for their changes). Third-party
 components keep their own licenses: Dear ImGui (MIT), Vulkan Memory Allocator (MIT), SMAA (MIT), AMD FSR 1 (MIT),
 AMD's FSR API headers (MIT), SPIRV-Cross (Apache 2.0; the Windows release's OpenGL renderer), AMD's FSR 3 / 4 runtime in the Windows release (AMD's license, binary form only:
 `AMD-FSR-LICENSE.md` next to the executable),
@@ -364,7 +379,7 @@ bcdec (MIT), miniz (MIT), zstd's decompressor (BSD), rcheevos' server API (MIT),
 dynamically), shaderc (Apache 2.0), the Zig compiler (MIT; its LLVM / Clang / LLD: Apache 2.0 with LLVM exceptions;
 its C library headers keep their own licenses) and the game code generator helper's bundled libraries listed above
 (Unicorn is under the GPL: the helper is a separate program the setup runs, and its sources are this repository plus
-Unicorn's published sources). The license covers PrimeRecomp's code only - it grants nothing for Nintendo's game,
+Unicorn's published sources). The license covers Reprimed's code only - it grants nothing for Nintendo's game,
 which you must supply yourself.
 
 ### Source code of bundled third-party components

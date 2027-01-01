@@ -111,10 +111,10 @@ static void create_instance(void) {
     uint32_t loader = VK_API_VERSION_1_0;
     PFN_vkEnumerateInstanceVersion eiv = (PFN_vkEnumerateInstanceVersion)vkGetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
     if (eiv) eiv(&loader);
-    if (loader < VK_API_VERSION_1_1) FATAL("the Vulkan loader is version 1.0: PrimeRecomp needs Vulkan 1.1 or newer (update the GPU driver)\n");
+    if (loader < VK_API_VERSION_1_1) FATAL("the Vulkan loader is version 1.0: Reprimed needs Vulkan 1.1 or newer (update the GPU driver)\n");
     g_vk.api = loader < VK_API_VERSION_1_3 ? VK_MAKE_API_VERSION(0, 1, VK_API_VERSION_MINOR(loader), 0) : VK_API_VERSION_1_3;
-    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "PrimeRecomp",
-                             .pEngineName = "PrimeRecomp", .apiVersion = g_vk.api};
+    VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "Reprimed",
+                             .pEngineName = "Reprimed", .apiVersion = g_vk.api};
     VkInstanceCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .flags = flags, .pApplicationInfo = &app,
                                .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext,
                                .enabledLayerCount = validate ? 1 : 0, .ppEnabledLayerNames = layers};
@@ -1629,7 +1629,7 @@ void ui_window_init(void) {
     { extern void kernel_set_memory_layout(int gb); kernel_set_memory_layout(g_settings.game_memory); }  // (once)
     { extern void discord_start(void); discord_start(); }  // (the Discord status: runtime/discord.c)
     { extern void ra_start(void); ra_start(); }  // (RetroAchievements: runtime/retroach.c)
-    // primerecomp.ini steam_controller_direct = 1: SDL drives a Steam Controller itself (its gyro too: Steam Input's
+    // reprimed.ini steam_controller_direct = 1: SDL drives a Steam Controller itself (its gyro too: Steam Input's
     // virtual pad has none) - for Steam Input turned off for this game (runtime/hle/motion.c)
     if (g_settings.steam_controller_direct) SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
 #ifdef __APPLE__
@@ -1676,7 +1676,7 @@ void ui_window_init(void) {
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(VKGL)
     vk_find_driver();
 #endif
-    window = SDL_CreateWindow("PrimeRecomp", win_w, win_h, wflags);
+    window = SDL_CreateWindow("Reprimed", win_w, win_h, wflags);
     if (!window && strstr(SDL_GetError(), "VK_KHR_surface"))
         FATAL("Vulkan finds no graphics driver (SDL_CreateWindow: %s): the [vk] lines above say what it was given\n", SDL_GetError());
     if (!window) FATAL("SDL_CreateWindow: %s\n", SDL_GetError());

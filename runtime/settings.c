@@ -11,10 +11,10 @@
 
 #define SETTINGS_FILE settings_file()
 
-// LARECOMP_SETTINGS=<path>: another settings file (test runs never touch the player's primerecomp.ini)
+// LARECOMP_SETTINGS=<path>: another settings file (test runs never touch the player's reprimed.ini)
 static const char *settings_file(void) {
     const char *e = getenv("LARECOMP_SETTINGS");
-    return e && *e ? e : "primerecomp.ini";
+    return e && *e ? e : "reprimed.ini";
 }
 
 Settings g_settings = {
@@ -210,12 +210,15 @@ void settings_load(void) {
     static bool loaded;
     if (loaded) return;
     loaded = true;
-    FILE *f = fopen(SETTINGS_FILE, "r");
-    // larecomp.ini until 2026-10-25: renamed, then saved again below (without Link's Awakening's keys)
-    bool migrated = !f && !getenv("LARECOMP_SETTINGS") && rename("larecomp.ini", SETTINGS_FILE) == 0;
-    if (migrated) {
-        LOG("[settings] larecomp.ini renamed to %s\n", SETTINGS_FILE);
-        f = fopen(SETTINGS_FILE, "r");
+    FILE *f = fopen(SETTINGS_FILE, "r"), *older = NULL;
+    // primerecomp.ini until v1.0.0, larecomp.ini until 2026-10-25: renamed, then saved again below (without what's no
+    // setting any more). Both there (a launcher wrote a few settings into the new one already): the old one's first.
+    static const char *const OLD[] = {"primerecomp.ini", "larecomp.ini"};
+    bool migrated = false;
+    for (int i = 0; i < 2 && !migrated && !getenv("LARECOMP_SETTINGS"); i++) {
+        if (f) migrated = i == 0 && (older = fopen(OLD[i], "r")) != NULL;
+        else if ((migrated = rename(OLD[i], SETTINGS_FILE) == 0)) f = fopen(SETTINGS_FILE, "r");
+        if (migrated) LOG("[settings] %s is %s now\n", OLD[i], SETTINGS_FILE);
     }
     if (!f) {  // (a first start: on a Steam Deck its steady 30 fps preset)
         if (settings_on_steam_deck()) settings_steam_deck_preset(30);
@@ -224,7 +227,13 @@ void settings_load(void) {
     }
     char line[4400];  // (mods_order / mods_disabled: lists of folder names)
     bool tip_key = false;
-    for (bool first = true; fgets(line, sizeof line, f); first = false) {
+    FILE *in = older ? older : f;
+    for (bool first = true;; first = false) {
+        if (!fgets(line, sizeof line, in)) {
+            if (in == f) break;
+            in = f, first = true;
+            if (!fgets(line, sizeof line, in)) break;
+        }
         char key[64];
         char val[4200] = "";
         // (a file saved by an editor as "UTF-8 with BOM": the mark hid the first line's key)
@@ -422,9 +431,10 @@ void settings_load(void) {
     LOG("[settings] loaded %s\n", SETTINGS_FILE);
     log_settings(true);
     if (migrated) settings_save();
+    if (older) fclose(older), remove(OLD[0]);
 }
 
-// The settings as primerecomp.ini has them, written through put: to the file, or to a buffer (Out.s) for the log
+// The settings as reprimed.ini has them, written through put: to the file, or to a buffer (Out.s) for the log
 typedef struct { FILE *f; char *s; size_t n, cap; } Out;
 static void put(void *ctx, const char *fmt, ...) {
     Out *o = ctx;
@@ -439,7 +449,7 @@ static void put(void *ctx, const char *fmt, ...) {
 }
 
 static void write_settings(void *o) {
-    put(o, "# PrimeRecomp settings (edited from the in-game menu: F1, or L3+R3 on a controller)\n");
+    put(o, "# Reprimed settings (edited from the in-game menu: F1, or L3+R3 on a controller)\n");
     put(o, "aspect = %s\n", g_settings.aspect == ASPECT_ORIGINAL ? "original" : "unlocked");
     put(o, "hud = %s\n", g_settings.hud == HUD_MIDDLE ? "middle" : g_settings.hud == HUD_21_9 ? "21:9" : "edges");
     put(o, "pause = %s\n", g_settings.pause == PAUSE_MIDDLE ? "middle" : "fill");

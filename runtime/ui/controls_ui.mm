@@ -39,7 +39,7 @@ static bool same_keys(int a, int b) {  // two keyboard bindings on the same keys
 static char g_msg[400];
 static int g_msg_slot = -1;
 
-// A finished capture: say what happened, keep primerecomp.ini current
+// A finished capture: say what happened, keep reprimed.ini current
 static void take_result(int fam) {
     static int seen_serial = -1;
     int rdev, rslot, rother, serial;
@@ -106,7 +106,7 @@ static OptCell cell(int dev, int slot, int fam, int cap_dev, int cap_slot, int m
     } else
         snprintf(buf, size, "%s", dev == BIND_DEV_PAD ? bind_pad_label(pv, fam) : bind_key_combo_name(slot, keys, sizeof keys));
     c.changed = !bind_is_default_slot(dev, slot);
-    // the same button / keys on two inputs (a hand-edited primerecomp.ini): shown red
+    // the same button / keys on two inputs (a hand-edited reprimed.ini): shown red
     // (the keyboard's menu keys are a set of their own: Space jumping in play and accepting in menus is no clash; so are
     // the controller's Morph Ball actions: a button can be one and a Switch button too)
     bool menu_slot = dev == BIND_DEV_KEY && slot >= BIND_PLAY_KEY_COUNT;
@@ -132,7 +132,7 @@ extern "C" void controls_bindings_draw(float scale) {
 
     opt_begin("##controls", scale);
     opt_section("Controller");
-    snprintf(desc, sizeof desc, "The controller PrimeRecomp plays with. The buttons below go by their %s names.", fam_name[fam % 4]);
+    snprintf(desc, sizeof desc, "The controller Reprimed plays with. The buttons below go by their %s names.", fam_name[fam % 4]);
     opt_action("Controller", pad.c_str(), desc);
     {   // (bind_set_face_buttons swaps the bindings below to or from Xbox)
         static const char *const lay[FACE_COUNT] = {"Labels", "Nintendo", "Xbox"};

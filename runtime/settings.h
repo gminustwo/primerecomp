@@ -1,4 +1,4 @@
-// User settings (primerecomp.ini in the data folder; larecomp.ini before 2026-10-25), edited from the in-game menu.
+// User settings (reprimed.ini in the data folder; larecomp.ini before 2026-10-25), edited from the in-game menu.
 #pragma once
 #include <stdbool.h>
 
@@ -27,7 +27,7 @@ enum { UPSCALE_BILINEAR = 0, UPSCALE_FSR1 = 2 /* AMD FSR 1 */, UPSCALE_FSR3 = 3,
 enum { FILTER_FSR1 = 0, FILTER_BILINEAR = 1, FILTER_NEAREST = 2, FILTER_BICUBIC = 3, FILTER_ZERO_TANGENT = 4,
        FILTER_MITCHELL = 5, FILTER_BSPLINE = 6, FILTER_LANCZOS = 7, FILTER_GAUSSIAN = 8, FILTER_AREA = 9, FILTER_COUNT };
 extern const char *const g_filter_names[FILTER_COUNT];  // (the menu's)
-extern const char *const g_filter_keys[FILTER_COUNT];   // (primerecomp.ini's)
+extern const char *const g_filter_keys[FILTER_COUNT];   // (reprimed.ini's)
 #define SHARPNESS_MAX 100  // (Video tab "Sharpening", percent: AMD's RCAS at any size; 0 = only FSR 1's own)
 enum { AA_OFF = 0, AA_SMAA = 1 };
 enum { RENDERER_AUTO = 0, RENDERER_VULKAN = 1, RENDERER_OPENGL = 2 };
@@ -63,7 +63,7 @@ enum { HDR_HUD_MIN = 10, HDR_HUD_MAX = 200 };  // (percent of paper white: Video
 // colors, from a palette
 enum { SUIT_ORIGINAL = 0, SUIT_CUSTOM = 1, SUIT_STYLES };
 enum { N_SUIT_COLORS = 20 };
-extern const char *const g_suit_style_names[SUIT_STYLES];   // "original", "custom" (primerecomp.ini; "patriot" and
+extern const char *const g_suit_style_names[SUIT_STYLES];   // "original", "custom" (reprimed.ini; "patriot" and
                                                              // "american", from branch suit-patriot-image: custom)
 extern const char *const g_suit_color_names[N_SUIT_COLORS];  // "Red", "Crimson", ... (the menu; lower case in the ini)
 extern const float g_suit_colors[N_SUIT_COLORS][3];       // sRGB, 0..1

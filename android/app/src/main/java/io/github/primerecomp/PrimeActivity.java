@@ -32,7 +32,7 @@ public class PrimeActivity extends SDLActivity {
                 if (eq > 0 && !line.startsWith("#")) Os.setenv(line.substring(0, eq), line.substring(eq + 1).trim(), true);
             }
         } catch (Exception e) {
-            Log.i("PrimeRecomp", "test.env: " + e);
+            Log.i("Reprimed", "test.env: " + e);
         }
     }
 }

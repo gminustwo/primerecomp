@@ -1,5 +1,5 @@
 // NVIDIA DLSS super resolution through the NGX SDK (see runtime/nvn/dlss.h): the only code that calls NGX. Built into
-// primerecomp_ngx.dll with MSVC on Windows (tools/build_ngx_bridge_windows.bat), compiled into the executable on Linux
+// reprimed_ngx.dll with MSVC on Windows (tools/build_ngx_bridge_windows.bat), compiled into the executable on Linux
 // (runtime/nvn/vulkan/dlss.cpp includes it).
 #include "../dlss.h"
 #include <stdarg.h>
@@ -142,7 +142,7 @@ static uint32_t copy_exts(std::vector<std::string> &keep, uint32_t n, VkExtensio
 
 uint32_t dlss_instance_extensions(const char **names, uint32_t cap) {
     prepare_paths();
-    if (!file_exists_next_to_exe()) { g_status = "nvngx_dlss.dll not found next to primerecomp.exe"; return 0; }
+    if (!file_exists_next_to_exe()) { g_status = "nvngx_dlss.dll not found next to reprimed.exe"; return 0; }
     NVSDK_NGX_FeatureDiscoveryInfo d = discovery();
     uint32_t n = 0;
     VkExtensionProperties *p = nullptr;
@@ -175,7 +175,7 @@ void dlss_init(void *instance, void *phys, void *device, void *gipa, void *gdpa)
     prepare_paths();
     g_dev = (VkDevice)device;
     g_wait = (PFN_vkDeviceWaitIdle)((PFN_vkGetDeviceProcAddr)gdpa)((VkDevice)device, "vkDeviceWaitIdle");
-    if (!file_exists_next_to_exe()) { g_status = "nvngx_dlss.dll not found next to primerecomp.exe"; return; }
+    if (!file_exists_next_to_exe()) { g_status = "nvngx_dlss.dll not found next to reprimed.exe"; return; }
     NVSDK_NGX_Result r = NVSDK_NGX_VULKAN_Init_with_ProjectID(kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, "1.0", g_dir.c_str(),
                                                               (VkInstance)instance, (VkPhysicalDevice)phys, (VkDevice)device,
                                                               (PFN_vkGetInstanceProcAddr)gipa, (PFN_vkGetDeviceProcAddr)gdpa, &g_info);

@@ -1,6 +1,6 @@
 // Start screen, shown before the game boots (user 2026-10-08, styled after Dusklight's launcher; Metroid Prime's look
 // since 2026-10-23 - theme.h): PLAY, SETTINGS, QUIT, game-files status at the lower left. Nothing of the game ships
-// with PrimeRecomp: on first launch the user picks the folder with their own game files (v1.0.0), we check the main
+// with Reprimed: on first launch the user picks the folder with their own game files (v1.0.0), we check the main
 // module's build id, copy the files and build the game's data image; PLAY stays disabled until that worked. The
 // background is the game's own movie of Tallon IV turning in space (from the user's files), on a loop.
 //
@@ -63,9 +63,9 @@ void vk_preload_seed_progress(int *done, int *total);  // (its first step: the s
 
 static const uint8_t BUILD_ID[8] = {0x67, 0xc9, 0xca, 0x14, 0x28, 0x22, 0x27, 0x52};  // Metroid Prime Remastered v1.0.0 main
 // The release tag this build is (also names the release files; Makefile / tools/bundle_macos.sh / make_dmg.sh read
-// it): v<major>.<minor>.<patch>. (LAS Recomp's start screen asked its GitHub releases for updates; PrimeRecomp has none yet,
+// it): v<major>.<minor>.<patch>. (LAS Recomp's start screen asked its GitHub releases for updates; Reprimed has none yet,
 // so nothing is asked.)
-#define LARECOMP_VERSION "v0.2.4"
+#define LARECOMP_VERSION "v1.0.0"
 extern "C" const char *rt_version(void) { return LARECOMP_VERSION; }  // (the log's first line: runtime/main.c)
 extern "C" void input_gamecube_update(void);  // runtime/hle/input.c
 // The project's Discord server (the README's invite): Settings > Prelaunch, "Links" (on the start screen itself until
@@ -200,7 +200,7 @@ static void set_failure(int k, const std::string &detail = "") {
         "Game packages (NSP, XCI) can't be used: choose the folder that holds the game's extracted exefs and romfs "
         "folders, or a .nup package of the game.",
         "Make sure there's about 16 GB free and try again.",
-        "PrimeRecomp needs version 1.0.0 of the game, without updates.",
+        "Reprimed needs version 1.0.0 of the game, without updates.",
         "Some of the game's files are missing. Extract the game's romfs again (in Ryujinx: right-click the game, "
         "Extract Data -> RomFS) and choose that folder.",
         "Make sure there's about 2 GB free and try again. If it keeps happening, report it on GitHub.",
@@ -217,7 +217,7 @@ static void set_failure(int k, const std::string &detail = "") {
         "Setup used all of your processor's cores, which some PCs can't keep up. Turn off \"Use all processor cores\" "
         "and set up again: it takes longer but is easier on the processor. If it still fails, make sure there's about "
         "2 GB free, and report it on GitHub.",
-        "PrimeRecomp closed while setup was using all of your processor's cores. If your PC froze, restarted or shut "
+        "Reprimed closed while setup was using all of your processor's cores. If your PC froze, restarted or shut "
         "down, turn off \"Use all processor cores\" and set up again: it takes longer but is easier on the processor."};
     static_assert(sizeof head / sizeof *head == FAIL_COUNT && sizeof hint / sizeof *hint == FAIL_COUNT, "a line each");
     if (k >= 1 && k < FAIL_COUNT) set_job(head[k], true, detail.empty() ? hint[k] : std::string(hint[k]) + " (" + detail + ")");
@@ -230,7 +230,7 @@ static bool is_dir(const std::string &p) {
 
 // exefs: the folder with main and main.npdm; romfs: the folder with Worlds (the game's data root). Found
 // in the picked folder or a few levels below it (some folder layouts nest them). unusable: game packages there (NSP,
-// XCI, NSZ, XCZ, NCA), which PrimeRecomp doesn't read.
+// XCI, NSZ, XCZ, NCA), which Reprimed doesn't read.
 static void find_game(const std::string &dir, int depth, std::string &exefs, std::string &romfs, bool &unusable) {
     if (depth > 4 || (!exefs.empty() && !romfs.empty())) return;
     if (exefs.empty() && file_exists(dir + "/main") && file_exists(dir + "/main.npdm")) exefs = dir;
@@ -300,20 +300,20 @@ static float extract_progress(void) {  // (the copy and the build can run at onc
 // one per physical core, at most 16: every core at full load for minutes is what brings down a PC with an unstable CPU
 // (2026-10-31, an i9-14900K on a 2023 BIOS: 32 compiles, corrected machine-check errors all through, then a fatal one
 // and a reboot, twice), and the PC stays usable meanwhile. LARECOMP_BUILD_JOBS=<n> sets it.
-// A build on all cores leaves ALL_CORES_MARK until it ends or PrimeRecomp quits: still there at the next start, that
+// A build on all cores leaves ALL_CORES_MARK until it ends or Reprimed quits: still there at the next start, that
 // setup was cut short (a crash, a freeze, a restart), and the start screen says to turn the option off instead of
 // setting up again by itself; a headless setup (--prepare) takes half the cores that once.
-static const char *const ALL_CORES_MARK = ".primerecomp-setup-all-cores";  // (in the data root)
+static const char *const ALL_CORES_MARK = ".reprimed-setup-all-cores";  // (in the data root)
 static void remove_all_cores_mark(void) { remove(ALL_CORES_MARK); }
 static bool g_half_cores_once;  // (--prepare after a setup on all cores was cut short)
 static std::string g_prepare_source;  // headless setup's validated source
 static bool note_setup_source(void) {
     if (g_prepare_source.empty()) return true;
-    FILE *f = fopen(".primerecomp-setup-source.tmp", "wb");
+    FILE *f = fopen(".reprimed-setup-source.tmp", "wb");
     if (!f) return false;
     bool ok = fwrite(g_prepare_source.data(), 1, g_prepare_source.size(), f) == g_prepare_source.size();
     ok = fclose(f) == 0 && ok;
-    return ok && plat_replace_file(".primerecomp-setup-source.tmp", ".primerecomp-setup-source");
+    return ok && plat_replace_file(".reprimed-setup-source.tmp", ".reprimed-setup-source");
 }
 
 static bool build_game_code(void) {
@@ -410,7 +410,7 @@ static bool take_copy(const std::string &from) {
 }
 
 // A .nup game package (runtime/nup.c: the game's files packed, nothing encrypted) chosen instead of the folders: its
-// v1.0.0 title's exefs and romfs unpacked into PrimeRecomp's copy, as a folder's are copied, then the same checks
+// v1.0.0 title's exefs and romfs unpacked into Reprimed's copy, as a folder's are copied, then the same checks
 static void nup_progress(uint64_t done, uint64_t total) { g_total = total, g_done = done; }
 static bool take_package(const std::string &path) {
     rt_remove_game_files(g_root.c_str());  // (an earlier or interrupted setup's; removes the folder too)
@@ -501,7 +501,7 @@ static void prepare_game(void) {
         if (!m.empty()) { set_failure(FAIL_MISSING, m); goto done; }
     }
     {
-        // (the picked folder can't be PrimeRecomp's own copy: setting up again deletes that first)
+        // (the picked folder can't be Reprimed's own copy: setting up again deletes that first)
         char a[4096], b[4096];
         mkdir(g_root.c_str(), 0755);
         if (realpath(exefs.c_str(), a) && realpath(g_root.c_str(), b) && !strncmp(a, b, strlen(b)) &&
@@ -509,7 +509,7 @@ static void prepare_game(void) {
             set_failure(FAIL_NOT_FOUND);
             goto done;
         }
-        // another PrimeRecomp's folder picked (an earlier version unpacked elsewhere): its files as set up there, and its
+        // another Reprimed's folder picked (an earlier version unpacked elsewhere): its files as set up there, and its
         // saves where this copy has none (its settings were read already: the window's)
         std::string dir = parent_dir(exefs);
         if (parent_dir(romfs) == dir && check_copied_files(dir).empty()) {
@@ -576,7 +576,7 @@ extern "C" int prime_prepare(const char *source) {
         fprintf(stderr, "[launcher] the last setup, on all processor cores, didn't finish: this one uses half of them\n");
     }
     std::string stamp = setup_source(source), previous;
-    if (FILE *f = fopen(".primerecomp-setup-source", "rb")) {
+    if (FILE *f = fopen(".reprimed-setup-source", "rb")) {
         char buf[1024]; size_t n;
         while ((n = fread(buf, 1, sizeof buf, f))) previous.append(buf, n);
         fclose(f);
@@ -585,7 +585,7 @@ extern "C" int prime_prepare(const char *source) {
         (!is_dir(g_root + "/romfs") || missing_game_data(g_root + "/romfs").empty())) {
         if (prime_game_ready(g_root.c_str())) {
             const char *ini = getenv("LARECOMP_SETTINGS");
-            if (!ini || !*ini) ini = "primerecomp.ini";
+            if (!ini || !*ini) ini = "reprimed.ini";
             if (!file_exists(ini)) { settings_load(); settings_save(); }
             if (!file_exists(ini)) return 1;
             return printf("progress 1.0000 Game files ready.\n") < 0 || fflush(stdout) ? 1 : 0;
@@ -618,7 +618,7 @@ extern "C" int prime_prepare(const char *source) {
             if (failed) fprintf(stderr, "[setup] %s: %s\n", job.c_str(), hint.c_str());
             if (failed || !prime_game_ready(g_root.c_str()) || !note_setup_source()) return 1;
             const char *ini = getenv("LARECOMP_SETTINGS");
-            if (!ini || !*ini) ini = "primerecomp.ini";
+            if (!ini || !*ini) ini = "reprimed.ini";
             if (!file_exists(ini)) { settings_load(); settings_save(); }
             if (!file_exists(ini)) return 1;
             return printf("progress 1.0000 Game files ready.\n") < 0 || fflush(stdout) ? 1 : 0;
@@ -1046,7 +1046,7 @@ extern "C" void menu_apply_window_requests(void *sdl_window);
 extern "C" int g_start_screen;  // runtime/hle/game.c: the start screen is up (no game loaded: don't read its memory)
 static float g_menu_gap = 0.35f;  // space under each item, in line heights
 
-// The first PLAY ever (settings.menu_tip_seen): a note on opening the PrimeRecomp menu in game (it isn't obvious),
+// The first PLAY ever (settings.menu_tip_seen): a note on opening the Reprimed menu in game (it isn't obvious),
 // OK starts the game. Returns true once OK is pressed. (LAS Recomp asked "authentic 16:9 or unlocked?" first; the
 // Aspect ratio setting only matters on windows of another shape than 16:9, so that isn't asked.)
 static bool g_tip_test;  // (LARECOMP_LAUNCHER_SHOT=<frame>:tip)
@@ -1069,7 +1069,7 @@ static bool menu_tip(float s) {
         static const char *const home[] = {"Home button", "Xbox button", "PlayStation button"};  // (bind_label_family)
         static const char *const sticks[] = {"both sticks pressed in", "LS + RS pressed in", "L3 + R3"};
         ImGui::PushTextWrapPos(0);
-        ImGui::TextUnformatted("PrimeRecomp has its own menu: field of view, gyro aiming, resolution, controls and more.");
+        ImGui::TextUnformatted("Reprimed has its own menu: field of view, gyro aiming, resolution, controls and more.");
         ImGui::Spacing();
         int fam = bind_label_family() % 3;
         ImGui::Text("Open it in game with F1, or on a controller with %s (or the %s).", sticks[fam], home[fam]);
@@ -1108,18 +1108,18 @@ static void update_popup(float s) {
     int st = update_state(&u, NULL, msg, sizeof msg);
     ImGui::SetWindowFontScale(1.15f);
     ImGui::PushFont(g_font_menu);
-    ImGui::TextColored(theme::heading, "PrimeRecomp %s", u.tag[0] == 'v' ? u.tag + 1 : u.tag);
+    ImGui::TextColored(theme::heading, "Reprimed %s", u.tag[0] == 'v' ? u.tag + 1 : u.tag);
     ImGui::PopFont();
     ImGui::PushTextWrapPos(0);
     if (u.name[0]) ImGui::TextUnformatted(u.name);
     ImGui::Spacing();
     if (st == UPD_FAILED) {
         ImGui::TextColored(theme::warn, "%s", msg);
-        ImGui::TextDisabled("PrimeRecomp is as it was. The release page has the download.");
+        ImGui::TextDisabled("Reprimed is as it was. The release page has the download.");
     } else {
         for (int i = 0; i < u.nnews; i++) ImGui::BulletText("%s", u.news[i]);
         ImGui::Spacing();
-        ImGui::TextDisabled(u.installs ? "Your game files, saves and settings stay. PrimeRecomp restarts by itself."
+        ImGui::TextDisabled(u.installs ? "Your game files, saves and settings stay. Reprimed restarts by itself."
                                        : "Download it from the release page (this copy can't update itself).");
     }
     ImGui::PopTextWrapPos();
@@ -1320,7 +1320,7 @@ static void reveal_folder(const std::string &dir) {
 }
 
 static bool g_files_deleted;  // set here: the start screen goes back to setting the game files up
-// Prelaunch, "Saves": where PrimeRecomp's save is, and a save imported from a Switch emulator or a folder
+// Prelaunch, "Saves": where Reprimed's save is, and a save imported from a Switch emulator or a folder
 // (runtime/saveimport.c) - the current one moved aside as a backup, listed with the others to go back to.
 // LARECOMP_LAUNCHER_SHOT=<frame>:askimport (test): the list; :askimport<n> the question for its n-th; :import<n> that
 // one imported, as if Import was chosen.
@@ -1349,7 +1349,7 @@ static std::string save_label(const FoundSave &s) {  // "Eden (joe) - Feb 6, 202
     return l + " - " + when(s.mtime) + " - " + sz;
 }
 
-static bool own_save(void) {  // (PrimeRecomp has a save: what an import moves aside)
+static bool own_save(void) {  // (Reprimed has a save: what an import moves aside)
     std::string d = std::string(saves_dir()) + "/save_0";
     DIR *dir = opendir(d.c_str());
     bool any = false;
@@ -1381,7 +1381,7 @@ static void saves_rows(void) {
     static bool shot_list = shot && !strcmp(shot, ":askimport");
     static int shot_ask = shot && !strncmp(shot, ":askimport", 10) && shot[10] ? atoi(shot + 10) + 1 : 0;
     static int shot_import = shot && !strncmp(shot, ":import", 7) ? atoi(shot + 7) + 1 : 0;
-    if (opt_action("Show save folder", "", (std::string("PrimeRecomp's save is in ") + saves_dir()).c_str())) {
+    if (opt_action("Show save folder", "", (std::string("Reprimed's save is in ") + saves_dir()).c_str())) {
         mkdir(saves_dir(), 0755);
         reveal_folder(saves_dir());
     }
@@ -1462,10 +1462,10 @@ static void saves_popups(float sc) {
         ImGui::TextDisabled("%s", g_imp.chosen.dir);
         ImGui::Spacing();
         if (g_imp.has_own) {
-            ImGui::Text("It replaces PrimeRecomp's save - every slot in it.");
+            ImGui::Text("It replaces Reprimed's save - every slot in it.");
             ImGui::TextDisabled("Yours is kept: moved aside, and listed under Import a save to go back to.");
         } else {
-            ImGui::Text("PrimeRecomp has no save yet: this becomes it.");
+            ImGui::Text("Reprimed has no save yet: this becomes it.");
         }
         ImGui::Spacing();
         if (ImGui::Button("Import", ImVec2(220 * sc, 0))) {
@@ -1533,7 +1533,7 @@ static void save_sync_popup(float sc, const RecompSavesStatus &ss) {
             ImGui::Text("The server's save (from %s) replaces this device's%s.",
                         ss.server_device[0] ? ss.server_device : "another device",
                         ss.booted ? " when the game next starts" : "");
-            ImGui::TextDisabled("This device's save is backed up first: save-sync/backups in PrimeRecomp's folder.");
+            ImGui::TextDisabled("This device's save is backed up first: save-sync/backups in Reprimed's folder.");
         }
         ImGui::Spacing();
         if (ImGui::Button(keep ? "Keep it" : "Use it", ImVec2(220 * sc, 0))) {
@@ -1564,9 +1564,9 @@ static void prelaunch_tab(float sc) {
 #else
     static const char *const show = "Show in Finder";
 #endif
-    if (opt_action(show, "", "Opens the folder with PrimeRecomp's copy of the game files.")) reveal_folder(g_root);
+    if (opt_action(show, "", "Opens the folder with Reprimed's copy of the game files.")) reveal_folder(g_root);
     snprintf(v, sizeof v, "%.1f GB", gb);
-    if (opt_action("Delete game files", v, "Frees the space PrimeRecomp's copy of the game files takes. Asks first.\n\nSaves and "
+    if (opt_action("Delete game files", v, "Frees the space Reprimed's copy of the game files takes. Asks first.\n\nSaves and "
                                            "settings are kept, and your own game files aren't touched."))
         ask_delete = true;
     if (opt_toggle("Use all processor cores to set up", &g_settings.setup_all_cores, true,
@@ -1586,7 +1586,7 @@ static void prelaunch_tab(float sc) {
         char msg[300];
         int st = update_state(&u, NULL, msg, sizeof msg);
         if (opt_toggle("Check for updates at start", &g_settings.check_updates, true,
-                       "Asks GitHub for the latest release when PrimeRecomp starts; nothing else is sent.")) {
+                       "Asks GitHub for the latest release when Reprimed starts; nothing else is sent.")) {
             settings_save();
             if (g_settings.check_updates) update_check_start(false);
         }
@@ -1616,7 +1616,7 @@ static void prelaunch_tab(float sc) {
         SDL_OpenURL(SUPPORT_URL);
     }
     opt_section("About");
-    opt_action("PrimeRecomp", tag_label(LARECOMP_VERSION).c_str(),
+    opt_action("Reprimed", tag_label(LARECOMP_VERSION).c_str(),
                "Metroid Prime Remastered, running natively on this computer.\n\nBuilt from your own copy of the game (Nintendo "
                "Switch, v1.0.0); nothing of the game is included.");
     opt_end();
@@ -1630,7 +1630,7 @@ static void prelaunch_tab(float sc) {
         ImGui::PushFont(g_font_menu);
         ImGui::TextColored(theme::warn, "Are you sure?");
         ImGui::PopFont();
-        ImGui::Text("This deletes PrimeRecomp's copy of the game files (%.1f GB).", gb);
+        ImGui::Text("This deletes Reprimed's copy of the game files (%.1f GB).", gb);
         ImGui::TextDisabled("Saves and settings are kept. Your own game files aren't touched.");
         if (rt_dev_mode()) {  // (a source checkout: the files are the project's own extracted/)
             bool abs = !g_root.empty() && (g_root[0] == '/' || (g_root.size() > 1 && g_root[1] == ':'));
@@ -1640,7 +1640,7 @@ static void prelaunch_tab(float sc) {
         ImGui::Spacing();
         if (ImGui::Button("Delete", ImVec2(220 * sc, 0))) {
             bool ok = rt_remove_game_files(g_root.c_str());  // (runtime/paths.c: only what the extraction made)
-            set_job(ok ? "Game files deleted." : "Could not delete the game files (not in PrimeRecomp's data folder?).", !ok);
+            set_job(ok ? "Game files deleted." : "Could not delete the game files (not in Reprimed's data folder?).", !ok);
             g_files_deleted = true, gb = -1;
             ImGui::CloseCurrentPopup();
         }
@@ -1996,7 +1996,7 @@ extern "C" void launcher_run(const char *root) {
     if (status.empty()) load_background(), rt_note_copy();
     Page page = status.empty() ? MAIN : SETUP;
     if (was_package && !status.empty())
-        set_job("Game packages can't be used anymore", true, "PrimeRecomp takes the game's extracted exefs and romfs "
+        set_job("Game packages can't be used anymore", true, "Reprimed takes the game's extracted exefs and romfs "
                 "folders now: choose the folder that holds them, then Set up. Your saves and settings stay.");
     if (status == FILES_INCOMPLETE) set_failure(FAIL_MISSING, incomplete);  // (not set up by itself: it'd fail the same)
     if (*gamelib_failure() && !status.empty())  // (back from PLAY: the game code didn't load - issue #148)
@@ -2466,22 +2466,22 @@ extern "C" void launcher_run(const char *root) {
                 };
                 bool src_pkg = !src.empty() && !is_dir(src);  // (a package chosen, not a folder)
                 std::string src_d = "The folder with your own game folders (exefs/romfs) of Metroid Prime Remastered for "
-                                    "Nintendo Switch, version 1.0.0. The game isn't included with PrimeRecomp.";
+                                    "Nintendo Switch, version 1.0.0. The game isn't included with Reprimed.";
                 std::string pkg_d = "Or your own game package (.nup) of Metroid Prime Remastered for Nintendo Switch, "
                                     "version 1.0.0: the game files are unpacked from it.";
                 if (!src.empty()) (src_pkg ? pkg_d : src_d) += "\n\nChosen: " + src;
                 // the step that's running / its result, under the rows and in the Set up row's explanation
                 const std::string &job_line = job;
-                std::string ex_d = "Copies the game files PrimeRecomp needs and recompiles the game from them. This only "
+                std::string ex_d = "Copies the game files Reprimed needs and recompiles the game from them. This only "
                                    "needs to be done once and may take a while. Your own files aren't changed.";
                 if (src.empty() && !g_earlier.empty())
-                    ex_d = "Uses the game files of your earlier copy of PrimeRecomp, in " + g_earlier + " (that copy stays "
+                    ex_d = "Uses the game files of your earlier copy of Reprimed, in " + g_earlier + " (that copy stays "
                            "as it is), and brings over its saves and settings.";
                 else if (src.empty() && status == FILES_INCOMPLETE)
                     ex_d = "Choose your game files folder above first: some of the game's files are missing from "
-                           "PrimeRecomp's copy.";
+                           "Reprimed's copy.";
                 else if (src.empty() && check_copied_files(g_root).empty())
-                    ex_d = "Recompiles the game for this version of PrimeRecomp. Your game files and saves stay as they are.";
+                    ex_d = "Recompiles the game for this version of Reprimed. Your game files and saves stay as they are.";
                 if (!job.empty()) ex_d += "\n\n" + job + (job_hint.empty() ? "" : ".\n" + job_hint);
 
                 // the controller's cursor starts on the first row (not the X), a few frames while the window lays out
@@ -2525,14 +2525,14 @@ extern "C" void launcher_run(const char *root) {
                     }
                     files_gb = -1;  // (re-measured after a setup)
                 } else {
-                    // DELETE: frees PrimeRecomp's copy (runtime/paths.c removes only what the setup made, only inside
+                    // DELETE: frees Reprimed's copy (runtime/paths.c removes only what the setup made, only inside
                     // the data root). Saves, settings and the user's own files stay.
                     if (files_gb < 0) files_gb = rt_game_files_size(g_root.c_str()) / 1e9;
                     char gb[32];
                     snprintf(gb, sizeof gb, "%.1f GB", files_gb);
                     opt_section("Game files");
                     if (!g_confirm_delete) {
-                        if (opt_action("Delete game files", gb, "Frees the space PrimeRecomp's copy of the game files takes. "
+                        if (opt_action("Delete game files", gb, "Frees the space Reprimed's copy of the game files takes. "
                                        "Saves and settings are kept, and your own game files aren't touched: you can "
                                        "set the game files up again from them."))
                             g_confirm_delete = true;
@@ -2542,7 +2542,7 @@ extern "C" void launcher_run(const char *root) {
                             bool ok = rt_remove_game_files(g_root.c_str());
                             status = check_game_files(g_root);
                             if (ok) set_job("Game files deleted.");
-                            else set_job("Couldn't delete the game files", true, "They aren't in PrimeRecomp's data folder, "
+                            else set_job("Couldn't delete the game files", true, "They aren't in Reprimed's data folder, "
                                          "so they were left alone.");
                             if (!status.empty()) bg_close(), g_bg = 0, g_title = false;
                             g_confirm_delete = false, files_gb = -1;
@@ -2582,7 +2582,7 @@ extern "C" void launcher_run(const char *root) {
                     const char *title = recompiling ? (kind == SETUP_NEW ? "Recompiling the game" : "Updating the game")
                                         : kind == SETUP_EARLIER ? "Bringing over your game files" : "Setting up the game files";
                     const char *notes[] = {
-                        !recompiling ? "From your earlier copy of PrimeRecomp, which stays as it is."
+                        !recompiling ? "From your earlier copy of Reprimed, which stays as it is."
                         : kind == SETUP_NEW ? "This only needs to be done once and may take a while."
                                             : "Once for this version; it may take a while. Your game files and saves stay."};
                     char line[200];
@@ -2618,10 +2618,10 @@ extern "C" void launcher_run(const char *root) {
                 bool sync_warn;
                 if (const char *t = save_sync_line(&sync_warn))  // (above them: save sync, while it's on)
                     line(l, y1 - ch * 2.1f, em, sync_warn ? theme::u32(theme::warn) : IM_COL32(214, 196, 190, 255), t);
-                std::string ver = tag_label(LARECOMP_VERSION);  // PrimeRecomp's version, larger, on the first line's baseline
-                float vem = em * 1.5f, vw = art_text_w(ver.c_str(), vem, 0), nw = art_text_w("PrimeRecomp", em, 0);
+                std::string ver = tag_label(LARECOMP_VERSION);  // Reprimed's version, larger, on the first line's baseline
+                float vem = em * 1.5f, vw = art_text_w(ver.c_str(), vem, 0), nw = art_text_w("Reprimed", em, 0);
                 line(r - vw, y1 + ch - ch * 1.5f, vem, IM_COL32(255, 255, 255, 255), ver.c_str());
-                line(r - nw, y2, em, IM_COL32(255, 156, 120, 255), "PrimeRecomp");
+                line(r - nw, y2, em, IM_COL32(255, 156, 120, 255), "Reprimed");
             } else if (page == MAIN) {
             ImGui::PushFont(g_font_small);
             bool sync_warn;
@@ -2652,7 +2652,7 @@ extern "C" void launcher_run(const char *root) {
                 ImGui::GetWindowDrawList()->AddText(ImVec2(ImGui::GetWindowPos().x + 20 * s, ImGui::GetWindowPos().y + 16 * s),
                                                     IM_COL32(255, 255, 255, 255), b ? b + 1 : f);
             }
-            {  // PrimeRecomp and the build (lower right), on the shadow banner from the right
+            {  // Reprimed and the build (lower right), on the shadow banner from the right
                 ImDrawList *dl = ImGui::GetWindowDrawList();
                 ImFont *font = ImGui::GetFont();
                 float fs = ImGui::GetFontSize(), right = ImGui::GetWindowPos().x + ds.x - 60 * s;
@@ -2664,7 +2664,7 @@ extern "C" void launcher_run(const char *root) {
                 float vs = fs * 1.4f, y = ImGui::GetWindowPos().y + ds.y - 134 * s;
                 ImVec2 vsz = font->CalcTextSizeA(vs, FLT_MAX, 0, ver.c_str());
                 text(ImVec2(right - vsz.x, y), vs, IM_COL32(255, 255, 255, 255), ver.c_str());
-                const char *name = "PrimeRecomp";
+                const char *name = "Reprimed";
                 ImVec2 nsz = font->CalcTextSizeA(fs, FLT_MAX, 0, name);
                 text(ImVec2(right - nsz.x, y + vsz.y + 2 * s), fs, theme::u32(theme::accent), name);
             }

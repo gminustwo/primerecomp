@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "../native.h"
+#include "../paths.h"
 #include "../platform.h"
 #include "../launcher_cli.h"
 #include "posix.h"
@@ -156,7 +157,7 @@ bool plat_guest_shared(uint64_t lo, uint64_t hi) {
     track_stop();
     if (g_shared_fd >= 0) close(g_shared_fd), g_shared_fd = -1;  // (after a reset: its pages are gone from the window)
     if (getenv("LARECOMP_NO_DMABUF") || access("/dev/udmabuf", R_OK | W_OK) != 0) return false;
-    int fd = memfd_create("primerecomp-heap", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    int fd = memfd_create("reprimed-heap", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (fd < 0) return false;
     // (udmabuf wants the size sealed)
     if (ftruncate(fd, (off_t)(hi - lo)) != 0 || fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK) != 0 ||
@@ -221,7 +222,7 @@ void plat_thread_background(void) { setpriority(PRIO_PROCESS, (id_t)gettid(), 10
 static void require_cpu(void) {
     __builtin_cpu_init();
     if (__builtin_cpu_supports("sse4.2") && __builtin_cpu_supports("popcnt") && __builtin_cpu_supports("ssse3")) return;
-    fprintf(stderr, "FATAL: PrimeRecomp needs a CPU with SSE4.2 (Intel Nehalem / 2008 or newer, AMD Bulldozer / 2011 "
+    fprintf(stderr, "FATAL: Reprimed needs a CPU with SSE4.2 (Intel Nehalem / 2008 or newer, AMD Bulldozer / 2011 "
                     "or newer).\n");
     exit(1);
 }
@@ -261,12 +262,10 @@ void plat_init(void) {
             setenv("LARECOMP_DATA_ROOT", beside, 1);
         }
     }
-    // (else, the AppImage being read-only: $XDG_DATA_HOME/primerecomp, ~/.local/share/primerecomp by default -
+    // (else, the AppImage being read-only: $XDG_DATA_HOME/reprimed, ~/.local/share/reprimed by default -
     // runtime/paths.c)
-    const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
     char dir[900];
-    if (xdg && *xdg == '/') snprintf(dir, sizeof dir, "%s/primerecomp", xdg);
-    else snprintf(dir, sizeof dir, "%s/.local/share/primerecomp", home && *home ? home : "/tmp");
+    rt_default_root(dir, sizeof dir);
     posix_log_to_file(dir);
     require_cpu();
 }
@@ -277,7 +276,7 @@ bool plat_exe_path(char *buf, size_t size) {
     // (the process is the system's app_process: the "program folder", where shipped resources are looked for
     // (rt_resource), is the data root, which the app fills from the APK's assets - runtime/paths.c)
     const char *root = getenv("LARECOMP_DATA_ROOT");
-    return root && (size_t)snprintf(buf, size, "%s/primerecomp", root) < size;
+    return root && (size_t)snprintf(buf, size, "%s/reprimed", root) < size;
 #endif
     ssize_t n = readlink("/proc/self/exe", buf, size - 1);
     if (n <= 0) return false;
@@ -317,7 +316,7 @@ void plat_exec(char *const argv[]) {
 const char *rt_host_fn_name(uint64_t pc, uint64_t *offset);  // runtime/dispatch.c
 
 // Static runtime functions come out as the nearest guest function (plat_symbol knows exported ones only: the Makefile
-// links with -rdynamic), so backtrace lines also give the offset in the executable (addr2line -fe primerecomp <offset>).
+// links with -rdynamic), so backtrace lines also give the offset in the executable (addr2line -fe reprimed <offset>).
 #ifdef __ANDROID__
 typedef struct { void **bt; int n, max; } UnwindState;
 static _Unwind_Reason_Code unwind_one(struct _Unwind_Context *ctx, void *arg) {
@@ -347,7 +346,7 @@ void plat_print_backtrace(void) {
         if (!s && ours) s = rt_host_fn_name(pc, &off);
         const char *mod = di.dli_fname ? (strrchr(di.dli_fname, '/') ? strrchr(di.dli_fname, '/') + 1 : di.dli_fname) : "?";
         uint64_t moff = pc - (uint64_t)(uintptr_t)di.dli_fbase;
-        if (s && ours) fprintf(stderr, "  #%-2d %016llx %s+%llx (primerecomp+%llx)\n", i, (unsigned long long)pc, s,
+        if (s && ours) fprintf(stderr, "  #%-2d %016llx %s+%llx (reprimed+%llx)\n", i, (unsigned long long)pc, s,
                                (unsigned long long)off, (unsigned long long)moff);
         else if (s) fprintf(stderr, "  #%-2d %016llx %s+%llx (%s)\n", i, (unsigned long long)pc, s, (unsigned long long)off, mod);
         else fprintf(stderr, "  #%-2d %016llx %s+%llx\n", i, (unsigned long long)pc, mod, (unsigned long long)moff);

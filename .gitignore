@@ -11,7 +11,7 @@ generated-*/
 build/
 /cache/
 save/
-/primerecomp.ini
+/reprimed.ini
 /larecomp.ini
 # tools and Python environments (machine-specific)
 tools/venv/
@@ -29,7 +29,7 @@ android/local.properties
 android/.idea/
 android/.kotlin/
 *.iml
-tools/android/primerecomp.log
+tools/android/reprimed.log
 tools/android/logcat.txt
 # costumes made from the player's own discs (a source checkout's data folder is the repo)
 /costumes/

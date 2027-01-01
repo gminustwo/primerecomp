@@ -7,7 +7,11 @@
 //   working; game files, saves, settings, caches aren't in the zip and stay. Started again: the .old-update files
 //   are deleted (update_cleanup).
 // - Linux: the AppImage replaced by the new one, at the same path ($APPIMAGE: the Steam shortcut keeps working).
-// - macOS and the rest: the release page, to download it from.
+// - macOS: the app in the release's disk image put in place of this one, where it is.
+// - The rest: the release page, to download it from.
+// PrimeRecomp, this program's name until v1.0.0, takes the first file that ends in "-windows.zip" and looks for
+// PrimeRecomp/primerecomp.exe in it: releases have one made for that (Makefile: dist), and this program's own zip ends
+// in something else.
 // Everything goes through the system's curl (Windows 10+, macOS and Linux have it; the FFmpeg here has no network) and,
 // on Windows, its tar (bsdtar: zip files). Nothing is sent but the requests themselves.
 // Tests: LARECOMP_UPDATE_FROM=<version>: as if this were that version (also with a source checkout, which doesn't
@@ -33,10 +37,10 @@
 
 extern const char *rt_version(void);  // runtime/ui/launcher.mm
 
-#define LATEST "https://api.github.com/repos/gminustwo/primerecomp/releases/latest"
+#define LATEST "https://api.github.com/repos/gminustwo/reprimed/releases/latest"
 
 #if defined(_WIN32)
-#define ASSET_END "-windows.zip"
+#define ASSET_END "-windows-x64.zip"
 #elif defined(__APPLE__)
 #define ASSET_END "-macOS.dmg"
 #elif defined(__ANDROID__)
@@ -189,13 +193,30 @@ static const char *local_version(void) {
     return e && *e ? e : rt_version();
 }
 
+#ifdef __APPLE__
+// The .app this runs from, if it can be replaced: not run from the disk image, nor from the read-only place macOS runs
+// a downloaded app from until it's moved (App Translocation)
+static bool app_bundle(char *out, size_t n) {
+    if (!exe_dir(out, n)) return false;  // (.../Reprimed.app/Contents/MacOS)
+    char *c = strstr(out, ".app/Contents/MacOS");
+    if (!c || strstr(out, "/AppTranslocation/") || !strncmp(out, "/Volumes/Reprimed", 17)) return false;
+    c[4] = 0;
+    char up[1100];
+    snprintf(up, sizeof up, "%s/..", out);
+    return access(out, W_OK) == 0 && access(up, W_OK) == 0;
+}
+#endif
+
 static bool copy_installs(void) {
 #ifdef _WIN32
     char dir[1024], p[1100];
     if (!exe_dir(dir, sizeof dir)) return false;
     snprintf(p, sizeof p, "%s/primegen/primegen.exe", dir);  // (a release folder, not a build from source)
     return exists(p);
-#elif defined(__APPLE__) || defined(__ANDROID__)
+#elif defined(__APPLE__)
+    char app[1024];
+    return app_bundle(app, sizeof app);
+#elif defined(__ANDROID__)
     return false;
 #else
     const char *ai = getenv("APPIMAGE");
@@ -215,7 +236,7 @@ static void *check_thread(void *arg) {
     mkdir(dir, 0755);
     remove(out);
     const char *argv[] = {curl, "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json",
-                          "-A", "PrimeRecomp-updater", "-o", out, LATEST, NULL};
+                          "-A", "Reprimed-updater", "-o", out, LATEST, NULL};
     PlatProc p = plat_spawn(argv, log, false);
     int r = p ? plat_proc_wait(p, true) : -1;
     size_t len = 0;
@@ -293,7 +314,7 @@ static bool download(const char *url, const char *path, uint64_t size, char *why
     if (!find_curl(curl, sizeof curl)) { snprintf(why, n, "no curl on this system"); return false; }
     snprintf(log, sizeof log, "%s/cache/update.log", rt_data_root());
     remove(path);
-    const char *argv[] = {curl, "-fsSL", "--retry", "2", "-A", "PrimeRecomp-updater", "-o", path, url, NULL};
+    const char *argv[] = {curl, "-fsSL", "--retry", "2", "-A", "Reprimed-updater", "-o", path, url, NULL};
     PlatProc p = plat_spawn(argv, log, false);
     if (!p) { snprintf(why, n, "curl didn't start"); return false; }
     int r;
@@ -368,7 +389,7 @@ static void *install_thread(void *arg) {
     if (exe_dir(dir, sizeof dir)) {
         snprintf(upd, sizeof upd, "%s/update", dir);
         mkdir(upd, 0755);
-        snprintf(zip, sizeof zip, "%s/PrimeRecomp-%s%s", upd, u.tag, ASSET_END);
+        snprintf(zip, sizeof zip, "%s/Reprimed-%s%s", upd, u.tag, ASSET_END);
         snprintf(staging, sizeof staging, "%s/staging", upd);
         set_state(UPD_DOWNLOADING, "");
         if (download(u.asset, zip, u.size, why, sizeof why)) {
@@ -382,17 +403,49 @@ static void *install_thread(void *arg) {
             snprintf(log, sizeof log, "%s/cache/update.log", rt_data_root());
             PlatProc p = exists(tar) ? plat_spawn(argv, log, true) : 0;
             int r = p ? plat_proc_wait(p, true) : -1;
-            snprintf(fresh, sizeof fresh, "%s/PrimeRecomp", staging);
+            snprintf(fresh, sizeof fresh, "%s/Reprimed", staging);
             char exe[1500];
-            snprintf(exe, sizeof exe, "%s/primerecomp.exe", fresh);
+            snprintf(exe, sizeof exe, "%s/reprimed.exe", fresh);
             if (r != 0 || !exists(exe)) snprintf(why, sizeof why, "the download couldn't be unpacked (tar %d)", r);
             else ok = swap_in(dir, fresh, why, sizeof why);
             plat_remove_tree(staging);
         }
         remove(zip);
         rmdir(upd);
-    } else snprintf(why, sizeof why, "where PrimeRecomp is isn't known");
-#elif !defined(__APPLE__) && !defined(__ANDROID__)
+    } else snprintf(why, sizeof why, "where Reprimed is isn't known");
+#elif defined(__APPLE__)
+    char app[1024], dmg[1100], at[1100], log[1100], src[1200], fresh[1100], old[1100];
+    if (app_bundle(app, sizeof app)) {
+        snprintf(dmg, sizeof dmg, "%s/cache/update.dmg", rt_data_root());
+        snprintf(at, sizeof at, "%s/cache/update-disk", rt_data_root());
+        snprintf(log, sizeof log, "%s/cache/update.log", rt_data_root());
+        snprintf(src, sizeof src, "%s/Reprimed.app", at);
+        snprintf(fresh, sizeof fresh, "%s.update", app);
+        snprintf(old, sizeof old, "%s.old-update", app);
+        set_state(UPD_DOWNLOADING, "");
+        if (download(u.asset, dmg, u.size, why, sizeof why)) {
+            set_state(UPD_INSTALLING, "");
+            mkdir(at, 0755);
+            const char *in[] = {"/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", at, dmg, NULL};
+            const char *out[] = {"/usr/bin/hdiutil", "detach", "-force", at, NULL};
+            const char *copy[] = {"/usr/bin/ditto", src, fresh, NULL};
+            PlatProc p = plat_spawn(in, log, true);
+            int r = p ? plat_proc_wait(p, true) : -1;
+            plat_remove_tree(fresh), plat_remove_tree(old);
+            if (r == 0) r = (p = plat_spawn(copy, log, true)) ? plat_proc_wait(p, true) : -1;
+            if (r != 0) snprintf(why, sizeof why, "the download couldn't be unpacked (%d)", r);
+            else if (rename(app, old) != 0) snprintf(why, sizeof why, "the app couldn't be moved aside (%s)", strerror(errno));
+            else if (rename(fresh, app) != 0) {
+                snprintf(why, sizeof why, "the new app couldn't be put in place (%s)", strerror(errno));
+                rename(old, app);
+            } else ok = true;
+            if (!ok) plat_remove_tree(fresh);
+            if ((p = plat_spawn(out, log, true))) plat_proc_wait(p, true);
+            rmdir(at);
+        }
+        remove(dmg);
+    } else snprintf(why, sizeof why, "the app can't be replaced where it is");
+#elif !defined(__ANDROID__)
     const char *ai = getenv("APPIMAGE");
     char tmp[1200];
     if (ai && *ai) {
@@ -431,7 +484,9 @@ void update_restart(void) {
     fflush(stderr);
 #ifdef _WIN32
     plat_exec(NULL);  // (the same command line: the exe that's there now)
-#elif !defined(__APPLE__) && !defined(__ANDROID__)
+#elif defined(__APPLE__)
+    plat_exec(NULL);  // (the executable at the same path: the new app's)
+#elif !defined(__ANDROID__)
     const char *ai = getenv("APPIMAGE");
     if (ai && *ai) {
         char *const argv[] = {(char *)ai, NULL};
@@ -459,7 +514,19 @@ void update_cleanup(void) {
     char upd[1100];  // (an update cut short: its download, its unpacked files)
     snprintf(upd, sizeof upd, "%s/update", dir);
     if (exists(upd) && plat_remove_tree(upd)) fprintf(stderr, "[update] an unfinished update's files deleted\n");
-#elif !defined(__APPLE__) && !defined(__ANDROID__)
+    // (what PrimeRecomp had under names of its own: an update from it leaves them)
+    static const char *const NEW[] = {"reprimed.dll.a"}, *const OLD[] = {"primerecomp.dll.a"};
+    for (size_t i = 0; i < sizeof OLD / sizeof *OLD; i++) {
+        char a[1100], b[1100];
+        snprintf(a, sizeof a, "%s/%s", dir, NEW[i]), snprintf(b, sizeof b, "%s/%s", dir, OLD[i]);
+        if (exists(a)) remove(b);
+    }
+#elif defined(__APPLE__)
+    char app[1024], old[1100];
+    if (!app_bundle(app, sizeof app)) return;
+    snprintf(old, sizeof old, "%s.old-update", app);
+    if (exists(old) && plat_remove_tree(old)) fprintf(stderr, "[update] the previous version deleted\n");
+#elif !defined(__ANDROID__)
     const char *ai = getenv("APPIMAGE");
     if (ai && *ai) {
         char tmp[1200];

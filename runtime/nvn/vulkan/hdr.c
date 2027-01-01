@@ -420,7 +420,7 @@ bool hdr_patch_tonemap(char **src) {
     char keep[96], apply[512];
     snprintf(keep, sizeof keep, "    pr_lut = vec3(as_f(%s), as_f(%s), as_f(%s));\n", ra, rb, rc);
     snprintf(apply, sizeof apply,
-             "  { float g = pr_hdr_gain(pr_lut, rscale[64][2]);  // (PrimeRecomp HDR: runtime/nvn/vulkan/hdr.c)\n"
+             "  { float g = pr_hdr_gain(pr_lut, rscale[64][2]);  // (Reprimed HDR: runtime/nvn/vulkan/hdr.c)\n"
              "    if (rscale[64][1] > 0.0f) g *= rscale[64][1];\n"
              "    vec3 pr_c = pr_widen(vec3(as_f(r0), as_f(r1), as_f(r2)) * g, rscale[64][3]);\n"
              "    r0 = as_u(pr_c.x); r1 = as_u(pr_c.y); r2 = as_u(pr_c.z); }\n");

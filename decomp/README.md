@@ -17,7 +17,7 @@ It draws on three things:
 - the decompilations of Prime 1 (GameCube), Prime 2 (GameCube) and Prime 3 (Wii), a guide for about 8,700 of those
   functions by name, and for the classes around them. The rest is Retro's newer engine and has names but no source to
   start from;
-- PrimeRecomp, for what it already knows about the game at run time.
+- Reprimed, for what it already knows about the game at run time.
 
 ## Setup (to work on it)
 

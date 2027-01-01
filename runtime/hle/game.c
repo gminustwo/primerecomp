@@ -1335,7 +1335,7 @@ static void debug_stall(void) {
 // before when it's off. The scheme is the game's option (CGameOptionsMP1, the game state's +0x40, kept in the save file:
 // +0x11c, runtime/hle/playlog.c), set as its options screen does (SetCurrentControllerScheme). Once each time the
 // layout turns on: a scheme picked in the game's options after that stays. The one it replaced is kept in
-// primerecomp.ini (gamecube_prev_scheme), and goes back when the layout turns off - unless the scheme isn't Classic by
+// reprimed.ini (gamecube_prev_scheme), and goes back when the layout turns off - unless the scheme isn't Classic by
 // then. EControlScheme: 0 Dual Stick, 3 Classic (LARECOMP_GC_SCHEME: another, for tests).
 static int gc_classic(void) {
     static int v = -2;

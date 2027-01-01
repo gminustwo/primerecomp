@@ -202,7 +202,7 @@ static void hint_frame(uint64_t gs) {
     // back shows while its time is under its text's). One just shown (its time run out, the game not yet back to its
     // wait before showing it again - about 20 s) is shown again; one still on screen is left as it is. Held for
     // HINT_HOLD_NS (real time: the same at any frame rate), once per hold, and only if R3 wasn't pressed meanwhile:
-    // both sticks pressed in open PrimeRecomp's menu. It used to be a tap: a player who clicks the stick in while
+    // both sticks pressed in open Reprimed's menu. It used to be a tap: a player who clicks the stick in while
     // running, or to put the memo away, had the same hint come back again and again - seven times in 18 s in
     // issue #121's log, a hint the game itself would have kept back for another half hour.
     enum { HINT_HOLD_NS = 750000000 };
@@ -609,7 +609,7 @@ static void phazon_frame(void) {
     bool r3 = btn >> 5 & 1, l3 = btn >> 4 & 1;
     if (!GUEST_PTR_OK(gun)) { r3_was = r3; return; }
     if (r3 && !r3_was) r3_alone = true;
-    if (l3) r3_alone = false;  // (both sticks pressed in: PrimeRecomp's menu)
+    if (l3) r3_alone = false;  // (both sticks pressed in: Reprimed's menu)
     bool pressed = !r3 && r3_was && r3_alone && LD32(pl + 0x4d4) == 0;  // (+0x4d4: in the Morph Ball)
     r3_was = r3;
     bool was = g_phazon_on;

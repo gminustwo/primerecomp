@@ -3,7 +3,7 @@
 
   make_mods.py                 writes runtime/modstore_own.h, the copies that come with the program
   make_mods.py --site FOLDER   also writes them into a checkout of github.com/gminustwo/mods, game folder FOLDER (e.g.
-                               ../mods/primerecomp): mod.json, the .zip and a picture of each (needs Pillow)
+                               ../mods/reprimed): mod.json, the .zip and a picture of each (needs Pillow)
 
 The pictures are drawn here: nothing of the game is in them."""
 import argparse, io, json, math, os, zipfile

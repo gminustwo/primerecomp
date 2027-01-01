@@ -751,7 +751,7 @@ static void comp_save_locked(void) {
     FILE *f = fopen(tmp, "wb");
     if (!f) return;
     const Completion *c = &g_comp;
-    fprintf(f, "# PrimeRecomp: the latest play's completion (the Completion tab)\nwhen %lld\ndifficulty %d\n"
+    fprintf(f, "# Reprimed: the latest play's completion (the Completion tab)\nwhen %lld\ndifficulty %d\n"
             "play_time %.0f\nitems %d%%\nmissiles %d\nenergy_tanks %d\npower_bombs %d\nupgrades %x\nartifacts %x\n"
             "scans %d/%d\n", (long long)c->when, c->difficulty, c->play_time, c->items_pct, c->missiles,
             c->energy_tanks, c->power_bombs, c->upgrades, c->artifacts, c->scans_done, c->scans_total);

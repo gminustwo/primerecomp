@@ -1,9 +1,9 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "PrimeRecomp",
+  "name": "Reprimed",
   "handles_discord_presence": true,
-  "repo": "gminustwo/primerecomp",
+  "repo": "gminustwo/reprimed",
   "inputs": [
     {
       "id": "base",
@@ -14,13 +14,13 @@
     }
   ],
   "prepare": {
-    "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
+    "program": ["reprimed.exe", "Reprimed.AppImage"],
     "args": ["--prepare", "--game={input:base}", "--done={data}/primerecomp.prepared"],
     "label": "Preparing Metroid Prime Remastered",
     "done": ["{data}/primerecomp.prepared"]
   },
   "start": {
-    "program": ["primerecomp.exe", "PrimeRecomp.AppImage"],
+    "program": ["reprimed.exe", "Reprimed.AppImage"],
     "args": ["--play", "--done={data}/primerecomp.prepared"],
     "opens": "game"
   },
@@ -29,7 +29,7 @@
       "id": "main",
       "format": "ini",
       "file": [
-        { "path": "{data}/primerecomp.ini" }
+        { "path": "{data}/reprimed.ini" }
       ]
     }
   ],
@@ -136,7 +136,7 @@
       "id": "preload_shaders",
       "label": "Preload shaders",
       "group": "Video",
-      "help": "Build shaders before playing when starting from PrimeRecomp's start screen.",
+      "help": "Build shaders before playing when starting from Reprimed's start screen.",
       "choices": [
         {"label": "Off", "set": {"preload_shaders": "0"}},
         {"label": "On", "set": {"preload_shaders": "1"}}
@@ -722,9 +722,9 @@
     },
     {
       "id": "check_updates",
-      "label": "Check for PrimeRecomp updates",
+      "label": "Check for Reprimed updates",
       "group": "Updates",
-      "help": "Applies to PrimeRecomp's own start screen; RecompLauncher manages its updates independently.",
+      "help": "Applies to Reprimed's own start screen; RecompLauncher manages its updates independently.",
       "choices": [
         {"label": "Off", "set": {"check_updates": "0"}},
         {"label": "On", "set": {"check_updates": "1"}}
@@ -760,7 +760,7 @@
   },
   "actions": [
     { "id": "saves", "label": "Save folder", "open": "saves" },
-    { "id": "logs", "label": "Log folder", "help": "primerecomp.log holds the latest run, primerecomp.previous.log the one before.", "open": "logs" },
+    { "id": "logs", "label": "Log folder", "help": "reprimed.log holds the latest run, reprimed.previous.log the one before.", "open": "logs" },
     { "id": "cache", "label": "Shader cache", "help": "Shaders and pipelines the game has built. Clearing it only helps if graphics look wrong after an update; they are built again on the next start.", "clear": "data/cache" }
   ],
   "looks": { "graphics": "vulkan" },

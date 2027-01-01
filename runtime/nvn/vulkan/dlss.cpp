@@ -1,5 +1,5 @@
 // The executable's side of NVIDIA DLSS (runtime/nvn/dlss.h). Three builds of the same interface:
-// - Windows: loads primerecomp_ngx.dll from the executable's folder if it is there (NVIDIA's NGX library is MSVC-only:
+// - Windows: loads reprimed_ngx.dll from the executable's folder if it is there (NVIDIA's NGX library is MSVC-only:
 //   the DLL is built with tools/build_ngx_bridge_windows.bat). The executable needs no SDK and builds as before.
 // - Linux with NGX_SDK=...: nvn/ngx/dlss_ngx.cpp is compiled in.
 // - otherwise: stubs, and the menu doesn't offer DLSS.
@@ -43,16 +43,20 @@ bool load() {
     DWORD n = GetModuleFileNameW(NULL, p, (DWORD)(sizeof p / sizeof *p - 32));
     while (n > 0 && p[n - 1] != L'\\' && p[n - 1] != L'/') n--;
     p[n] = 0;
-    wcscat(p, L"primerecomp_ngx.dll");
+    wcscat(p, L"reprimed_ngx.dll");
+    if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) {  // (one built before v1.0.0)
+        p[n] = 0;
+        wcscat(p, L"primerecomp_ngx.dll");
+    }
     if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return false;
     // (LOAD_WITH_ALTERED_SEARCH_PATH: the DLL's own folder is searched for what it loads)
     B.mod = LoadLibraryExW(p, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
-    if (!B.mod) { rt_log("[dlss] primerecomp_ngx.dll didn't load (error %lu): is the Visual C++ runtime installed?\n", GetLastError()); return false; }
+    if (!B.mod) { rt_log("[dlss] reprimed_ngx.dll didn't load (error %lu): is the Visual C++ runtime installed?\n", GetLastError()); return false; }
     bool ok = sym(B.available, "dlss_available") && sym(B.status, "dlss_status") && sym(B.instance_ext, "dlss_instance_extensions") &&
               sym(B.device_ext, "dlss_device_extensions") && sym(B.init, "dlss_init") && sym(B.shutdown, "dlss_shutdown") &&
               sym(B.set_log, "dlss_set_log") && sym(B.jitter, "dlss_jitter") && sym(B.evaluate, "dlss_evaluate");
     if (!ok) {
-        rt_log("[dlss] primerecomp_ngx.dll isn't from this version of PrimeRecomp\n");
+        rt_log("[dlss] reprimed_ngx.dll isn't from this version of Reprimed\n");
         FreeLibrary(B.mod);
         B.mod = NULL;
         return false;
@@ -65,7 +69,7 @@ bool load() {
 
 bool dlss_compiled(void) { return load(); }
 bool dlss_available(void) { return B.mod && B.available(); }
-const char *dlss_status(void) { return B.mod ? B.status() : "primerecomp_ngx.dll not found next to primerecomp.exe"; }
+const char *dlss_status(void) { return B.mod ? B.status() : "reprimed_ngx.dll not found next to reprimed.exe"; }
 uint32_t dlss_instance_extensions(const char **names, uint32_t cap) { return load() ? B.instance_ext(names, cap) : 0; }
 uint32_t dlss_device_extensions(void *i, void *p, const char **names, uint32_t cap) { return B.mod ? B.device_ext(i, p, names, cap) : 0; }
 void dlss_init(void *i, void *p, void *d, void *gi, void *gd) { if (B.mod) B.init(i, p, d, gi, gd); }

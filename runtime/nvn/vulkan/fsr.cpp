@@ -63,14 +63,14 @@ bool load() {
     wcscpy(p, dir);
     wcscat(p, L"amd_fidelityfx_loader_vk.dll");
     if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) {
-        snprintf(g_status, sizeof g_status, "amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll aren't next to primerecomp.exe");
+        snprintf(g_status, sizeof g_status, "amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll aren't next to reprimed.exe");
         return false;
     }
     wchar_t up[MAX_PATH * 2];
     wcscpy(up, dir);
     wcscat(up, L"amd_fidelityfx_upscaler_vk.dll");
     if (GetFileAttributesW(up) == INVALID_FILE_ATTRIBUTES) {
-        snprintf(g_status, sizeof g_status, "amd_fidelityfx_upscaler_vk.dll isn't next to primerecomp.exe");
+        snprintf(g_status, sizeof g_status, "amd_fidelityfx_upscaler_vk.dll isn't next to reprimed.exe");
         return false;
     }
     // (LOAD_WITH_ALTERED_SEARCH_PATH: its own folder first for what it loads; the loader finds the upscaler DLL there)

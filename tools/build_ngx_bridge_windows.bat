@@ -1,5 +1,5 @@
 @echo off
-rem Builds primerecomp_ngx.dll: PrimeRecomp's NVIDIA DLSS support (runtime/nvn/dlss.h).
+rem Builds reprimed_ngx.dll: Reprimed's NVIDIA DLSS support (runtime/nvn/dlss.h).
 rem
 rem NVIDIA's NGX library is built with MSVC and can't be linked into the MSYS2 / clang executable, so the code that
 rem calls it is a DLL of its own, built here with Visual Studio's compiler. Needs:
@@ -11,8 +11,8 @@ rem
 rem   set NGX_SDK=C:\src\DLSS
 rem   tools\build_ngx_bridge_windows.bat
 rem
-rem Then put these next to primerecomp.exe:
-rem   build\primerecomp_ngx.dll                          (this)
+rem Then put these next to reprimed.exe:
+rem   build\reprimed_ngx.dll                          (this)
 rem   %NGX_SDK%\lib\Windows_x86_64\rel\nvngx_dlss.dll    (NVIDIA's, from the SDK)
 rem The Video tab then offers "NVIDIA DLSS" under Upscaler (GeForce RTX, a current NVIDIA driver).
 setlocal
@@ -47,10 +47,10 @@ exit /b 1
 if not exist build\ngx mkdir build\ngx
 rem (/MT with NVIDIA's static-runtime library: the DLL needs no Visual C++ redistributable on the player's PC)
 cl /nologo /LD /O2 /MT /EHsc /std:c++17 /W3 /DDLSS_BRIDGE_DLL /I"%NGX_SDK%\include" /I"%VULKAN_INC%" ^
-   runtime\nvn\ngx\dlss_ngx.cpp /Fo:build\ngx\ /Fe:build\primerecomp_ngx.dll ^
+   runtime\nvn\ngx\dlss_ngx.cpp /Fo:build\ngx\ /Fe:build\reprimed_ngx.dll ^
    /link /LIBPATH:"%NGX_SDK%\lib\Windows_x86_64\x64" nvsdk_ngx_s.lib advapi32.lib user32.lib version.lib
 if errorlevel 1 exit /b 1
 echo.
-echo build\primerecomp_ngx.dll is ready. Copy it, and nvngx_dlss.dll from
+echo build\reprimed_ngx.dll is ready. Copy it, and nvngx_dlss.dll from
 echo   %NGX_SDK%\lib\Windows_x86_64\rel
-echo next to primerecomp.exe.
+echo next to reprimed.exe.

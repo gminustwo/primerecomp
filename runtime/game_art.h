@@ -2,7 +2,7 @@
 // (runtime/ui/launcher.mm). Metroid Prime Remastered keeps them in its paks (romfs/**/*.pak): an RFRM "PACK" form whose
 // table of contents (a TOCC form: ADIR, where each asset is; META, how a texture's data is split and compressed; STRG,
 // some assets' names) leads to each asset, itself an RFRM form - TXTR (a texture), FMV0 (a movie: a plain MP4), FONT.
-// Nothing of the game ships with PrimeRecomp: all of it comes from the romfs the player set up.
+// Nothing of the game ships with Reprimed: all of it comes from the romfs the player set up.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

@@ -6,7 +6,7 @@
 //   mods/<id>/mod.ini   [mod]  id, name, author, version, kind, about, feature, not_with, text (once per paragraph)
 //
 // The project's own mods also come with the program (tools/mods, modstore_own.h): they install without the site, and on
-// Android (no curl there). Whether a mod is on is its feature's setting, in primerecomp.ini as before they were mods;
+// Android (no curl there). Whether a mod is on is its feature's setting, in reprimed.ini as before they were mods;
 // features that were on then get their mods by themselves, once (mods_format).
 //
 // The site is asked only when the Mods tab opens. Nothing is sent but the requests. What's downloaded has to have the size
@@ -30,7 +30,7 @@
 #include "rt.h"
 #include "settings.h"
 
-#define SITE "https://gminustwo.github.io/mods/primerecomp/"
+#define SITE "https://gminustwo.github.io/mods/reprimed/"
 #define STORE_MAX 128
 #define MOST_LIST (4 << 20)
 #define MOST_MOD (8 << 20)     // bytes: a mod.ini and some words
@@ -317,7 +317,7 @@ static bool fetch(const char *url, const char *path, const char *most) {
     snprintf(log, sizeof log, "%s/cache/mods.log", rt_data_root());
     remove(path);
     const char *argv[] = {curl, "-fsSL", "--max-time", "60", "--connect-timeout", "10", "--max-filesize", most,
-                          "-A", "PrimeRecomp-mods", "-o", path, url, NULL};
+                          "-A", "Reprimed-mods", "-o", path, url, NULL};
     PlatProc p = plat_spawn(argv, log, false);
     int r = p ? plat_proc_wait(p, true) : -1;
     if (r) remove(path), LOG("[mods] %s: curl %d\n", url, r);

@@ -101,16 +101,16 @@ bool prime_cli_mark_done(const char *path, bool ready, const char *version) {
     }
     FILE *f = fopen(path, "wb");
     if (!f) return false;
-    bool ok = fprintf(f, "PrimeRecomp %s: Metroid Prime Remastered is set up.\n", version ? version : "") > 0;
+    bool ok = fprintf(f, "Reprimed %s: Metroid Prime Remastered is set up.\n", version ? version : "") > 0;
     return fclose(f) == 0 && ok;
 }
 
 void prime_cli_help(void) {
-    puts("PrimeRecomp\n"
+    puts("Reprimed\n"
          "  --prepare --game=<folder or .nup>\n"
          "      Set up Metroid Prime Remastered v1.0.0 from its extracted exefs and romfs folders, or its .nup\n"
          "      package, without a window; exit 0 when ready. Prints progress <0..1> <message>. Details:\n"
-         "      primerecomp-setup.log in the data folder.\n"
+         "      reprimed-setup.log in the data folder.\n"
          "  --play               Start the prepared game directly.\n"
          "  --preload-shaders    Preload shaders, then play.\n"
          "  --data-root=<path>    Use this data folder for setup, settings and saves.\n"

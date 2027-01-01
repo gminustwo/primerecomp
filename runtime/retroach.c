@@ -2,7 +2,7 @@
 // sent to the player's RetroAchievements account, to the set our milestones follow: Metroid Prime for the GameCube
 // (game 3154, by TheMysticalOne and Ghal416). Since 2026-12-06 RetroAchievements lets recompilations and
 // decompilations use a game's existing set in Casual (softcore) mode with no approval: the set as it is, never a
-// hardcore unlock, and a User-Agent of their own ("PrimeRecomp/<version> ...", user_agent below).
+// hardcore unlock, and a User-Agent of their own ("Reprimed/<version> ...", user_agent below).
 //
 // What's sent is what achievements.txt holds: each one earned here that has its place in the set (k_ids) and isn't on
 // the account yet - at the start of each game session (the server lists the account's unlocks) and then as each is
@@ -10,7 +10,7 @@
 // earned.
 //
 // The login: the player's name and password (the Achievements tab) are sent once, for the token the server returns; only
-// that token is kept, with the name, in retroachievements.txt in the data folder (apart from primerecomp.ini, which
+// that token is kept, with the name, in retroachievements.txt in the data folder (apart from reprimed.ini, which
 // players share). Logging out deletes it. The log never names the account.
 //
 // The requests and replies are rcheevos' (third_party/rcheevos, built in runtime/rcheevos_unity.c), sent with the
@@ -144,7 +144,7 @@ static bool cred_save(const char *user, const char *token) {
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *f = fopen(tmp, "wb");
     if (!f) return false;
-    fprintf(f, "# PrimeRecomp: your RetroAchievements login - its token, not your password. Log out in the Achievements tab, "
+    fprintf(f, "# Reprimed: your RetroAchievements login - its token, not your password. Log out in the Achievements tab, "
                "or delete this file.\nuser %s\ntoken %s\n", user, token);
     bool ok = !ferror(f);
     if (fclose(f) || !ok) { remove(tmp); return false; }
@@ -180,7 +180,7 @@ static const char *user_agent(void) {
 #else
         const char *arch = "x86-64";
 #endif
-        snprintf(ua, sizeof ua, "PrimeRecomp/%s (%s; %s; +https://github.com/gminustwo/primerecomp) rcheevos/%s", v, os,
+        snprintf(ua, sizeof ua, "Reprimed/%s (%s; %s; +https://github.com/gminustwo/reprimed) rcheevos/%s", v, os,
                  arch, RCHEEVOS_VERSION_STRING);
     }
     return ua;

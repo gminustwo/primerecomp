@@ -1,4 +1,4 @@
-// The play log: [state] lines in primerecomp.log saying where Samus is and with what, so a bug report's log tells
+// The play log: [state] lines in reprimed.log saying where Samus is and with what, so a bug report's log tells
 // what the game was doing when it went wrong (asked 2026-11-05: "have a log ... when gamers are playing ... the state
 // things are in when they're reporting issues"). Written:
 // - as she enters a room: the room by name (its pak in the player's own files: Phendrana Drifts / 01_Ice_Plaza), her

@@ -117,7 +117,7 @@ static uint64_t heap_size;
 static uint64_t tls_next = TLS_BASE;
 uint64_t kernel_heap_size(void) { return heap_size; }  // bytes from HEAP_BASE set by SetHeapSize
 
-// The Switch's memory layout the game is told (Graphics tab "Game memory", primerecomp.ini game_memory): its application
+// The Switch's memory layout the game is told (Graphics tab "Game memory", reprimed.ini game_memory): its application
 // memory (GetInfo 6 / 21) and the largest heap SetHeapSize grants (rt.h HEAP_MAX) - 4 GB: the Switch's own, 3285 MiB
 // and 3.25 GB (the game's startup probes up to 4.5 GB and settles on what it gets); 6 / 8 GB: the larger layouts of
 // development units (as emulators offer), 4916 / 6964 MiB and 5 / 7 GB - room for mods that need more. Set once per run,

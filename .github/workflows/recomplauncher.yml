@@ -54,20 +54,20 @@ jobs:
             mingw-w64-ucrt-x86_64-shaderc
             mingw-w64-ucrt-x86_64-vulkan-memory-allocator
       - name: Build runtime without game content
-        run: make -j2 build/primerecomp.exe
+        run: make -j2 build/reprimed.exe
       - name: Run native parser and headless setup tests
         run: |
           clang -Wall -Wextra -Iruntime tools/test_launcher_cli.c runtime/launcher_cli.c build/rt/platform/windows_rc.o -o build/test_launcher_cli.exe
-          python -X utf8 tools/test_recomplauncher.py --exe build/primerecomp.exe --parser build/test_launcher_cli.exe -v
+          python -X utf8 tools/test_recomplauncher.py --exe build/reprimed.exe --parser build/test_launcher_cli.exe -v
       - name: Stage runtime and manifest for review
         run: |
           mkdir -p build/launcher-review
-          cp build/primerecomp.exe build/launcher-review/
+          cp build/reprimed.exe build/launcher-review/
           cp recomplauncher.json build/launcher-review/
-          ldd build/primerecomp.exe | awk '/ucrt64/ && !/vulkan-1/ {print $3}' | sort -u | xargs -I{} cp -u {} build/launcher-review/
+          ldd build/reprimed.exe | awk '/ucrt64/ && !/vulkan-1/ {print $3}' | sort -u | xargs -I{} cp -u {} build/launcher-review/
       - uses: actions/upload-artifact@v4
         with:
-          name: PrimeRecomp-Windows-runtime-review
+          name: Reprimed-Windows-runtime-review
           path: build/launcher-review
 
   linux:
@@ -76,11 +76,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the documented Linux environment
-        run: docker build -t primerecomp-integration -f tools/linux/Containerfile tools/linux
+        run: docker build -t reprimed-integration -f tools/linux/Containerfile tools/linux
       - name: Build and test the AppImage without game content
         run: |
-          docker run --rm -v "$PWD:/src" -w /src -e JOBS=2 primerecomp-integration bash tools/test_recomplauncher_linux.sh
+          docker run --rm -v "$PWD:/src" -w /src -e JOBS=2 reprimed-integration bash tools/test_recomplauncher_linux.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: PrimeRecomp-Linux-AppImage-review
+          name: Reprimed-Linux-AppImage-review
           path: build/dist/*.AppImage

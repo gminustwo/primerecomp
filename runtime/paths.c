@@ -72,7 +72,7 @@ static bool writable(const char *dir) {
 
 static void fail(const char *msg) {
     fprintf(stderr, "%s\n", msg);
-    if (!prime_headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PrimeRecomp", msg, NULL);
+    if (!prime_headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Reprimed", msg, NULL);
     exit(1);
 }
 
@@ -81,35 +81,44 @@ bool rt_dev_mode(void) { return g_dev; }
 
 // The data root without LARECOMP_DATA_ROOT or a source checkout: next to the exe on Windows, the system's place for
 // app data elsewhere
-static void default_root(char *root, size_t n) {
+void rt_default_root(char *root, size_t n) {
 #ifdef _WIN32
     snprintf(root, n, "%s", g_exe_dir);
-#elif defined(__linux__)
-    // (the AppImage is read-only): $XDG_DATA_HOME/primerecomp, ~/.local/share/primerecomp by default
-    const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
-    if (xdg && *xdg == '/') snprintf(root, n, "%s/primerecomp", xdg);
-    else snprintf(root, n, "%s/.local/share/primerecomp", home && *home ? home : "/tmp");
 #else
+    char old[1024];
+    struct stat st;
     const char *home = getenv("HOME");
-    snprintf(root, n, "%s/Library/Application Support/" RT_BUNDLE_ID, home && *home ? home : "/tmp");
+    if (!home || !*home) home = "/tmp";
+#ifdef __linux__
+    // (the AppImage is read-only): $XDG_DATA_HOME/reprimed, ~/.local/share/reprimed by default
+    const char *xdg = getenv("XDG_DATA_HOME");
+    bool x = xdg && *xdg == '/';
+    snprintf(root, n, "%s%s/reprimed", x ? xdg : home, x ? "" : "/.local/share");
+    snprintf(old, sizeof old, "%s%s/primerecomp", x ? xdg : home, x ? "" : "/.local/share");
+#else
+    snprintf(root, n, "%s/Library/Application Support/" RT_BUNDLE_ID, home);
+    snprintf(old, sizeof old, "%s/Library/Application Support/" RT_OLD_BUNDLE_ID, home);
+#endif
+    if (stat(root, &st) == 0 || stat(old, &st) != 0 || !S_ISDIR(st.st_mode)) return;
+    if (rename(old, root) != 0) snprintf(root, n, "%s", old);
 #endif
 }
 
 // ---- RecompLauncher's own folder for the game (main.c: RECOMPLAUNCHER_DATA is the data root, pull request #147)
-// A launcher player from before kept everything where the game keeps it without the launcher (default_root). Their
+// A launcher player from before kept everything where the game keeps it without the launcher (rt_default_root). Their
 // first start with {data} as the data root moves it all there once, by renaming (gigabytes of game files take no
 // time): the prepared game files first - without them --play takes the setup away and the launcher sends the player
 // back to Easy Setup, maybe with the source files gone (its Free Up Space) - then saves, settings, caches, mods,
 // achievements. Only when {data} holds none of it yet; a note stays in the old place. Game files that can't be moved
 // (another drive): the old place stays the data root this run, as before, so nothing is lost or set up again.
-static const char *const PLAYER_DATA[] = {"extracted", "save", "cache", "mods", "dump", "fonts", "primerecomp.ini",
+static const char *const PLAYER_DATA[] = {"extracted", "save", "cache", "mods", "dump", "fonts", "reprimed.ini", "primerecomp.ini",
                                           "larecomp.ini", "achievements.txt", "completion.txt", "positions.txt"};
 
 static bool empty_dir(const char *p);
 
 static void launcher_move(char *root, size_t n) {
     char old[1024], a[1100], b[1100], s[1100], d[1100];
-    default_root(old, sizeof old);
+    rt_default_root(old, sizeof old);
     if (!resolve(old, a, sizeof a) || !resolve(root, b, sizeof b) || path_eq(a, b)) return;
     bool there = false, here = false;  // (an empty folder - one the launcher made ahead - counts as nothing)
     for (size_t i = 0; i < sizeof PLAYER_DATA / sizeof *PLAYER_DATA; i++) {
@@ -135,10 +144,10 @@ static void launcher_move(char *root, size_t n) {
     }
     fprintf(stderr, "[paths] RecompLauncher: game files, saves and settings moved from %s to the launcher's folder for "
             "the game (%d moved%s)\n", old, moved, left ? ", some left behind: see above" : "");
-    snprintf(s, sizeof s, "%s" SEP "primerecomp-data-moved.txt", old);
+    snprintf(s, sizeof s, "%s" SEP "reprimed-data-moved.txt", old);
     FILE *f = fopen(s, "w");
     if (f) {
-        fprintf(f, "Started from RecompLauncher, PrimeRecomp keeps your saves, settings and game files in the "
+        fprintf(f, "Started from RecompLauncher, Reprimed keeps your saves, settings and game files in the "
                    "launcher's folder for the game:\n%s\n\nThey were moved there from this folder.\n", root);
         fclose(f);
     }
@@ -155,17 +164,17 @@ void rt_paths_init(void) {
     const char *env = getenv("LARECOMP_DATA_ROOT"), *rl = getenv("RECOMPLAUNCHER_DATA");
     if (env && *env) snprintf(root, sizeof root, "%s", env);
     else if (is_dir("extracted")) snprintf(root, sizeof root, "%s", g_start), g_dev = true;  // dev / portable: as before
-    else default_root(root, sizeof root);
+    else rt_default_root(root, sizeof root);
     mkdirs(root);
     if (env && *env && rl && *rl && !strcmp(env, rl)) launcher_move(root, sizeof root);  // (main.c: the launcher's)
     char msg[1400];
     if (!is_dir(root) || !writable(root) || chdir(root) != 0) {
 #ifdef _WIN32
-        snprintf(msg, sizeof msg, "PrimeRecomp can't write to its folder:\n%s\n\nIt keeps game files, and saves "
-                 "next to the program. Move the \"PrimeRecomp\" folder somewhere you can write to (e.g. Documents or "
+        snprintf(msg, sizeof msg, "Reprimed can't write to its folder:\n%s\n\nIt keeps game files, and saves "
+                 "next to the program. Move the \"Reprimed\" folder somewhere you can write to (e.g. Documents or "
                  "Desktop, not Program Files) and start it again.", root);
 #else
-        snprintf(msg, sizeof msg, "PrimeRecomp can't write to its data folder:\n%s", root);
+        snprintf(msg, sizeof msg, "Reprimed can't write to its data folder:\n%s", root);
 #endif
         fail(msg);
     }
@@ -197,7 +206,7 @@ bool rt_resource(const char *name, const char *dev_rel, char *out, size_t n) {
     }
     if (dev_rel) {
         snprintf(c[2], sizeof c[2], "%s" SEP "%s", g_start, dev_rel);
-        snprintf(c[3], sizeof c[3], "%s" SEP ".." SEP "%s", g_exe_dir, dev_rel);  // build/primerecomp -> repo root
+        snprintf(c[3], sizeof c[3], "%s" SEP ".." SEP "%s", g_exe_dir, dev_rel);  // build/reprimed -> repo root
     }
     for (int i = 0; i < 4; i++)
         if (c[i][0] && exists(c[i])) return (size_t)snprintf(out, n, "%s", c[i]) < n;  // (as is: a venv python must stay a link)
@@ -280,12 +289,20 @@ unsigned long long rt_game_files_size(const char *game_dir) {
 // ---- earlier copies (paths.h)
 #define MAX_COPIES 16
 
+static bool copy_plain(const char *src, const char *dst);
+
 static bool copies_file(char *out, size_t n) {  // false: none here (not Windows, or this copy doesn't take part)
 #ifdef _WIN32
     const char *la = getenv("LOCALAPPDATA"), *env = getenv("LARECOMP_DATA_ROOT");
     char exe[1100];
     if (!la || !*la || (env && *env) || !resolve(g_exe_dir, exe, sizeof exe) || !path_eq(exe, g_root)) return false;
-    snprintf(out, n, "%s\\PrimeRecomp\\copies.txt", la);
+    snprintf(out, n, "%s\\Reprimed\\copies.txt", la);
+    if (!exists(out)) {  // (PrimeRecomp's, until v1.0.0: taken over once)
+        char old[1100], dir[1100];
+        snprintf(old, sizeof old, "%s\\PrimeRecomp\\copies.txt", la);
+        snprintf(dir, sizeof dir, "%s\\Reprimed", la);
+        if (exists(old)) mkdirs(dir), copy_plain(old, out);
+    }
     return true;
 #else
     (void)out, (void)n;
@@ -420,10 +437,10 @@ void rt_copy_saves(const char *from, bool settings) {
         mkdir("cache", 0755);
         fprintf(stderr, "[paths] %s from %s: %s\n", caches[i], from, copy_plain(p, caches[i]) ? "copied" : "not all copied");
     }
-    // (larecomp.ini: a copy from before 2026-10-25, renamed by settings_load)
-    const char *ini[] = {"primerecomp.ini", "larecomp.ini"};
-    if (!settings || getenv("LARECOMP_SETTINGS") || exists(ini[0]) || exists(ini[1])) return;
-    for (int i = 0; i < 2; i++) {
+    // (the others: a copy from before v1.0.0, and from before 2026-10-25, renamed by settings_load)
+    const char *ini[] = {"reprimed.ini", "primerecomp.ini", "larecomp.ini"};
+    if (!settings || getenv("LARECOMP_SETTINGS") || exists(ini[0]) || exists(ini[1]) || exists(ini[2])) return;
+    for (int i = 0; i < 3; i++) {
         snprintf(p, sizeof p, "%s" SEP "%s", from, ini[i]);
         if (!exists(p)) continue;
         fprintf(stderr, "[paths] settings from %s: %s\n", p, copy_plain(p, ini[i]) ? "copied" : "not copied");

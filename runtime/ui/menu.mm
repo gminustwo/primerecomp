@@ -657,7 +657,7 @@ static void tab_display(void) {
     }
     opt_toggle("Show FPS", &g_settings.show_fps, false,
                "Shows the frame rate in the top right corner, and below it what each frame takes, in milliseconds: "
-               "GAME the game's world update, RENDER the game's drawing and PrimeRecomp's translation of it (the "
+               "GAME the game's world update, RENDER the game's drawing and Reprimed's translation of it (the "
                "CPU), GPU the graphics card's work. The largest is what holds the frame rate back - a frame at 60 "
                "fps has 16.7 ms.");
     // (runtime/nvn/vulkan/exec.c vk_present_draw: applied as the picture goes to the window, this menu left out)
@@ -809,7 +809,7 @@ static void tab_graphics(void) {
             else g_settings.res_mode = RES_FIXED, g_settings.res_lines = g_res_lines[ri - NMODE];
         }
     }
-    // NVIDIA DLSS (runtime/nvn/dlss.h): offered when primerecomp_ngx.dll is next to the executable (Windows) or it was
+    // NVIDIA DLSS (runtime/nvn/dlss.h): offered when reprimed_ngx.dll is next to the executable (Windows) or it was
     // built in (Linux); it takes over from the upscaler, scaling filter and anti-aliasing, which stay for menus,
     // movies and when it can't run
     bool dl_on = false;
@@ -936,10 +936,10 @@ static void tab_graphics(void) {
         for (int i = 0; i < 3; i++) if (api_v[i] == g_settings.renderer) ai = i;
         char d[700];
         snprintf(d, sizeof d,
-                 "How PrimeRecomp talks to your graphics card. Vulkan runs best and has every feature. OpenGL is for "
+                 "How Reprimed talks to your graphics card. Vulkan runs best and has every feature. OpenGL is for "
                  "graphics cards and drivers without Vulkan (such as the GeForce GTX 400 / 500 series): it runs the "
                  "same game, without HDR, NVIDIA DLSS or AMD FSR 3 / 4, and needs OpenGL 4.5. Auto: Vulkan where it "
-                 "works, else OpenGL.\n\nApplies the next time PrimeRecomp starts.\n\nIn use: %s", vk_api_status());
+                 "works, else OpenGL.\n\nApplies the next time Reprimed starts.\n\nIn use: %s", vk_api_status());
         if (opt_choice("Graphics API", &ai, api, 3, 0, d)) g_settings.renderer = api_v[ai];
     }
 #endif
@@ -949,7 +949,7 @@ static void tab_graphics(void) {
         char d[900];
         snprintf(d, sizeof d,
                  "Builds the game's shaders while the start screen is up: everything you've already seen, and the "
-                 "shaders of the rest of the game that come with PrimeRecomp (their code read from your own game "
+                 "shaders of the rest of the game that come with Reprimed (their code read from your own game "
                  "files). Without it, a shader is built the first time it's needed in a session, and whatever uses it "
                  "is missing for a moment - the pop-in and hitch as you walk into a room.\n\nThe first start takes a "
                  "while longer (a minute or more on a Steam Deck; B plays at once, the rest loads while you play), "
@@ -968,7 +968,7 @@ static void tab_graphics(void) {
                  "load large files into the game - big texture or model replacements in a mod's romfs. It looks and "
                  "plays the same otherwise.\n\nThe extra is real memory once used: 6 GB needs about 2 GB more RAM, 8 GB "
                  "about 4 GB more (and more GPU memory with some graphics cards). Not for a Steam Deck.\n\nApplies the "
-                 "next time PrimeRecomp starts. This run: up to %llu MB for the game.",
+                 "next time Reprimed starts. This run: up to %llu MB for the game.",
                  (unsigned long long)(g_heap_max >> 20));
         if (opt_choice("Game memory", &mi, mem, 3, 0, d, false)) g_settings.game_memory = mi == 2 ? 8 : mi == 1 ? 6 : 4;
     }
@@ -1060,7 +1060,7 @@ static void tab_gameplay(void) {
         char d[700];
         snprintf(d, sizeof d, "Your Discord profile shows what you're playing: the world Samus is in, your item "
                               "percentage and how long you've played, as games with Discord support do.\n\n"
-                              "Needs the Discord app running on this computer: PrimeRecomp tells it, and nothing "
+                              "Needs the Discord app running on this computer: Reprimed tells it, and nothing "
                               "else. Turning this off clears it at once.\n\n%s", discord_status_text());
         if (opt_toggle("Discord status", &g_settings.discord, true, d)) settings_save();
     }
@@ -1233,7 +1233,7 @@ static void tab_mods(void) {
         "GameBanana and similar sites, and Atmosphere cheat files.\n\nTo add one, open the mods folder (below) and "
         "unpack the mod's archive into a folder of its own there. Its romfs or cheats folder can be right inside that "
         "folder, or where an archive for the Switch's SD card has it (atmosphere\\contents\\010012101468C000\\romfs); "
-        "PrimeRecomp finds it either way. Mods made for version 1.0.0 of Metroid Prime Remastered.";
+        "Reprimed finds it either way. Mods made for version 1.0.0 of Metroid Prime Remastered.";
     int n = mods_count(), move_from = -1, move_to = -1;  // (a move: after the rows - the row keeps its id, and the cursor)
     if (!n) opt_action("No mods in the mods folder", "", how);
     for (int i = 0; i < n; i++) {
@@ -1256,7 +1256,7 @@ static void tab_mods(void) {
             size_t l = strlen(parts);
             snprintf(parts + l, sizeof parts - l, "Code patches (.ips, .pchtxt): %d - built into the game code, "
                      "those made for your game's version. Switching this mod on or off builds the game code again "
-                     "the next time PrimeRecomp starts (closed and opened again): a few minutes, as at setup.\n",
+                     "the next time Reprimed starts (closed and opened again): a few minutes, as at setup.\n",
                      m.exefs_files);
         }
         snprintf(d, sizeof d, "%s\nA or click: on / off. X (PlayStation: square) or Ctrl+Up: higher; Y (triangle) or "
@@ -1279,7 +1279,7 @@ static void tab_mods(void) {
         }
     }
     if (move_from >= 0) { mods_move(move_from, move_to); settings_save(); }
-    if (opt_button("Open the mods folder", n ? how : "Opens the mods folder, in PrimeRecomp's folder: where mods go."))
+    if (opt_button("Open the mods folder", n ? how : "Opens the mods folder, in Reprimed's folder: where mods go."))
         open_mods_folder();
     opt_section("Texture mods");
     {   // (runtime/nvn/vulkan/texmods.c)
@@ -1476,7 +1476,7 @@ static void tab_audio(void) {
     }
     opt_toggle("Room reverb", &g_settings.reverb, true,
                "The game's echo in caves, ruins and big rooms.");
-    // (LAS Recomp's "Movie audio" - Link's Awakening's opening and ending - isn't shown; primerecomp.ini movie_audio
+    // (LAS Recomp's "Movie audio" - Link's Awakening's opening and ending - isn't shown; reprimed.ini movie_audio
     // still mutes Metroid Prime's movies, the game over one among them)
     // (Rumble: the Input tab)
     opt_end();
@@ -1512,9 +1512,9 @@ static void save_sync_rows(void) {
                        "start. The server keeps the other save in its history.";
     const char *use = st.booted ? "The server's save replaces this device's when the game next starts (Quit to Start "
                                   "Screen, then PLAY); nothing goes up from here until then. This device's save is "
-                                  "backed up first (save-sync/backups in PrimeRecomp's folder)."
+                                  "backed up first (save-sync/backups in Reprimed's folder)."
                                 : "The server's save replaces this device's. This device's save is backed up first "
-                                  "(save-sync/backups in PrimeRecomp's folder).";
+                                  "(save-sync/backups in Reprimed's folder).";
     if (!ask) {
         if (opt_action("Keep this device's save", "", keep)) ask = 1;
         if (opt_action("Use the server's save", "", use)) ask = 2;
@@ -1528,7 +1528,7 @@ static void save_sync_rows(void) {
     }
 }
 
-// Quit: back to the start screen (the game reboots to it - PrimeRecomp's own since 2026-10-23; e12a7f6 had a
+// Quit: back to the start screen (the game reboots to it - Reprimed's own since 2026-10-23; e12a7f6 had a
 // "Restart Game" here while it was still LAS Recomp's) or out to the desktop. Each asks first (progress since the
 // last save is lost); B / Esc or Cancel backs out.
 extern "C" void rt_request_reboot(int kind);  // runtime/main.c (RT_REBOOT_TITLE = 2: the start screen)
@@ -1538,8 +1538,8 @@ static void tab_quit(float scale, bool in_game) {
         ask = 0;
     const char *lost = in_game ? "\n\nProgress since your last save is lost." : "";
     char d1[200], d2[200];
-    snprintf(d1, sizeof d1, "Leaves the game for the PrimeRecomp start screen (PLAY starts it again).%s", lost);
-    snprintf(d2, sizeof d2, "Closes PrimeRecomp.%s", lost);
+    snprintf(d1, sizeof d1, "Leaves the game for the Reprimed start screen (PLAY starts it again).%s", lost);
+    snprintf(d2, sizeof d2, "Closes Reprimed.%s", lost);
     opt_begin("##quit", scale);
     opt_section("Save");  // (runtime/hle/saveanywhere.c)
     if (!in_game) opt_disable_next();
@@ -1718,7 +1718,7 @@ static void open_file(const char *path) {  // (its own program: a text editor fo
 }
 
 static void tab_report(bool in_game) {
-    static ReportForm f;  // (kept while PrimeRecomp runs: closing the menu doesn't lose what was typed)
+    static ReportForm f;  // (kept while Reprimed runs: closing the menu doesn't lose what was typed)
     static bool own_copy, log_ok, setup_filled, shot_test = getenv("LARECOMP_REPORT_TEST") != NULL;
     static int log_sel = -1, was_state = -1;
     if (!setup_filled) {
@@ -1757,7 +1757,7 @@ static void tab_report(bool in_game) {
     text_row("What happened", f.what, sizeof f.what, "What you saw or heard, and what you expected instead.");
     text_row("Where and how", f.where, sizeof f.where, "Where, and how to make it happen: the room (the map names it) or the "
              "menu, cutscene or start screen, and the moment. Does it happen every time? The steps to get there help a lot.");
-    text_row("Your setup", f.setup, sizeof f.setup, "Filled in from what PrimeRecomp knows: your controller, whether you "
+    text_row("Your setup", f.setup, sizeof f.setup, "Filled in from what Reprimed knows: your controller, whether you "
              "started it from Steam, your display, the frame rate, HDR, the upscaler, mods and your graphics card. Add your "
              "CPU, the aspect ratio you play at, or anything else that may matter.");
 
@@ -1773,16 +1773,16 @@ static void tab_report(bool in_game) {
         std::string which = logs[i].this_run ? "the log of the run you're in now"
                                              : "last written " + when_text(logs[i].modified);
         snprintf(desc, sizeof desc, "%s - %s. Send the log of the run where the problem happened: each start of "
-                 "PrimeRecomp renames the last log to primerecomp.previous.log and begins a new one, so after a crash or "
+                 "Reprimed renames the last log to reprimed.previous.log and begins a new one, so after a crash or "
                  "a freeze it's the run before's. It's sent along with the report, always, with your home folder written "
                  "as ~ in it.", logs[i].name, which.c_str());
         if (opt_radio(label, log_sel == i, desc)) log_sel = i;
     }
     if (!nlogs) {
         opt_disable_next();
-        opt_action("No log found", "", "PrimeRecomp writes no log file in this run (it was started from a terminal, or "
+        opt_action("No log found", "", "Reprimed writes no log file in this run (it was started from a terminal, or "
                    "with what it prints sent elsewhere), and there's none from an earlier run. A report can't be sent "
-                   "without one: start PrimeRecomp the usual way, make the problem happen, then report it.");
+                   "without one: start Reprimed the usual way, make the problem happen, then report it.");
     } else if (opt_action("Open the log", "", "Opens the chosen log, so you can see what's sent.")) {
         open_file(logs[log_sel].path);
     }
@@ -1792,7 +1792,7 @@ static void tab_report(bool in_game) {
                   "Remastered for Nintendo Switch, version 1.0.0 (no updates)."))
         own_copy = !own_copy;
     if (opt_check("The log is from the problem's run", log_ok, "", "The log chosen above is from the run where the "
-                  "problem happened, not from a later start of PrimeRecomp."))
+                  "problem happened, not from a later start of Reprimed."))
         log_ok = !log_ok;
     if (opt_check("I looked at the open issues", f.checked_issues, "", "This problem isn't on the open issues yet "
                   "(See the open issues, below, opens them in your browser). If it is, add to that one on GitHub instead."))
@@ -1814,8 +1814,8 @@ static void tab_report(bool in_game) {
     if (!log_ok) missing += "\n- the log check";
     static const char *const sign_desc = "The report goes on the project's GitHub Issues under your own GitHub account, "
         "so GitHub tells you when someone replies, and you can add screenshots or a video to it. Signing in shows a code: "
-        "PrimeRecomp opens github.com/login/device in your browser (or open it on your phone) - enter the code there and "
-        "authorize PrimeRecomp. No GitHub account? Making one is free. The sign-in is kept only until PrimeRecomp closes.";
+        "Reprimed opens github.com/login/device in your browser (or open it on your phone) - enter the code there and "
+        "authorize Reprimed. No GitHub account? Making one is free. The sign-in is kept only until Reprimed closes.";
     if (!report_available()) {
         opt_disable_next();
         opt_action("Sign in with GitHub", "", "Sending from here isn't set up in this build. Use the form on GitHub, "
@@ -1831,7 +1831,7 @@ static void tab_report(bool in_game) {
         char desc[700];
         long left = (long)(rs.code_expires - time(NULL));
         snprintf(desc, sizeof desc, "Go to %s (in your browser, or on your phone), enter this code and authorize "
-                 "PrimeRecomp.%s It works for %ld more minutes. Select this to open the page again.", rs.verify_url,
+                 "Reprimed.%s It works for %ld more minutes. Select this to open the page again.", rs.verify_url,
                  clipped ? " The code is on the clipboard too." : "", left > 0 ? (left + 59) / 60 : 0);
         if (opt_action("Enter this code on GitHub", rs.user_code, desc)) SDL_OpenURL(rs.verify_url);
         if (opt_action("Cancel sign-in", "", "Stops signing in.")) report_sign_in_cancel();
@@ -1846,7 +1846,7 @@ static void tab_report(bool in_game) {
             report_send(&f);
         }
         if (opt_action("Sign out", rs.login[0] ? rs.login : "", "Forgets the GitHub sign-in now (it's forgotten anyway "
-                       "when PrimeRecomp closes)."))
+                       "when Reprimed closes)."))
             report_sign_out();
     } else if (rs.state == REP_SENDING) {
         opt_disable_next();
@@ -2142,7 +2142,7 @@ static bool menu_footer(const MenuFrame &f, float k, bool in_game, bool can_clos
     ImFont *font = ImGui::GetFont();
     float px = 25 * k, cy = (f.foot + f.b.y) * 0.5f, x = f.x0;
     char ver[64];
-    snprintf(ver, sizeof ver, "PrimeRecomp %s", rt_version());
+    snprintf(ver, sizeof ver, "Reprimed %s", rt_version());
     float vx = f.x1 - font->CalcTextSizeA(px, FLT_MAX, 0, ver).x;
     dl->AddText(font, px, ImVec2(vx, cy - px * 0.5f), theme::u32(theme::mp_text_dim), ver);
     bool pad = menu_uses_pad(), closed = false;

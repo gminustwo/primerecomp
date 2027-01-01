@@ -11,9 +11,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: PrimeRecomp version
-      description: In the lower right corner of the start screen, e.g. "Version 0.2.4", and on the log's first line ("[version] PrimeRecomp v0.2.4").
-      placeholder: "0.2.4"
+      label: Reprimed version
+      description: In the lower right corner of the start screen, e.g. "Version 1.0.0", and on the log's first line ("[version] Reprimed v1.0.0").
+      placeholder: "1.0.0"
     validations:
       required: true
 
@@ -56,19 +56,19 @@ body:
     attributes:
       label: Log (required)
       description: |
-        **A bug report needs the log of the run where the problem happened.** PrimeRecomp writes it to `primerecomp.log`. Each start of PrimeRecomp renames the last one to `primerecomp.previous.log` and begins a new `primerecomp.log`, so:
-        - if you haven't started PrimeRecomp since the problem, attach `primerecomp.log`
-        - if you started it once since, attach `primerecomp.previous.log`
-        - after a second start, the log of the problem is gone: next time, copy it somewhere before you start PrimeRecomp again
+        **A bug report needs the log of the run where the problem happened.** Reprimed writes it to `reprimed.log`. Each start of Reprimed renames the last one to `reprimed.previous.log` and begins a new `reprimed.log`, so:
+        - if you haven't started Reprimed since the problem, attach `reprimed.log`
+        - if you started it once since, attach `reprimed.previous.log`
+        - after a second start, the log of the problem is gone: next time, copy it somewhere before you start Reprimed again
 
-        Drag it into this box. Both are in PrimeRecomp's folder (on the start screen, **Settings > Prelaunch > Game files**: Show in Explorer / Open folder / Show in Finder opens it):
-        - **Windows**: next to `primerecomp.exe`
-        - **Steam Deck / Linux**: `~/.local/share/primerecomp`
-        - **macOS**: `~/Library/Application Support/io.github.primerecomp`
+        Drag it into this box. Both are in Reprimed's folder (on the start screen, **Settings > Prelaunch > Game files**: Show in Explorer / Open folder / Show in Finder opens it):
+        - **Windows**: next to `reprimed.exe`
+        - **Steam Deck / Linux**: `~/.local/share/reprimed`
+        - **macOS**: `~/Library/Application Support/io.github.reprimed`
         - **Android**: `Android/data/io.github.primerecomp/files`
 
-        It notes your build, your PC and graphics card, your settings and what you change, each room you enter and your items there, the frame rate, and how the run ended (a crash, a freeze, the GPU lost). It shows the folders PrimeRecomp uses, which can include your user name.
-      placeholder: "Drop primerecomp.log (or primerecomp.previous.log) here"
+        It notes your build, your PC and graphics card, your settings and what you change, each room you enter and your items there, the frame rate, and how the run ended (a crash, a freeze, the GPU lost). It shows the folders Reprimed uses, which can include your user name.
+      placeholder: "Drop reprimed.log (or reprimed.previous.log) here"
     validations:
       required: true
 
@@ -76,7 +76,7 @@ body:
     id: setup
     attributes:
       label: Your setup
-      description: Your controller (and whether you start PrimeRecomp through Steam, RecompLauncher or another launcher), your display and the aspect ratio you play at, the frame rate, HDR and the upscaler if you use them, mods or a texture pack, your PC's CPU and graphics card (on a Mac, its model; on Android, the phone or handheld).
+      description: Your controller (and whether you start Reprimed through Steam, RecompLauncher or another launcher), your display and the aspect ratio you play at, the frame rate, HDR and the upscaler if you use them, mods or a texture pack, your PC's CPU and graphics card (on a Mac, its model; on Android, the phone or handheld).
       placeholder: "DualSense over Bluetooth, started from Steam; 3440x1440, 21:9, 120 FPS, HDR on, FSR 3; no mods; Ryzen 7 7800X3D, RX 7900 XT"
 
   - type: textarea
@@ -84,7 +84,7 @@ body:
     attributes:
       label: Screenshots, video or a capture
       description: |
-        For anything you can see, a screenshot or a short clip (drag it in) shows it best. For a graphics problem, press **F9** at the spot: it saves a capture of that frame in `build/f9_<frame>/` in PrimeRecomp's folder; zip it up and drag it in. A zip of your `save` folder (in the same folder) helps too.
+        For anything you can see, a screenshot or a short clip (drag it in) shows it best. For a graphics problem, press **F9** at the spot: it saves a capture of that frame in `build/f9_<frame>/` in Reprimed's folder; zip it up and drag it in. A zip of your `save` folder (in the same folder) helps too.
 
   - type: checkboxes
     id: checks
@@ -93,6 +93,6 @@ body:
       options:
         - label: I'm playing my own copy of Metroid Prime Remastered for Nintendo Switch, version 1.0.0 (no updates)
           required: true
-        - label: The log I attached is from the run where the problem happened, not from a later start of PrimeRecomp (if I started it again since, I attached primerecomp.previous.log)
+        - label: The log I attached is from the run where the problem happened, not from a later start of Reprimed (if I started it again since, I attached reprimed.previous.log)
           required: true
         - label: I looked at the open issues, and this one isn't there yet

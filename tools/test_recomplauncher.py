@@ -21,9 +21,9 @@ def load_manifest():
 class ManifestTests(unittest.TestCase):
     def test_one_file_starts_windows_and_linux(self):
         m = load_manifest()
-        self.assertEqual(m["repo"], "gminustwo/primerecomp")
+        self.assertEqual(m["repo"], "gminustwo/reprimed")
         # The exe is tried first; the AppImage name is rebound by the launcher to the downloaded file.
-        self.assertEqual(m["start"]["program"], ["primerecomp.exe", "PrimeRecomp.AppImage"])
+        self.assertEqual(m["start"]["program"], ["reprimed.exe", "Reprimed.AppImage"])
         self.assertEqual(m["prepare"]["program"], m["start"]["program"])
 
     def test_done_is_the_file_the_game_writes(self):
@@ -70,7 +70,7 @@ class ManifestTests(unittest.TestCase):
         m = load_manifest()
         self.assertFalse(any("--data-root" in a for a in m["start"]["args"] + m["prepare"]["args"]))
         self.assertEqual(m["saves"], ["{data}/save"])
-        self.assertEqual(m["config"][0]["file"], [{"path": "{data}/primerecomp.ini"}])
+        self.assertEqual(m["config"][0]["file"], [{"path": "{data}/reprimed.ini"}])
         for name, path in (("saves", "{data}/save"), ("logs", "{data}"), ("data", "{data}")):
             self.assertEqual(m["folders"][name], [{"path": path}])
 
@@ -137,11 +137,11 @@ class RuntimeTests(unittest.TestCase):
             values = [float(line.split(" ", 2)[1]) for line in progress]
             self.assertEqual(values, sorted(values))
             self.assertTrue(all(0 <= x < 1 for x in values))
-            log = data / "primerecomp-setup.log"
+            log = data / "reprimed-setup.log"
             self.assertTrue(log.is_file())
             if launcher:  # (the setup log above is in RECOMPLAUNCHER_DATA) and nothing in the usual folder
-                self.assertFalse((home / ".local/share/primerecomp").exists())
-            self.assertFalse((data / ".primerecomp-setup-source").exists())
+                self.assertFalse((home / ".local/share/reprimed").exists())
+            self.assertFalse((data / ".reprimed-setup-source").exists())
             return log.read_text()
 
     def test_empty_folder_fails_without_window_or_save_changes(self):
