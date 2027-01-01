@@ -1158,7 +1158,7 @@ static void text_fx(ImDrawList *dl, ImFont *font, float size, ImVec2 p, ImU32 to
     }
 }
 
-// Text with extra space between the letters (the title's REMASTERED / RECOMPILED), shadowed; returns its width
+// Text with extra space between the letters (the title's REMASTERED / REPRIMED), shadowed; returns its width
 static float text_spaced(ImDrawList *dl, ImFont *font, float size, ImVec2 p, ImU32 col, const char *t, float spacing,
                          float shadow) {
     float x = p.x;
@@ -2245,19 +2245,19 @@ extern "C" void launcher_run(const char *root) {
             ImGui::SetCursorPos(ImVec2(x0, 120 * s));
             ImGui::PushFont(g_font_title);
             if (page == MAIN && g_title) {
-                // the logo is the title loop's; under its REMASTERED, RECOMPILED in the front end's lit brackets,
+                // the logo is the title loop's; under its REMASTERED, REPRIMED in the front end's lit brackets,
                 // spaced out as REMASTERED is
                 ImDrawList *dl = ImGui::GetWindowDrawList();
-                float th = 0.05f * mh, em = th * 0.5f, sp = em * 0.55f, tw = art_text_w("RECOMPILED", em, sp);
+                float th = 0.05f * mh, em = th * 0.5f, sp = em * 0.55f, tw = art_text_w("REPRIMED", em, sp);
                 float cx = mx + mw * 0.5f, ty = my + 0.745f * mh, pad = th * 1.1f;
                 ImVec2 a(cx - tw * 0.5f - pad, ty), b(cx + tw * 0.5f + pad, ty + th);
                 art_slices(dl, ART_FRAME, a, b, IM_COL32_WHITE);
                 art_slices(dl, ART_LIT, a, b, IM_COL32(255, 255, 255, 230));
                 float cy = ty + (th - (g_art.cap_top - g_art.cap_bottom) * em / 32) * 0.5f;
-                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(40, 4, 0, 200), "RECOMPILED", sp, true);
-                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(255, 156, 120, 255), "RECOMPILED", sp, false);
+                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(40, 4, 0, 200), "REPRIMED", sp, true);
+                art_text(dl, cx - tw * 0.5f, cy, em, IM_COL32(255, 156, 120, 255), "REPRIMED", sp, false);
             } else if (page == MAIN) {  // (not behind the Settings / Game Files windows)
-                // METROID PRIME in brushed silver, REMASTERED in Samus's orange under it, a cyan rule, RECOMPILED in
+                // METROID PRIME in brushed silver, REMASTERED in Samus's orange under it, a cyan rule, REPRIMED in
                 // the visor's cyan
                 ImDrawList *dl = ImGui::GetWindowDrawList();
                 ImFont *f = ImGui::GetFont();
@@ -2273,7 +2273,7 @@ extern "C" void launcher_run(const char *root) {
                 dl->AddRectFilledMultiColor(ImVec2(p.x + 4 * s, ry), ImVec2(p.x + 4 * s + fmaxf(wr, tsz.x * 0.62f), ry + 2 * s),
                                             theme::u32(theme::accent, 0.9f), theme::u32(theme::accent, 0.0f),
                                             theme::u32(theme::accent, 0.0f), theme::u32(theme::accent, 0.9f));
-                text_spaced(dl, f, sub * 0.62f, ImVec2(p.x + 4 * s, ry + 8 * s), theme::u32(theme::accent), "RECOMPILED",
+                text_spaced(dl, f, sub * 0.62f, ImVec2(p.x + 4 * s, ry + 8 * s), theme::u32(theme::accent), "REPRIMED",
                             sub * 0.5f, 1.0f * s);
                 ImGui::Dummy(ImVec2(tsz.x, ry + 8 * s + sub - p.y));
             }
