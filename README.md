@@ -272,7 +272,7 @@ keep it on the SD card instead.
 1. Install `Reprimed-v1.0.0-android.apk` from [Releases](https://github.com/gminustwo/reprimed/releases), and copy your
    game files to the phone: the `exefs` and `romfs` folders together in a folder of their own (not loose in
    Download), or your `.nup` package.
-2. Open Reprimed, choose that folder or package, **Set up game files** (about 6 minutes on a Galaxy S23+; it goes on
+2. Open Reprimed, choose that folder or package, **Set up game files** (about 3 minutes on a Galaxy S23+; it goes on
    with the screen off), then **Play**. No computer is needed. Play with a controller: there are no touch controls.
 
 It runs on a Galaxy S23+ at 58 to 60 fps in the rooms tried; other phones haven't been tried yet. What doesn't work

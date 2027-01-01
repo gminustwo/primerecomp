@@ -31,9 +31,9 @@ The phone is all you need:
 2. Copy your own game files to the phone: the `exefs` and `romfs` folders together in a folder of their own (e.g.
    `Download/Prime`; Android doesn't hand an app the whole Download folder), or your `.nup` package.
 3. Open Reprimed, choose that folder (Android asks to allow it) or the package, then **Set up game files**. It copies
-   the game files (about 7 GB) and builds the console's system library for your phone: about 6 minutes on a Galaxy
-   S23+. It goes on with the screen off or another app open, with its progress in a notification; if Android ends it
-   anyway, the next start takes it up again. Setup needs about 8 GB of free space; your own copy can be deleted after it.
+   the game files (about 7 GB) and builds the console's system library for your phone: about 3 minutes on a Galaxy
+   S23+. It goes on with the screen off or another app open (slower: about 6 minutes), with its progress in a
+   notification; if Android ends it anyway, the next start takes it up again. Setup needs about 8 GB of free space; your own copy can be deleted after it.
 4. **Play**.
 
 A new version is installed over the old one and keeps everything (the start screen says when there is one). The game's

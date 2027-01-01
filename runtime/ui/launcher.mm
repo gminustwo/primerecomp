@@ -342,7 +342,8 @@ static bool build_game_code(void) {
     if (e) jobs = atoi(e);
     if (jobs < 1) jobs = 1;
     fprintf(stderr, "[launcher] game code: %d compiles at once (%s; %d logical cores, %d GB of RAM)\n", jobs,
-            e ? "LARECOMP_BUILD_JOBS" : all ? "all processor cores" : "half the processor cores", cores, ram_gb);
+            e ? "LARECOMP_BUILD_JOBS" : all ? "all processor cores" : jobs * 2 <= cores ? "half the processor cores"
+                                                                                 : "as the memory allows", cores, ram_gb);
     remove_all_cores_mark();  // (an earlier setup's, cut short: this one is under way)
     if (all) {
         static bool registered;
