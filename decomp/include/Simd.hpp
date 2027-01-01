@@ -1,7 +1,9 @@
 #pragma once
 
 // Use this, not <arm_neon.h>: the checker reads declarations without the intrinsics' thousands of functions.
-#ifndef MPR_AST
+#if defined(__x86_64__)
+#include "SimdX86.hpp"
+#elif !defined(MPR_AST)
 #include <arm_neon.h>
 #else
 typedef __attribute__((neon_vector_type(2))) float float32x2_t;

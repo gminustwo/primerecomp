@@ -167,7 +167,8 @@ int plat_guest_dmabuf(uint64_t addr, uint64_t size) {
 }
 
 int plat_protect(uint64_t addr, uint64_t size, int prot) {
-    int p = prot == PLAT_PROT_NONE ? PROT_NONE : prot == PLAT_PROT_READ ? PROT_READ : PROT_READ | PROT_WRITE;
+    int p = prot == PLAT_PROT_NONE ? PROT_NONE : prot == PLAT_PROT_READ ? PROT_READ : prot == PLAT_PROT_RX ? PROT_READ | PROT_EXEC
+          : prot == PLAT_PROT_RWX ? PROT_READ | PROT_WRITE | PROT_EXEC : PROT_READ | PROT_WRITE;
     return mprotect((void *)(uintptr_t)addr, size, p);
 }
 

@@ -19,6 +19,12 @@ DECOMP = os.path.join(ROOT, 'decomp')
 COMMON = ('--target=aarch64-none-elf -mcpu=cortex-a57 -ffreestanding -fno-exceptions -ffp-contract=off -fno-math-errno '
           '-fno-lifetime-dse -ffunction-sections -fno-stack-protector -fno-strict-aliasing -fno-slp-vectorize -fno-vectorize '
           '-fno-delete-null-pointer-checks -mno-implicit-float -w -DREPRIMED').split()
+# the same source for the PC's own processor (--arch x86_64): what the console's compiler does without saying so has to be
+# said here (char is unsigned, a float too big for an int becomes the biggest one), and what Windows needs: nothing below the
+# stack pointer, big frames touch their pages in order. Each function starts with room for the port's hooks.
+X86 = ('--target=x86_64-none-elf -march=x86-64-v3 -mtune=znver3 -funsigned-char -Xclang -fwchar-type=int -Xclang -fno-signed-wchar -fPIE -fdirect-access-external-data '
+       '-fno-strict-float-cast-overflow -mno-red-zone -fstack-clash-protection -fpatchable-function-entry=8,0 '
+       '-fno-asynchronous-unwind-tables -fno-omit-frame-pointer').split()
 CXX = '-std=c++17 -nostdinc++ -fno-rtti -fno-aligned-allocation'.split()
 C = ['-std=gnu89']
 # units that need something else in a program that is loaded anywhere: data of the console's library, tables that
@@ -81,8 +87,11 @@ def main():
     ap.add_argument('--out', default=os.path.join(ROOT, 'build', 'decomp', 'obj'))
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     ap.add_argument('--clang', default='clang')
+    ap.add_argument('--arch', choices=['aarch64', 'x86_64'], default='aarch64')
     a = ap.parse_args()
     a.clang = shutil.which(a.clang) or a.clang
+    if a.arch == 'x86_64':
+        COMMON[:] = X86 + [f for f in COMMON if not f.startswith(('--target', '-mcpu', '-mno-implicit'))]
     os.makedirs(a.out, exist_ok=True)
     todo = units(a.only)
     if not a.only:  # units that are gone

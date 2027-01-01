@@ -5,6 +5,8 @@
 --objs   the compiled units (*.o, AArch64); units in --port (the port's own versions of some) take their place
 --game   the player's own main: a few tables of game data that the source leaves out are copied from it (GAME_DATA)
 --order  the units' names in the game's link order, one a line (startup functions run in that order)
+--arch   x86_64: the same program for the PC's own processor (units made with decomp_units.py --arch x86_64; runtime/native.c
+         runs it). Its units in --port are the C library functions the game uses most (decomp/native).
 --out    the program (NSO, uncompressed); next to it <out>.sym: "address size name" of every function and variable, and
          <out>.template: the same program without that game data, for a release (Setup fills it in on the player's
          machine: runtime/loader.c loader_fill_decomp)
@@ -49,10 +51,10 @@ def write(path, data):
     os.replace(path + '.tmp', path)
 
 
-def start_object(clang, work):
+def start_object(clang, work, arch='aarch64'):
     src = os.path.join(work, 'start.s')
     with open(src, 'w', newline='\n') as f:
-        f.write('''.section .crt0,"ax"
+        text = '''.section .crt0,"ax"
 .globl __main_start
 .hidden __main_start
 __main_start:
@@ -103,9 +105,18 @@ _ZN16NEnvFxSnowForces8skForcesE:
 __dso_handle:
 .quad 0
 .size __dso_handle, 8
-''' % (0x2a04, 0x2a04))
+''' % (0x2a04, 0x2a04)
+        if arch == 'x86_64':
+            text = text.replace('.word', '.long').replace('''adrp x0, sStartupArchive
+add x0, x0, :lo12:sStartupArchive
+ret
+''', '''.byte 0x0f, 0x1f, 0x84, 0, 0, 0, 0, 0
+leaq sStartupArchive(%rip), %rax
+ret
+''').replace('bufferEv, 12', 'bufferEv, 16')
+        f.write(text)
     obj = os.path.join(work, 'start.o')
-    code, out = run([clang, '--target=aarch64-none-elf', '-c', src, '-o', obj])
+    code, out = run([clang, '--target=%s-none-elf' % arch, '-c', src, '-o', obj])
     if code:
         sys.exit(out)
     return obj
@@ -172,6 +183,7 @@ def main():
     ap.add_argument('--lld', default='ld.lld')
     ap.add_argument('--clang', default='clang')
     ap.add_argument('--work')
+    ap.add_argument('--arch', choices=['aarch64', 'x86_64'], default='aarch64')
     a = ap.parse_args()
     a.clang, a.lld = (shutil.which(t) or t for t in (a.clang, a.lld))  # (Windows adds no .exe to a name with a dot)
     work = a.work or os.path.dirname(os.path.abspath(a.out))
@@ -186,10 +198,10 @@ def main():
     open(script, 'w', newline='\n').write(SCRIPT % EH_ROOM)
     rsp = os.path.join(work, 'main.rsp')
     with open(rsp, 'w', newline='\n') as f:
-        for o in [start_object(a.clang, work)] + [os.path.join(a.port if o in mine else a.objs, o) for o in objs]:
+        for o in [start_object(a.clang, work, a.arch)] + [os.path.join(a.port if o in mine else a.objs, o) for o in objs]:
             f.write('"%s"\n' % os.path.abspath(o).replace('\\', '/'))
     elf = os.path.join(work, 'main.elf')
-    code, out = run([a.lld, '-m', 'aarch64elf', '-shared', '-Bsymbolic', '--hash-style=sysv', '-z', 'max-page-size=4096',
+    code, out = run([a.lld, '-m', 'aarch64elf' if a.arch == 'aarch64' else 'elf_x86_64', '-shared', '-Bsymbolic', '--hash-style=sysv', '-z', 'max-page-size=4096',
                      '-z', 'norelro', '-z', 'notext', '--no-demangle', '--error-limit=0', '--allow-shlib-undefined', '-T', script,
                      '-Map', os.path.join(work, 'main.map'), '-o', elf, '@' + rsp])
     open(os.path.join(work, 'link.log'), 'w', encoding='utf-8').write(out)
@@ -251,6 +263,7 @@ def main():
         body += bytes(b)
     struct.pack_into('<I', head, 0x3C, (seg[2][2] - len(seg[2][1]) + 0xFFF) & ~0xFFF)
     head[0x40:0x48] = b'REPRIMED'
+    head[0x48:0x50] = a.arch.encode().ljust(8, b'\0')
     program = head + body
     where_in_file = []
     for to, at, size in tables:

@@ -7,13 +7,14 @@
 
 #include "gamelib.h"
 #include "hle.h"
+#include "native.h"
 
 typedef struct { const uint64_t *addrs; const GuestFn *fns; uint64_t count, lo, hi; const unsigned char *resumable; } FnTable;
 static FnTable tables[GAME_NMODULES];
 
 // HLE stubs live at fake addresses HLE_BASE + 16*i
 #define MAX_HLE 4096
-typedef struct { const char *name; HostFn fn; } HleSlot;
+typedef struct { const char *name; HostFn fn; uint64_t target; } HleSlot;  // (target: one of the guest's own, hle_alias)
 static HleSlot hle_slots[MAX_HLE];
 static int hle_count;
 
@@ -56,7 +57,14 @@ uint64_t hle_register(const char *name, HostFn fn) {
     return HLE_BASE + 16ull * hle_count++;
 }
 
+uint64_t hle_alias(const char *name, uint64_t target) {
+    uint64_t at = hle_register(name, NULL);
+    hle_slots[(at - HLE_BASE) / 16].target = target;
+    return at;
+}
+
 void hle_override(uint64_t addr, HostFn fn, const char *name) {
+    if (native_has(addr)) { native_hook(addr, fn); return; }
     if (override_count == MAX_OVERRIDE) FATAL("too many overrides\n");
     overrides[override_count].addr = addr;
     overrides[override_count].fn = fn;
@@ -116,6 +124,7 @@ void dispatch_init(void) {  // (after gamelib_load)
 }
 
 GuestFn dispatch_lookup(uint64_t addr) {
+    if (native_has(addr)) return native_original(addr);
     for (int t = 0; t < GAME_NMODULES; t++) {
         FnTable *ft = &tables[t];
         if (addr < ft->lo || addr > ft->hi) continue;
@@ -135,19 +144,22 @@ GuestFn dispatch_lookup(uint64_t addr) {
 static __thread struct { uint64_t addr; GuestFn fn; } dcache[DCACHE];
 
 static GuestFn dispatch_slow(Cpu *c) {
-    uint64_t pc = c->pc;
+    uint64_t pc = c->pc, called = pc;
     if (pc >= HLE_BASE && pc < HLE_BASE + HLE_SIZE) {
         rt_unwind_point();  // (HLE calls aren't cached below, so every one passes here: a reboot's safe point)
         int i = (int)((pc - HLE_BASE) / 16);
         if (i < hle_count) {
             if (hle_slots[i].fn) return hle_slots[i].fn;
-            unimpl_pc = pc;
-            return hle_unimplemented;
+            if (!hle_slots[i].target) {
+                unimpl_pc = pc;
+                return hle_unimplemented;
+            }
+            c->pc = pc = hle_slots[i].target;
         }
     }
     for (int i = 0; i < override_count; i++)
         if (overrides[i].addr == pc) return overrides[i].fn;
-    GuestFn f = dispatch_lookup(pc);
+    GuestFn f = native_has(pc) ? native_in : dispatch_lookup(pc);
     if (!f) {  // the middle of a function: fine if the function containing it is resumable (tools/gen.py)
         for (int t = 0; t < GAME_NMODULES; t++) {
             FnTable *ft = &tables[t];
@@ -167,8 +179,8 @@ static GuestFn dispatch_slow(Cpu *c) {
         const char *s = loader_symbol_at(c->x[30], &off);
         FATAL("no function at %llx (lr=%llx %s+%llx)\n", pc, c->x[30], s ? s : "?", off);
     }
-    unsigned h = (unsigned)(pc >> 2) & (DCACHE - 1);
-    dcache[h].addr = pc;
+    unsigned h = (unsigned)(called >> 2) & (DCACHE - 1);
+    dcache[h].addr = called;
     dcache[h].fn = f;
     return f;
 }

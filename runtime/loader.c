@@ -4,6 +4,7 @@
 
 #include "codepatch.h"
 #include "gamebuild.h"
+#include "native.h"
 #include "rt.h"
 
 Module g_modules[4];
@@ -12,6 +13,7 @@ int g_nmodules;
 enum { DT_NULL = 0, DT_PLTRELSZ = 2, DT_HASH = 4, DT_STRTAB = 5, DT_SYMTAB = 6, DT_RELA = 7, DT_RELASZ = 8,
        DT_JMPREL = 23, DT_INIT_ARRAY = 25, DT_FINI_ARRAY = 26, DT_INIT_ARRAYSZ = 27, DT_FINI_ARRAYSZ = 28 };
 enum { R_ABS64 = 257, R_GLOB_DAT = 1025, R_JUMP_SLOT = 1026, R_RELATIVE = 1027 };
+enum { R_X64_64 = 1, R_X64_GLOB_DAT = 6, R_X64_JUMP_SLOT = 7, R_X64_RELATIVE = 8 };  // (the native program: native.h)
 
 typedef struct { uint32_t name; uint8_t info, other; uint16_t shndx; uint64_t value, size; } Elf64Sym;
 typedef struct { uint64_t off, info; int64_t addend; } Elf64Rela;
@@ -111,6 +113,8 @@ bool loader_fill_decomp(const char *tmpl, const char *game_main, const char *out
     return ok;
 }
 
+static bool g_native;  // (main is the native program)
+
 static bool g_patch_used[64];  // (a mod's code patch applied to one of the modules, or unreadable: logged)
 
 static void load_nso(Module *m, const char *path, uint64_t base) {
@@ -154,7 +158,9 @@ static void load_nso(Module *m, const char *path, uint64_t base) {
             }
         }
     }
+    bool native = !memcmp(raw + 0x48, "x86_64", 6);
     free(raw);
+    if (native) g_native = true, native_loaded(base + seg[0][1], seg[0][2]);
     m->base = base;
     m->size = size;
     m->text_off = seg[0][1]; m->text_size = seg[0][2];
@@ -213,11 +219,27 @@ const char *loader_symbol_at(uint64_t addr, uint64_t *offset) {
     return best;
 }
 
+static int loader_symbol_type(uint64_t addr) {  // (ELF: 1 data, 2 function)
+    for (int mi = 0; mi < g_nmodules; mi++) {
+        Module *m = &g_modules[mi];
+        if (addr < m->base || addr >= m->base + m->size) continue;
+        for (uint64_t i = 1; i < m->nsyms; i++)
+            if (sym(m, i)->shndx && m->base + sym(m, i)->value == addr) return sym(m, i)->info & 15;
+    }
+    return 0;
+}
+
 static uint64_t resolve(Module *m, uint32_t symidx) {
     Elf64Sym *s = sym(m, symidx);
     const char *name = symname(m, s);
     if (s->shndx) return m->base + s->value;
     HostFn impl = hle_lookup_impl(name);
+    if (g_native && m == &g_modules[0]) {  // (functions: an address native code can call; data stays where it is)
+        uint64_t a = impl ? 0 : loader_find_symbol(name);
+        bool data = a && loader_symbol_type(a) == 1;
+        if (!data && !(a == 0 && !impl && (s->info >> 4) == 2)) return native_import(name, impl, a);
+        return a;
+    }
     if (impl) return hle_register(name, impl);  // host implementation wins over the guest SDK's
     uint64_t a = loader_find_symbol(name);
     if (a) return a;
@@ -241,7 +263,11 @@ static void relocate(Module *m) {
             uint64_t *where = (uint64_t *)(m->base + r[i].off);
             uint32_t type = (uint32_t)r[i].info, si = r[i].info >> 32;
             switch (type) {
+            case R_X64_RELATIVE:
             case R_RELATIVE: *where = m->base + r[i].addend; break;
+            case R_X64_64:
+            case R_X64_GLOB_DAT:
+            case R_X64_JUMP_SLOT:
             case R_ABS64:
             case R_GLOB_DAT:
             case R_JUMP_SLOT: {
@@ -267,8 +293,13 @@ void loader_load(const char *exefs) {
         Module *m = &g_modules[g_nmodules++];
         m->name = mods[i].name;
         // the game built from its decompiled source (decomp/, tools/decomp_main.py) stands next to the player's own main
-        snprintf(path, sizeof path, "%s/%s.decomp", exefs, m->name);
-        FILE *f = i == 0 ? fopen(path, "rb") : NULL;
+        FILE *f = NULL;
+#if defined(__x86_64__)
+        snprintf(path, sizeof path, "%s/%s.x86_64", exefs, m->name);
+        const char *e = getenv("LARECOMP_NATIVE");
+        f = i == 0 && !(e && *e == '0') ? fopen(path, "rb") : NULL;
+#endif
+        if (!f) snprintf(path, sizeof path, "%s/%s.decomp", exefs, m->name), f = i == 0 ? fopen(path, "rb") : NULL;
         if (f) fclose(f), g_decompiled = true, LOG("[decomp] the game runs its decompiled code\n");
         else snprintf(path, sizeof path, "%s/%s", exefs, m->name);
         load_nso(m, path, mods[i].base);
@@ -281,4 +312,5 @@ void loader_load(const char *exefs) {
                 g_decompiled ? "it changes the original program's code, and this version runs the decompiled one"
                              : "another game version's?");
     for (int i = 0; i < g_nmodules; i++) relocate(&g_modules[i]);
+    if (g_native) native_ready();
 }

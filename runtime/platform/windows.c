@@ -9,6 +9,7 @@
 #include <timeapi.h>
 #include <io.h>
 
+#include "../native.h"
 #include "../platform.h"
 #include "../launcher_cli.h"
 
@@ -30,13 +31,43 @@ static bool lazy_commit(uint64_t a) {
 
 static bool g_report_crashes;
 
+static LONG WINAPI unhandled_filter(EXCEPTION_POINTERS *ep);
+
+// With the native game (runtime/native.h) on the stack Windows never gets to the unhandled filter: a crash in it, in the
+// port or at an address that is no code is reported from here. (Libraries handle faults of their own: not touched.)
+static LONG native_crash(EXCEPTION_POINTERS *ep) {
+    DWORD code = ep->ExceptionRecord->ExceptionCode;
+    static int said;
+    if (g_native_hi && getenv("LARECOMP_NATIVE_DEBUG") && __atomic_fetch_add(&said, 1, __ATOMIC_RELAXED) < 60)
+        fprintf(stderr, "[native] exception %08lx at %llx, stack %llx, address %llx\n", code, (unsigned long long)ep->ContextRecord->Rip,
+                (unsigned long long)ep->ContextRecord->Rsp, (unsigned long long)(ep->ExceptionRecord->NumberParameters > 1 ? ep->ExceptionRecord->ExceptionInformation[1] : 0));
+    if (!g_native_hi || !g_report_crashes || (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION &&
+        code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != EXCEPTION_STACK_OVERFLOW && code != EXCEPTION_PRIV_INSTRUCTION))
+        return EXCEPTION_CONTINUE_SEARCH;
+    CONTEXT *c = ep->ContextRecord;
+    HMODULE m = NULL;
+    if (!native_has(c->Rip) && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                                  (LPCWSTR)(uintptr_t)c->Rip, &m) && m != GetModuleHandleW(NULL) &&
+        m != GetModuleHandleW(L"primegame.dll"))
+        return EXCEPTION_CONTINUE_SEARCH;
+    const uint64_t r[14] = {c->Rax, c->Rbx, c->Rcx, c->Rdx, c->Rsi, c->Rdi, c->R8, c->R9, c->R10, c->R11, c->R12, c->R13, c->R14, c->R15};
+    native_report(c->Rip, c->Rsp, c->Rbp, r);
+    return unhandled_filter(ep);
+}
+
 static LONG CALLBACK vectored_handler(EXCEPTION_POINTERS *ep) {
     EXCEPTION_RECORD *er = ep->ExceptionRecord;
-    if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2) return EXCEPTION_CONTINUE_SEARCH;
+    if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2) return native_crash(ep);
     uint64_t fa = er->ExceptionInformation[1];
+    uint64_t to = er->ExceptionInformation[0] == 8 ? native_fault(ep->ContextRecord->Rip) : 0;  // (not executable)
+    if (to) {
+        ep->ContextRecord->R11 = ep->ContextRecord->Rip;
+        ep->ContextRecord->Rip = to;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
     if (lazy_commit(fa)) return EXCEPTION_CONTINUE_EXECUTION;
     if (g_report_crashes && rt_fault_watch(fa, ep->ContextRecord->Rip)) return EXCEPTION_CONTINUE_EXECUTION;
-    return EXCEPTION_CONTINUE_SEARCH;
+    return native_crash(ep);
 }
 
 // The window keeps write tracking (MEM_WRITE_WATCH: the Vulkan renderer's vertex / index cache re-copies only pages the
@@ -74,9 +105,16 @@ bool plat_reset_guest(uint64_t lo, uint64_t hi) {
 void plat_commit(uint64_t addr, uint64_t size) {
     if (!size) return;
     uint64_t a = addr & ~0xFFFull, e = (addr + size + 0xFFF) & ~0xFFFull;
-    if (!VirtualAlloc((void *)(uintptr_t)a, e - a, MEM_COMMIT, PAGE_READWRITE))
-        fprintf(stderr, "[plat] commit %llx+%llx failed (%lu)\n", (unsigned long long)addr,
-                (unsigned long long)size, GetLastError());
+    // (only what isn't yet: committing a page again makes it read/write, which takes the native game's code its right to run)
+    MEMORY_BASIC_INFORMATION mi;
+    for (uint64_t next; a < e; a = next) {
+        if (!VirtualQuery((void *)(uintptr_t)a, &mi, sizeof mi)) break;
+        next = (uint64_t)(uintptr_t)mi.BaseAddress + mi.RegionSize;
+        if (next > e) next = e;
+        if (mi.State == MEM_RESERVE && !VirtualAlloc((void *)(uintptr_t)a, next - a, MEM_COMMIT, PAGE_READWRITE))
+            fprintf(stderr, "[plat] commit %llx+%llx failed (%lu)\n", (unsigned long long)addr,
+                    (unsigned long long)size, GetLastError());
+    }
 }
 
 bool plat_guest_shared(uint64_t lo, uint64_t hi) { (void)lo; (void)hi; return false; }  // (Linux only)
@@ -84,8 +122,9 @@ int plat_guest_dmabuf(uint64_t addr, uint64_t size) { (void)addr; (void)size; re
 void plat_guest_untrack(void) {}
 
 int plat_protect(uint64_t addr, uint64_t size, int prot) {
-    DWORD p = prot == PLAT_PROT_NONE ? PAGE_NOACCESS : prot == PLAT_PROT_READ ? PAGE_READONLY : PAGE_READWRITE, old;
-    if (addr >= g_lo && addr < g_hi) plat_commit(addr, size);
+    DWORD p = prot == PLAT_PROT_NONE ? PAGE_NOACCESS : prot == PLAT_PROT_READ ? PAGE_READONLY : prot == PLAT_PROT_RX ? PAGE_EXECUTE_READ
+            : prot == PLAT_PROT_RWX ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE, old;
+    if (addr >= g_lo && addr < g_hi && !(prot & 4)) plat_commit(addr, size);  // (code may be running on other threads)
     return VirtualProtect((void *)(uintptr_t)addr, size, p, &old) ? 0 : -1;
 }
 
