@@ -59,6 +59,7 @@ static void create_instance(void) {
     const char *ext[24];
     uint32_t n_ext = 0;
     for (Uint32 i = 0; i < n_sdl && n_ext < 14; i++) ext[n_ext++] = sdl_ext[i];
+    if (getenv("LARECOMP_VK_HEADLESS")) ext[n_ext++] = VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME;
     VkInstanceCreateFlags flags = 0;
 #ifdef __APPLE__
     {   // MoltenVK is a portability driver: the loader lists it only to instances that ask for those
@@ -1642,7 +1643,13 @@ void ui_window_init(void) {
             FATAL("OpenGL 4.5 isn't available on this computer, and Vulkan wasn't either: update the graphics driver\n");
     } else
 #endif
-    if (!SDL_Vulkan_CreateSurface(window, g_vk.inst, NULL, &g_vk.surface)) FATAL("SDL_Vulkan_CreateSurface: %s\n", SDL_GetError());
+    if (getenv("LARECOMP_VK_HEADLESS")) {  // (speed tests) frames go to no display: macOS shows a hidden or covered window
+                                            // at the display's rate at most, V-Sync off or not, and the game waits for it
+        VkHeadlessSurfaceCreateInfoEXT hi = {.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
+        PFN_vkCreateHeadlessSurfaceEXT make = (PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(g_vk.inst, "vkCreateHeadlessSurfaceEXT");
+        if (!make || make(g_vk.inst, &hi, NULL, &g_vk.surface) != VK_SUCCESS) FATAL("LARECOMP_VK_HEADLESS: no headless surface\n");
+        LOG("[vk] headless: frames are not shown\n");
+    } else if (!SDL_Vulkan_CreateSurface(window, g_vk.inst, NULL, &g_vk.surface)) FATAL("SDL_Vulkan_CreateSurface: %s\n", SDL_GetError());
     pick_device();
     create_device();
     create_swapchain();
