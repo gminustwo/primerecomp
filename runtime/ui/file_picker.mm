@@ -13,6 +13,7 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "../android_files.h"
 #include "file_picker.h"
 #include "option_rows.h"
 #include "theme.h"
@@ -185,6 +186,11 @@ static void SDLCALL answered(void *ud, const char *const *files, int) {  // (the
 }
 
 void file_pick(void *win, const char *title, const char *exts_name, const char *exts, void (*picked)(const char *)) {
+#ifdef __ANDROID__  // (the system's, which gives a "content://" address: runtime/android_files.h)
+    (void)win, (void)title, (void)exts_name;
+    android_pick(!exts, picked);
+    return;
+#endif
     Ask a;
     a.title = title, a.exts_name = exts_name ? exts_name : "", a.exts = exts ? exts : "", a.folder = !exts, a.picked = picked;
     if (ours()) {

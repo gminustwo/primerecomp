@@ -12,6 +12,7 @@
 #include <windows.h>
 #endif
 
+#include "android_files.h"
 #include "gamelib.h"
 #include "paths.h"
 #include "launcher_cli.h"
@@ -254,6 +255,14 @@ bool rt_remove_game_files(const char *game_dir) {
     bool ok = true;
     for (size_t i = 0; i < sizeof GAME_FILES / sizeof *GAME_FILES; i++) ok &= rt_remove_game_file(game_dir, GAME_FILES[i]);
     rmdir(game_dir);  // only if empty: anything else in there stays
+#ifdef __ANDROID__  // (the game code built on the phone, or copied there to be loaded: runtime/gamelib.c)
+    static const char *const made[] = {GAMELIB_NAME, GAMELIB_NAME ".id", "copied-" GAMELIB_NAME};
+    for (size_t i = 0; i < sizeof made / sizeof *made && android_private_dir(); i++) {
+        char p[1100];
+        snprintf(p, sizeof p, "%s/%s", android_private_dir(), made[i]);
+        remove(p);
+    }
+#endif
     return ok;
 }
 

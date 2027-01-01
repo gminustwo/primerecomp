@@ -97,7 +97,8 @@ bool find_curl(char *out, size_t n) {  // (also runtime/report.c)
     snprintf(out, n, "%s\\System32\\curl.exe", root ? root : "C:\\Windows");
     return exists(out);
 #else
-    static const char *const c[] = {"/usr/bin/curl", "/bin/curl", "/usr/local/bin/curl", "/opt/homebrew/bin/curl"};
+    static const char *const c[] = {"/usr/bin/curl", "/bin/curl", "/usr/local/bin/curl", "/opt/homebrew/bin/curl",
+                                    "/system/bin/curl"};  // (the last: Android's own)
     for (size_t i = 0; i < sizeof c / sizeof *c; i++)
         if (access(c[i], X_OK) == 0) { snprintf(out, n, "%s", c[i]); return true; }
     return false;
@@ -287,9 +288,6 @@ static void *check_thread(void *arg) {
 
 void update_check_start(bool force) {
     if (!force && (g_checked || !g_settings.check_updates)) return;
-#ifdef __ANDROID__
-    return;
-#endif
     if (!force && rt_dev_mode() && !getenv("LARECOMP_UPDATE_FROM")) {  // (a source checkout: no network in tests)
         char dir[1024], p[1100];
         if (!exe_dir(dir, sizeof dir)) return;

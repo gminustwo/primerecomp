@@ -34,6 +34,10 @@ bool gamebuild_own_id_fits(const char *id);
 // True where the game runs compiled for this PC's own processor (x86-64 with AVX2; runtime/native.c): the release has
 // its program, and the library needs only the system library's part. LARECOMP_NATIVE=0 turns it off (tests).
 bool gamebuild_native(void);
+#ifdef __ANDROID__
+// Whether the loaded game code is the app's own (gamelib.c; here, as a change to gamelib.h rebuilds everyone's)
+bool gamelib_game_shipped(void);
+#endif
 // Puts that program into the game files' exefs folder, from the release's and the player's own main, unless this
 // version's is there already. false: why says what went wrong.
 bool gamebuild_native_program(const char *exefs, char *why, size_t why_size);

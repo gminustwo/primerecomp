@@ -10,6 +10,7 @@
 #include <dlfcn.h>
 #endif
 
+#include "android_files.h"
 #include "gamebuild.h"  // (gamelib_current)
 #include "paths.h"
 #include "rt.h"
@@ -38,7 +39,8 @@ static bool exists(const char *p) {
 }
 
 // The places to look, in order (gamelib.h). Returns how many were filled.
-static int candidates(const char *game_dir, char out[3][1100]) {
+#define PLACES 4
+static int candidates(const char *game_dir, char out[PLACES][1100]) {
     int n = 0;
     const char *env = getenv("LARECOMP_GAME_LIB");
     if (env && *env) snprintf(out[n++], 1100, "%s", env);
@@ -46,6 +48,9 @@ static int candidates(const char *game_dir, char out[3][1100]) {
     if (rt_resource(GAMELIB_NAME, NULL, exe_side, sizeof exe_side) && exists(exe_side))
         snprintf(out[n++], 1100, "%s", exe_side);
     if (game_dir) snprintf(out[n++], 1100, "%s/%s", game_dir, GAMELIB_NAME);
+#ifdef __ANDROID__  // (built on the phone: in the app's private folder; game_dir's: brought over from a computer)
+    if (android_private_dir()) snprintf(out[n++], 1100, "%s/%s", android_private_dir(), GAMELIB_NAME);
+#endif
     return n;
 }
 
@@ -53,7 +58,7 @@ bool gamelib_current(const char *path) { return exists(path) && id_matches(path)
 
 bool gamelib_present(const char *game_dir) {
     if (g_tables) return true;
-    char c[3][1100];
+    char c[PLACES][1100];
     int n = candidates(game_dir, c);
     for (int i = 0; i < n; i++)
         if (gamelib_current(c[i])) return true;
@@ -62,15 +67,15 @@ bool gamelib_present(const char *game_dir) {
 
 #ifdef __ANDROID__
 // Android mounts the shared storage (the data root, Android/data/<package>/files) without exec: the library is loaded
-// from a copy in the app's private folder, made again when its size or time differs.
-#include <SDL3/SDL_system.h>
+// from a copy in the app's private folder, made again when its size or time differs. (Only one brought over from a
+// computer: the phone's own is built in the private folder.)
 #include <sys/stat.h>
 static const char *private_copy(const char *path) {
     static char out[1100];
-    const char *dir = SDL_GetAndroidInternalStoragePath();
+    const char *dir = android_private_dir();
     struct stat a, b;
-    if (!dir || stat(path, &a) != 0) return path;
-    snprintf(out, sizeof out, "%s/%s", dir, GAMELIB_NAME);
+    if (!dir || !strncmp(path, dir, strlen(dir)) || stat(path, &a) != 0) return path;
+    snprintf(out, sizeof out, "%s/copied-%s", dir, GAMELIB_NAME);
     if (stat(out, &b) == 0 && b.st_size == a.st_size && b.st_mtime >= a.st_mtime) return out;
     FILE *in = fopen(path, "rb"), *o = fopen(out, "wb");
     bool ok = in && o;
@@ -123,17 +128,43 @@ static const GameLibTables *open_lib(const char *path) {
     return t;
 }
 
+#ifdef __ANDROID__
+// The system library built on the phone comes without the game's part, which the app carries compiled (libprimemain.so):
+// one set of tables from the two. false: that part is missing or another version's.
+static bool g_joined;
+static bool join_game(void) {
+    static GameLibTables both;
+    static const uint64_t *addrs[GAME_NMODULES], *counts[GAME_NMODULES];
+    static const GuestFn *fns[GAME_NMODULES];
+    static const unsigned char *resumable[GAME_NMODULES];
+    if (*g_tables->counts[0]) return true;
+    char path[1100];
+    void *h = android_app_library("libprimemain.so", path, sizeof path) ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : NULL;
+    GameLibEntry entry = h ? (GameLibEntry)dlsym(h, GAMELIB_ENTRY) : NULL;
+    const GameLibTables *game = entry ? entry() : NULL;
+    if (!game || game->abi != GAMELIB_ABI || strcmp(game->id, GAMELIB_ID) || !*game->counts[0]) {
+        const char *e = h ? NULL : dlerror();
+        snprintf(g_error, sizeof g_error, "the game's own code in this app can't be used: %s", e ? e : "another version's");
+        return false;
+    }
+    for (uint32_t m = 0; m < GAME_NMODULES; m++) {
+        const GameLibTables *t = m ? g_tables : game;
+        addrs[m] = t->addrs[m], counts[m] = t->counts[m], fns[m] = t->fns[m], resumable[m] = t->resumable[m];
+    }
+    both = *g_tables;
+    both.addrs = addrs, both.counts = counts, both.fns = fns, both.resumable = resumable;
+    g_tables = &both;
+    return g_joined = true;
+}
+bool gamelib_game_shipped(void) { return g_joined; }
+#endif
+
 // Tried again after a failure (the start screen may have built it since: issue #148); kept once loaded.
 bool gamelib_load(const char *game_dir, char *why, size_t why_size) {
     if (!g_tables) {
         g_failed[0] = 0;
-#ifdef __ANDROID__  // (no start screen setup on a phone yet: the library is built on a computer, docs/android.md)
-        snprintf(g_error, sizeof g_error, "the game code hasn't been copied over: build primegame.so on a computer and "
-                 "put it in %s with the game files (docs/android.md, tools/android/deploy.sh)", game_dir);
-#else
         snprintf(g_error, sizeof g_error, "the game code hasn't been built: set up the game files on the start screen");
-#endif
-        char c[3][1100];
+        char c[PLACES][1100];
         int n = candidates(game_dir, c);
         const char *env = getenv("LARECOMP_GAME_LIB");
         char tried_err[256] = "";  // (the error of one its id file called current: the one that matters)
@@ -146,6 +177,9 @@ bool gamelib_load(const char *game_dir, char *why, size_t why_size) {
                 continue;
             }
             g_tables = open_lib(c[i]);
+#ifdef __ANDROID__
+            if (g_tables && !join_game()) g_tables = NULL;
+#endif
             if (!g_tables) {
                 LOG("[gamelib] %s: %s\n", c[i], g_error);
                 snprintf(tried_err, sizeof tried_err, "%s", g_error);

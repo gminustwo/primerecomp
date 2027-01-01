@@ -25,6 +25,7 @@
 #define nup_tell(f) ((uint64_t)_ftelli64(f))
 #else
 #include <sys/types.h>
+#include <unistd.h>
 #define nup_mkdir(p) mkdir(p, 0755)
 #define nup_seek(f, o, w) fseeko(f, (off_t)(o), w)
 #define nup_tell(f) ((uint64_t)ftello(f))
@@ -75,8 +76,22 @@ static uint8_t *rd_alloc(Pkg *p, uint64_t off, uint64_t n) {
     return b;
 }
 
+// (Android's picker gives an open file, not a path: "fd:<number>", which stays the caller's to close)
+static FILE *open_package(const char *path) {
+#ifndef _WIN32
+    if (!strncmp(path, "fd:", 3)) {
+        int fd = dup(atoi(path + 3));
+        FILE *f = fd >= 0 ? fdopen(fd, "rb") : NULL;
+        if (!f && fd >= 0) close(fd);
+        if (f) rewind(f);
+        return f;
+    }
+#endif
+    return fopen(path, "rb");
+}
+
 bool nup_is_package(const char *path) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = open_package(path);
     uint8_t m[4] = {0};
     bool yes = f && fread(m, 1, 4, f) == 4 && !memcmp(m, "NUP\x01", 4);
     if (f) fclose(f);
@@ -228,7 +243,7 @@ static int extract_tree(Pkg *p, uint32_t d, const char *dst, int depth) {
 }
 
 static int load(Pkg *p, const char *path) {
-    if (!(p->f = fopen(path, "rb"))) return fail(p, NUP_NOT_PACKAGE, "can't open %s", path);
+    if (!(p->f = open_package(path))) return fail(p, NUP_NOT_PACKAGE, "can't open %s", path);
     if (nup_seek(p->f, 0, SEEK_END)) return fail(p, NUP_UNREADABLE, "can't read the package");
     p->len = nup_tell(p->f);
     uint8_t head[0xb0];

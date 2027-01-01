@@ -886,11 +886,18 @@ static int present_key(void) {
     return g_settings.vsync | hdr_wanted() << 1 | (g_settings.vsync && present_unwatched()) << 2;
 }
 static int sc_present_key = -1;
+#ifdef __ANDROID__
+static bool g_surface_lost;  // (see new_surface)
+#endif
 
 static void create_swapchain(void) {
     sc_present_key = present_key();
     VkSurfaceCapabilitiesKHR caps;
-    VK_CHECK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_vk.phys, g_vk.surface, &caps));
+    VkResult cr = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_vk.phys, g_vk.surface, &caps);
+#ifdef __ANDROID__
+    if (cr == VK_ERROR_SURFACE_LOST_KHR) { g_surface_lost = true; return; }
+#endif
+    VK_CHECK(cr);
     int w, h;
     SDL_GetWindowSizeInPixels(window, &w, &h);
     VkExtent2D ext = caps.currentExtent.width != UINT32_MAX ? caps.currentExtent : (VkExtent2D){(uint32_t)w, (uint32_t)h};
@@ -941,7 +948,14 @@ static void create_swapchain(void) {
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = pre,
         .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, .presentMode = present_mode(), .clipped = VK_TRUE,
         .oldSwapchain = old};
-    VK_CHECK(vkCreateSwapchainKHR(g_vk.dev, &ci, NULL, &g_vk.swapchain));
+    cr = vkCreateSwapchainKHR(g_vk.dev, &ci, NULL, &g_vk.swapchain);
+#ifdef __ANDROID__
+    if (cr == VK_ERROR_SURFACE_LOST_KHR || cr == VK_ERROR_NATIVE_WINDOW_IN_USE_KHR) {  // (covered this very moment)
+        g_vk.swapchain = old, g_surface_lost = true;
+        return;
+    }
+#endif
+    VK_CHECK(cr);
     for (uint32_t i = 0; i < g_vk.sc_count; i++) vkDestroyImageView(g_vk.dev, g_vk.sc_views[i], NULL);
     if (old) vkDestroySwapchainKHR(g_vk.dev, old, NULL);
     g_vk.sc_format = sf.format;
@@ -962,6 +976,27 @@ static void create_swapchain(void) {
         VK_CHECK(vkCreateImageView(g_vk.dev, &vi, NULL, &g_vk.sc_views[i]));
     }
 }
+
+#ifdef __ANDROID__
+// Android takes the window's surface away whenever another app or one of its own screens (the file picker) covers the
+// game, and gives a new one with its return: what was made for the old one only fails from then on (a black window).
+// false: no new one yet (still covered): the next frame asks again.
+static bool new_surface(void) {
+    vkDeviceWaitIdle(g_vk.dev);
+    for (uint32_t i = 0; i < g_vk.sc_count; i++) vkDestroyImageView(g_vk.dev, g_vk.sc_views[i], NULL);
+    g_vk.sc_count = 0;
+    if (g_vk.swapchain) vkDestroySwapchainKHR(g_vk.dev, g_vk.swapchain, NULL);
+    g_vk.swapchain = VK_NULL_HANDLE;
+    if (g_vk.surface) vkDestroySurfaceKHR(g_vk.inst, g_vk.surface, NULL);
+    g_vk.surface = VK_NULL_HANDLE;
+    VkSurfaceCapabilitiesKHR caps;
+    if (!SDL_Vulkan_CreateSurface(window, g_vk.inst, NULL, &g_vk.surface)) { g_vk.surface = VK_NULL_HANDLE; return false; }
+    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_vk.phys, g_vk.surface, &caps) != VK_SUCCESS) return false;
+    g_surface_lost = false;
+    LOG("[vk] a new window surface: %ux%u\n", caps.currentExtent.width, caps.currentExtent.height);
+    return true;
+}
+#endif
 
 static void recreate_swapchain(void) {
     vkDeviceWaitIdle(g_vk.dev);
@@ -1007,10 +1042,16 @@ bool vk_frame_begin(const float clear[4]) {
     int w, h;
     SDL_GetWindowSizeInPixels(window, &w, &h);
     if (!w || !h) return false;  // minimised
+#ifdef __ANDROID__
+    if (g_surface_lost && !new_surface()) return false;
+#endif
     if (!g_vk.swapchain || (uint32_t)w != g_vk.sc_extent.width || (uint32_t)h != g_vk.sc_extent.height ||
         present_key() != sc_present_key)
         recreate_swapchain();
     if (!g_vk.swapchain) return false;
+#ifdef __ANDROID__
+    if (g_surface_lost) return false;
+#endif
     static int trace = -1;
     if (trace < 0) trace = getenv("LARECOMP_VK_TRACE") != NULL;
     if (trace) LOG("[vk] frame begin %dx%d (swapchain %ux%u)\n", w, h, g_vk.sc_extent.width, g_vk.sc_extent.height);
@@ -1026,6 +1067,9 @@ bool vk_frame_begin(const float clear[4]) {
         recreate_swapchain();
         r = vkAcquireNextImageKHR(g_vk.dev, g_vk.swapchain, UINT64_MAX, acquire_sem[slot], VK_NULL_HANDLE, &cur_frame.image);
     }
+#ifdef __ANDROID__
+    if (r == VK_ERROR_SURFACE_LOST_KHR) g_surface_lost = true;
+#endif
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) {  // (a sleeping / locked screen: every frame - logged now and then)
         static uint64_t nfail;
         if (nfail++ % 600 < 3) {
@@ -1134,6 +1178,7 @@ void vk_frame_end(const char *shot_path) {
     g_blocked_ns += SDL_GetTicksNS() - t_present;
 #ifdef __ANDROID__
     if (r == VK_SUBOPTIMAL_KHR) r = VK_SUCCESS;  // (every frame, for that quarter turn; a new size: vk_frame_begin)
+    if (r == VK_ERROR_SURFACE_LOST_KHR) g_surface_lost = true;
 #endif
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) recreate_swapchain();
     cur_frame.ok = false;
