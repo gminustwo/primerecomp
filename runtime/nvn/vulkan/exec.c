@@ -6477,7 +6477,12 @@ static void draw_(CmdRec *r, bool indexed) {
     int hud = 0;
     const bool tall = pass_sy > pass_sx * 1.01f;
     bool spread = false;
-    if (tall && !boxed && st.rt.ncolor && st.rt.color[0] && helmet_shape(r)) boxed = true;
+    // (The helmet's black shape is drawn twice before the frame: into the depth pre-pass, which has no color target, then
+    // black. Both go where the frame does, by the same numbers - it's drawn LEQUAL against their depth. With the pre-pass's
+    // stretched like the world, the frame was refused and its place stayed black at 16:10; stretched to the same place
+    // by the world's scale instead of hud_k, a rounding apart, black specks showed on it at 21:9.)
+    NvnTexture *box_rt = st.rt.ncolor && st.rt.color[0] ? st.rt.color[0] : st.rt.depth;
+    if (!boxed && box_rt && fabsf(pass_sx - pass_sy) > 0.01f * pass_sy && helmet_shape(r) && !pause_fill()) boxed = true;
     if (boxed && (tall || pass_sx > pass_sy * 1.01f)) {
         extern bool game_in_play(void);  // runtime/hle/game.c
         static int env = -2;  // (test) LARECOMP_HUD=edges|21:9|middle: instead of the setting
@@ -6488,7 +6493,7 @@ static void draw_(CmdRec *r, bool indexed) {
         int place = env >= 0 ? env : g_settings.hud;
         int pw, ph;
         pass_size(&pw, &ph);
-        float u = fminf(pass_sx, pass_sy), bw = st.rt.color[0]->width * u, bh = st.rt.color[0]->height * u;
+        float u = fminf(pass_sx, pass_sy), bw = box_rt->width * u, bh = box_rt->height * u;
         float tw = place == HUD_21_9 ? fminf((float)pw, bh * 21 / 9) : (float)pw;  // (the width the HUD spans)
         if (tall) bw = bh, tw = (float)ph, pw = ph;  // (the heights, from here on; 21:9 as the edges)
         hud_far = floorf((tw - bw) * 0.5f);
@@ -6498,7 +6503,7 @@ static void draw_(CmdRec *r, bool indexed) {
                  (helmet_frame(r) || helmet_outline(r) || helmet_shape(r) || helmet_light(r)))
             spread = true;  // (in play, on the pause screens and an item's message alike)
         else if (place != HUD_MIDDLE && hud_far >= 1 && game_in_play()) {
-            if (helmet_frame(r) || helmet_lamps(pr, r, indexed)) hud_k = tw / bw;
+            if (helmet_frame(r) || helmet_shape(r) || helmet_lamps(pr, r, indexed)) hud_k = tw / bw;
             else if (!edge_overlay(g_cur_fs_hash)) {
                 // (the rows go down as NDC y goes up with a lower left origin: set_viewport, ShaderKey.flip_y)
                 hud = hud_side(pr, r, indexed, &hud_split, !tall ? 0 : vkey.flip_y == (st.viewport[0][3] >= 0) ? 1 : -1);
@@ -6507,7 +6512,7 @@ static void draw_(CmdRec *r, bool indexed) {
                 if (hud == 0 && !tall && hud_split.hi - hud_split.lo > 2.2f) hud_k = tw / bw;
             }
         } else if (place != HUD_MIDDLE && hud_far >= 1 && pause_screen_up() &&
-               (helmet_frame(r) || helmet_outline(r) || helmet_lamps(pr, r, indexed))) {
+               (helmet_frame(r) || helmet_outline(r) || helmet_shape(r) || helmet_lamps(pr, r, indexed))) {
             // the map and the pause menu in the 16:9 middle (Pause screen: Middle 16:9, issue #132): the helmet's
             // frame and its outline keep the width they had in play - they narrowed to 16:9 as the screens opened,
             // and stayed so. Nothing else moves (the inventory's own frame, 1200 vertices with the outline's shader
@@ -6523,15 +6528,15 @@ static void draw_(CmdRec *r, bool indexed) {
                                    hud_k != 1 ? "boxed, stretched (the HUD's span, or the window)" : "boxed (16:9 middle)");
     float edge_k = 1;
     if (boxed && !hud && hud_k == 1 && !pr->has_gs && !pr->gs_emul && (tall || pass_sx > pass_sy) && st.viewport[0][0] == 0 && st.viewport[0][1] == 0 &&
-        st.viewport[0][2] >= st.rt.color[0]->width && st.viewport[0][3] >= st.rt.color[0]->height &&
-        ((edge_overlay(g_cur_fs_hash) && !on_glass()) || edge_quad(r)) && !shows_movie(pr)) {
+        st.viewport[0][2] >= box_rt->width && st.viewport[0][3] >= box_rt->height &&
+        ((edge_overlay(g_cur_fs_hash) && !on_glass()) || helmet_shape(r) || edge_quad(r)) && !shows_movie(pr)) {
         ShaderKey vk2 = vkey;
         vk2.x_mode |= tall ? 4 : 2;
         Prog *p2 = get_program(st.program, &vk2, &fkey, cls0);
         if (p2 && atomic_load(&p2->state) == 1) pr = p2, edge = true, edge_k = tall ? pass_sy / pass_sx : pass_sx / pass_sy;
     }
     if (spread && !pr->has_gs && !pr->gs_emul && st.viewport[0][0] == 0 && st.viewport[0][1] == 0 &&
-        st.viewport[0][2] >= st.rt.color[0]->width && st.viewport[0][3] >= st.rt.color[0]->height) {
+        st.viewport[0][2] >= box_rt->width && st.viewport[0][3] >= box_rt->height) {
         ShaderKey vk2 = vkey;
         vk2.x_mode |= 8;
         Prog *p2 = get_program(st.program, &vk2, &fkey, cls0);
@@ -6771,8 +6776,8 @@ static void draw_(CmdRec *r, bool indexed) {
         pass_size(&pw, &ph);
         float u = fminf(pass_sx, pass_sy);
         vp_sx = tall ? u : u * hud_k, vp_sy = tall ? u * hud_k : u;
-        vp_ox = (pw - st.rt.color[0]->width * vp_sx) * 0.5f + (tall ? 0 : hud_dx);
-        vp_oy = (ph - st.rt.color[0]->height * vp_sy) * 0.5f + (tall ? hud_dx : 0);
+        vp_ox = (pw - box_rt->width * vp_sx) * 0.5f + (tall ? 0 : hud_dx);
+        vp_oy = (ph - box_rt->height * vp_sy) * 0.5f + (tall ? hud_dx : 0);
     }
     {
         // (edge stretch: the viewport is the whole target, the vertex shader puts the box in its middle; fragments
