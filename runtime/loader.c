@@ -305,6 +305,11 @@ void loader_load(const char *exefs) {
         if (i == 0 && !f && !*gamelib_tables()->counts[0])  // (a library without the game's part can't do without it)
             FATAL("the game's program %s can't be opened%s%s\n", path, why[0] ? ": " : "", why);
 #endif
+#ifdef __ANDROID__  // (the app's own game code: its program, made again after an update that changed it)
+        char why[200] = "";
+        if (i == 0 && gamelib_game_shipped() && !gamebuild_native_program(exefs, why, sizeof why))
+            FATAL("the game's program in %s can't be made: %s\n", exefs, why);
+#endif
         if (!f) snprintf(path, sizeof path, "%s/%s.decomp", exefs, m->name), f = i == 0 ? fopen(path, "rb") : NULL;
         if (f) fclose(f), g_decompiled = true, LOG("[decomp] the game runs its decompiled code\n");
         else snprintf(path, sizeof path, "%s/%s", exefs, m->name);

@@ -43,7 +43,10 @@ android {
     }
     buildFeatures { buildConfig = true }
     packaging {
-        jniLibs { keepDebugSymbols += ['**/*.so'] }  // (stripped by apk.sh already: keep Gradle from doing it again)
+        jniLibs {
+            keepDebugSymbols += ['**/*.so']  // (stripped by apk.sh already, and some aren't libraries: a zip, programs)
+            useLegacyPackaging = true        // (unpacked at installation: programs can't be started from inside the APK)
+        }
     }
     lint { abortOnError = false }
 }

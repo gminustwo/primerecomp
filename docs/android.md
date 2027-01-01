@@ -22,10 +22,35 @@ Known on that phone:
 - No 64-bit integers in this driver's shaders (pairs of 32-bit words instead) and no page write tracking in an app
   (the vertex cache is off).
 
-What's there: the runtime as `libmain.so` in an APK (SDL3's Java activity around it), with SDL3, FFmpeg and shaderc
-built for Android. What isn't: the start screen's setup (it builds the game code with zig, which a phone can't run) -
-the game code library is built on a computer for now and copied over with the game files - and touch controls (a
-controller or, in an emulator, the keyboard).
+## Setting it up
+
+The phone is all you need:
+
+1. Install `Reprimed-<version>-android.apk` from [Releases](https://github.com/gminustwo/reprimed/releases) (Android
+   asks once to allow apps from the browser or file manager you open it with).
+2. Copy your own game files to the phone: the `exefs` and `romfs` folders together in a folder of their own (e.g.
+   `Download/Prime`; Android doesn't hand an app the whole Download folder), or your `.nup` package.
+3. Open Reprimed, choose that folder (Android asks to allow it) or the package, then **Set up game files**. It copies
+   the game files (about 7 GB) and builds the console's system library for your phone: about 3 minutes on a Galaxy
+   S23+. It goes on with the screen off or another app open (slower: about 6 minutes), with its progress in a
+   notification; if Android ends it anyway, the next start takes it up again. Setup needs about 8 GB of free space; your own copy can be deleted after it.
+4. **Play**.
+
+A new version is installed over the old one and keeps everything (the start screen says when there is one). The game's
+own code comes with the app; the system library is only built again when a version changes it, from the files already
+there.
+
+Not there on a phone: making costumes and the GameCube doors from your discs, and RetroAchievements. Touch controls
+don't exist either: a controller is needed.
+
+## How it works
+
+The runtime is `libmain.so` in an APK (SDL3's Java activity around it), with SDL3, FFmpeg and shaderc built for
+Android. The game itself is `libprimemain.so`, compiled from `decomp/` without any of the game's data (`make
+PLATFORM=android game-lib`). What has to come from the player's own files is the console's system library
+(`exefs/sdk`): the app recompiles it on the phone into `primegame.so` in its private folder, with the same generator and
+compiler as the computers' setup (`tools/android/phone_tools.sh`: Python, Capstone, Unicorn and Zig, packed as
+`lib*.so` files, since an app may only start programs from its library folder). `runtime/gamelib.c` joins the two.
 
 ## Building (Windows: MSYS2 UCRT64 shell; macOS / Linux: a terminal)
 
@@ -34,10 +59,11 @@ NDK (Side by side) 30. The scripts use its SDK, NDK and JDK (`tools/android/env.
 pick others):
 
     tools/android/build_deps.sh          # SDL3, shaderc, FFmpeg for arm64-v8a  (build/android/deps)
-    tools/android/apk.sh                 # -> build/android/Reprimed-<version>-android.apk  (no game code)
+    make decomp                          # the decompiled game's program  (build/decomp/main.template)
+    tools/android/apk.sh                 # -> build/android/Reprimed-<version>-android.apk
 
-`apk.sh` builds the runtime (`libmain.so`), stages it with the libraries and assets in `build/android`, and runs
-Gradle (`android/gradlew`). After it has run once, `android/` also opens as a project in Android Studio: Build >
+`apk.sh` builds the runtime (`libmain.so`), the game (`libprimemain.so`) and the phone's build tools
+(`phone_tools.sh`), stages them with the libraries and assets in `build/android`, and runs Gradle (`android/gradlew`). After it has run once, `android/` also opens as a project in Android Studio: Build >
 Generate App Bundles or APKs > Build APK(s) packages the staged libraries again, and Run installs it on a device or
 emulator. Rebuild the native code with `apk.sh` (Android Studio doesn't compile it). The version comes from the PC
 builds' (`runtime/ui/launcher.mm`).
@@ -46,7 +72,7 @@ Without Android Studio, everything can go under `build/android` instead (nothing
 `tools/android/setup_sdk.sh` first (JDK 21, the SDK command-line tools, platform 35, NDK 30; `--emulator`: also the
 emulator, below), then the two commands above.
 
-The game code, from your own game files' `exefs` (the AArch64 generator mode, as on Linux aarch64 and macOS, but for
+For development, all of the game code can also be built on the computer, from your own game files' `exefs` (the AArch64 generator mode, as on Linux aarch64 and macOS, but for
 Android's guest window at `0x10_0000_0000` - below):
 
     cd tools
@@ -66,7 +92,7 @@ On a device with USB debugging on, or in the emulator:
 
     tools/android/deploy.sh [game folder] --log
 
-installs the APK, copies the game code library and the game files (`exefs`, `romfs`: about 7 GB the first time) into
+installs the APK, copies the game code library made on the computer and the game files (`exefs`, `romfs`: about 7 GB the first time) into
 the app's folder on the shared storage (`/sdcard/Android/data/io.github.primerecomp/files`, the data root: saves,
 settings and `reprimed.log` live there too), starts the game, and after a minute saves `reprimed.log` and
 `logcat.txt` next to the script. The game folder defaults to this checkout's `private/game`, else the macOS / Linux

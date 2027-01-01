@@ -279,6 +279,35 @@ $(GAMELIB): $(GEN_OBJ) | $(EXE)
 	mv -f $@.tmp $@
 	echo $(GAMELIB_ID) > $@.id
 
+# Android: the decompiled game compiled for the phone, which the APK carries (tools/android/apk.sh): made from the
+# program as releases carry it ($(DECOMP_TEMPLATE)), without any game data, so Setup on the phone only has the system
+# library to build (runtime/gamebuild.c). Two steps: the C, then (a make of its own, which sees the files) the library.
+ifeq ($(PLATFORM),android)
+GAMEGEN  := build/android/game
+GAME_OBJ := $(patsubst $(GAMEGEN)/%.c,$(B)/game/%.o,$(wildcard $(GAMEGEN)/main/*.c) $(GAMEGEN)/sdk_none.c) $(B)/game/gamelib_entry.o
+$(GAMEGEN)/.done: $(GAMELIB_SRCS)
+	rm -rf $(GAMEGEN) $(B)/game && mkdir -p $(GAMEGEN)
+	cd tools && $(abspath $(PY)) $(GENPY) main ../$(DECOMP_TEMPLATE) $(GUEST_WINDOW) ../$(GAMEGEN)/main $(GENSIMD) --decomp
+	echo '#include "gamelib.h"' > $(GAMEGEN)/sdk_none.c
+	echo 'const uint64_t sdk_fn_addrs[1] = {0}, sdk_fn_count = 0;' >> $(GAMEGEN)/sdk_none.c
+	echo 'const GuestFn sdk_fn_ptrs[1] = {0};' >> $(GAMEGEN)/sdk_none.c
+	echo 'const unsigned char sdk_fn_resumable[1] = {0};' >> $(GAMEGEN)/sdk_none.c
+	touch $@
+$(B)/game/%.o: $(GAMEGEN)/%.c $(GAMEGEN)/.done
+	@mkdir -p $(dir $@)
+	@$(CC) $(GENFLAGS) -g0 -c $< -o $@
+$(B)/game/gamelib_entry.o: tools/gamelib_entry.c $(GAMEGEN)/.done
+	@mkdir -p $(dir $@)
+	@$(CC) $(GENFLAGS) -g0 -DGAMELIB_ID='"$(GAMELIB_ID)"' -c $< -o $@
+# (@file: 250 names are too long a command line for Windows)
+$(B)/libprimemain.so: $(GAME_OBJ) $(EXE)
+	$(file >$(B)/game/link.rsp,$(GAME_OBJ))
+	$(CC) $(GAMELIB_LDFLAGS) -Wl,-soname,libprimemain.so -Wl,-z,max-page-size=16384 -s -o $@ @$(B)/game/link.rsp
+game-lib: $(GAMEGEN)/.done
+	$(MAKE) $(B)/libprimemain.so
+.PHONY: game-lib
+endif
+
 $(B)/rt/ui/%.o: runtime/ui/%.mm $(RT_HDRS)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(UIFLAGS) -c $< -o $@

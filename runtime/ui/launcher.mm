@@ -12,6 +12,9 @@
 #include <pthread.h>
 #include <string>
 #include <sys/stat.h>
+#ifdef __ANDROID__
+#include <sys/statvfs.h>
+#endif
 #include <unistd.h>
 #include <vector>
 #include <algorithm>
@@ -22,6 +25,7 @@
 #include "costumes_ui.h"
 #include "option_rows.h"
 #include "osk.h"
+#include "../android_files.h"
 #include "file_picker.h"
 #include "theme.h"
 #include "menu.h"
@@ -189,6 +193,11 @@ static void set_job(const std::string &s, bool failed = false, const std::string
 // detail: which files, after the hint
 enum { FAIL_NOT_FOUND = 1, FAIL_UNUSABLE, FAIL_COPY, FAIL_VERSION, FAIL_MISSING, FAIL_BUILD, FAIL_NO_EXEFS, FAIL_NO_ROMFS,
        FAIL_PACKAGE, FAIL_BUILD_ALL_CORES, FAIL_CUT_SHORT, FAIL_COUNT };
+#ifdef __ANDROID__  // (an app sees only the folder chosen, not the one beside it)
+#define EITHER
+#else
+#define EITHER "either one, or "
+#endif
 static void set_failure(int k, const std::string &detail = "") {
     static const char *const head[] = {"", "No game files found in that folder", "Those files can't be used",
                                        "Setup didn't finish", "Wrong version of the game", "Game files incomplete",
@@ -207,11 +216,11 @@ static void set_failure(int k, const std::string &detail = "") {
         "Make sure there's about 2 GB free and try again. If it keeps happening, report it on GitHub.",
         // (issue #8: a romfs alone chosen, "no game files" didn't say what was missing)
         "The game's code is in its exefs folder (main, main.npdm), extracted apart from the romfs: in Ryujinx, "
-        "right-click the game, Extract Data -> ExeFS. Put the exefs and romfs folders side by side and choose either "
-        "one, or the folder holding both.",
+        "right-click the game, Extract Data -> ExeFS. Put the exefs and romfs folders side by side and choose " EITHER
+        "the folder holding both.",
         "The game's data is in its romfs folder (with Worlds inside), extracted apart from the exefs: in Ryujinx, "
-        "right-click the game, Extract Data -> RomFS. Put the exefs and romfs folders side by side and choose either "
-        "one, or the folder holding both.",
+        "right-click the game, Extract Data -> RomFS. Put the exefs and romfs folders side by side and choose " EITHER
+        "the folder holding both.",
         "It may be incomplete or damaged: copy it again, or choose the folder with the game's extracted exefs and "
         "romfs instead.",
         // (all cores at full load: what an unstable processor fails under - build_game_code)
@@ -322,13 +331,19 @@ static bool build_game_code(void) {
     if (!note_setup_source()) { set_failure(FAIL_COPY); return false; }
     int cores = SDL_GetNumLogicalCPUCores(), ram_gb = SDL_GetSystemRAM() / 1024;
     const char *e = getenv("LARECOMP_BUILD_JOBS");
+#ifdef __ANDROID__  // (as many as the memory allows; cut short by Android, the next start takes it up again by itself)
+    const bool all = false;
+    int jobs = cores;
+#else
     bool all = g_settings.setup_all_cores && !g_half_cores_once && !e;
     int jobs = all ? cores : cores / 2 > 16 ? 16 : cores / 2;
+#endif
     if (jobs > ram_gb - 2) jobs = ram_gb - 2;
     if (e) jobs = atoi(e);
     if (jobs < 1) jobs = 1;
     fprintf(stderr, "[launcher] game code: %d compiles at once (%s; %d logical cores, %d GB of RAM)\n", jobs,
-            e ? "LARECOMP_BUILD_JOBS" : all ? "all processor cores" : "half the processor cores", cores, ram_gb);
+            e ? "LARECOMP_BUILD_JOBS" : all ? "all processor cores" : jobs * 2 <= cores ? "half the processor cores"
+                                                                                 : "as the memory allows", cores, ram_gb);
     remove_all_cores_mark();  // (an earlier setup's, cut short: this one is under way)
     if (all) {
         static bool registered;
@@ -347,6 +362,11 @@ static bool build_game_code(void) {
     return ok;
 }
 
+#ifdef __ANDROID__
+// What the system's picker chose: an address only Android can open, not a path (runtime/android_files.h)
+static bool from_picker(const std::string &src) { return !src.compare(0, 10, "content://"); }
+#endif
+
 // A romfs copied into this copy's (the exefs first, by the caller); with build, the game code built meanwhile: the
 // generator reads only the exefs, and the copy is disk work while the build is processor work, so a setup takes about as
 // long as the build alone (the copy is seconds from an NVMe drive, minutes from a hard disk or an SD card).
@@ -361,6 +381,10 @@ static bool copy_romfs(const std::string &from, bool (*keep)(const char *, bool)
     auto run = [](void *p) -> void * {
         Copy *c = (Copy *)p;
         uint64_t t0 = plat_now_ns();
+#ifdef __ANDROID__
+        if (from_picker(c->from)) c->ok = android_tree_copy(true, c->to.c_str(), setup_progress);
+        else
+#endif
         c->ok = romfs_copy_tree_filtered(c->from.c_str(), c->to.c_str(), setup_progress, c->keep);
         fprintf(stderr, "[launcher] romfs %s in %.1f s (%.1f GB)\n", c->ok ? "copied" : "copy failed",
                 (double)(plat_now_ns() - t0) / 1e9, (double)g_done / 1e9);
@@ -446,6 +470,59 @@ static std::string package_in(const std::string &dir) {
     return n == 1 ? found : "";
 }
 
+#ifdef __ANDROID__
+// The player's own files as the system's picker gave them: a package, or the folder with the exefs and romfs (looked
+// through and copied by Java: the same checks as a folder's on a computer)
+static bool take_picked_file(const std::string &uri) {
+    int fd = android_open(uri.c_str());
+    if (fd < 0) { set_failure(FAIL_COPY); return false; }
+    std::string path = "fd:" + std::to_string(fd);
+    bool package = nup_is_package(path.c_str());
+    if (!package) set_failure(FAIL_UNUSABLE);
+    bool ok = package && take_package(path);
+    close(fd);
+    return ok;
+}
+static bool take_picked(const std::string &uri) {
+    if (uri.find("/tree/") == std::string::npos) return take_picked_file(uri);
+    set_job("Looking for the game files...");
+    AndroidTree t;
+    if (!android_tree_open(uri.c_str(), &t)) { set_failure(FAIL_NOT_FOUND); return false; }
+    fprintf(stderr, "[launcher] the chosen folder: exefs %s, romfs %s, %.1f GB%s\n", t.exefs ? "yes" : "no",
+            t.romfs ? "yes" : "no", (double)t.bytes / 1e9, t.package[0] ? ", a package" : "");
+    if (!t.exefs && !t.romfs && t.package[0]) return take_picked_file(t.package);
+    if (!t.exefs || !t.romfs) {
+        set_failure(t.unusable && !t.exefs && !t.romfs ? FAIL_UNUSABLE : !t.exefs && t.romfs ? FAIL_NO_EXEFS :
+                    !t.romfs && t.exefs ? FAIL_NO_ROMFS : FAIL_NOT_FOUND);
+        return false;
+    }
+    {
+        uint8_t id[8] = {0};
+        int fd = android_tree_main();
+        bool right = fd >= 0 && pread(fd, id, 8, 0x40) == 8 && !memcmp(id, BUILD_ID, 8);
+        if (fd >= 0) close(fd);
+        if (!right) { set_failure(FAIL_VERSION); return false; }
+    }
+    rt_remove_game_files(g_root.c_str());  // (an earlier or interrupted setup's; removes the folder too)
+    mkdir(g_root.c_str(), 0755);
+    struct statvfs fs;
+    uint64_t need = t.bytes + 1000000000ull;  // (and the game code's build)
+    if (statvfs(g_root.c_str(), &fs) == 0 && (uint64_t)fs.f_bavail * fs.f_frsize < need) {
+        char m[120];
+        snprintf(m, sizeof m, "Setup needs %.1f GB, and %.1f GB are free: free some space and try again.",
+                 (double)need / 1e9, (double)fs.f_bavail * (double)fs.f_frsize / 1e9);
+        set_job("Not enough space on this phone", true, m);
+        return false;
+    }
+    g_total = t.bytes;
+    set_job("Copying the game files...");
+    if (!android_tree_copy(false, (g_root + "/exefs").c_str(), NULL)) { set_failure(FAIL_COPY); return false; }
+    if (!copy_romfs(uri, NULL, true)) return false;  // (and the game code built meanwhile)
+    g_phase_base = t.bytes, g_done = t.bytes;
+    return true;
+}
+#endif
+
 static void prepare_game(void) {
     std::string src;
     pthread_mutex_lock(&g_lock);
@@ -469,6 +546,12 @@ static void prepare_game(void) {
         if (!take_copy(g_earlier + "/extracted")) goto done;
         goto check;
     }
+#ifdef __ANDROID__
+    if (from_picker(src)) {
+        if (!take_picked(src)) goto done;
+        goto check;
+    }
+#endif
     if (!src.empty() && !is_dir(src)) {  // a file chosen: a game package
         if (!nup_is_package(src.c_str())) { set_failure(FAIL_UNUSABLE); goto done; }
         if (!take_package(src)) goto done;
@@ -546,7 +629,26 @@ done:
 }
 
 static void *extract_thread(void *) {
+#ifdef __ANDROID__  // (kept going while another app is open or the screen is off, with a notification that says how far)
+    pthread_t shown;
+    bool showing = pthread_create(&shown, NULL, [](void *) -> void * {
+        for (;;) {
+            pthread_mutex_lock(&g_lock);
+            bool busy = g_busy;
+            std::string job = g_job;
+            pthread_mutex_unlock(&g_lock);
+            if (!busy) break;
+            android_work(job.c_str(), (int)(extract_progress() * 100));
+            SDL_Delay(1000);
+        }
+        return NULL;
+    }, NULL) == 0;
     prepare_game();
+    if (showing) pthread_join(shown, NULL);
+    android_work_over(check_game_files(g_root).empty() ? "The game is ready to play." : "Setup didn't finish.");
+#else
+    prepare_game();
+#endif
     return NULL;
 }
 
@@ -1569,9 +1671,11 @@ static void prelaunch_tab(float sc) {
     if (opt_action("Delete game files", v, "Frees the space Reprimed's copy of the game files takes. Asks first.\n\nSaves and "
                                            "settings are kept, and your own game files aren't touched."))
         ask_delete = true;
+#ifndef __ANDROID__
     if (opt_toggle("Use all processor cores to set up", &g_settings.setup_all_cores, true,
                    "Setup finishes sooner.\n\nTurn it off if setup fails, or your PC freezes or restarts during it."))
         settings_save();
+#endif
     opt_section("Saves");
     saves_rows();
     RecompSavesStatus ss;
@@ -2465,11 +2569,24 @@ extern "C" void launcher_run(const char *root) {
                     dl->AddLine(ImVec2(x + u * 0.35f, cy + u * 0.35f), ImVec2(x + u, cy - u * 0.4f), g, fs * 0.11f);
                 };
                 bool src_pkg = !src.empty() && !is_dir(src);  // (a package chosen, not a folder)
+                std::string src_name = src;
+#ifdef __ANDROID__
+                if (from_picker(src)) {
+                    char label[300];
+                    android_label(src.c_str(), label, sizeof label);
+                    src_pkg = src.find("/tree/") == std::string::npos, src_name = label;
+                }
+#endif
                 std::string src_d = "The folder with your own game folders (exefs/romfs) of Metroid Prime Remastered for "
-                                    "Nintendo Switch, version 1.0.0. The game isn't included with Reprimed.";
+                                    "Nintendo Switch, version 1.0.0. The game isn't included with Reprimed."
+#ifdef __ANDROID__
+                                    "\n\nPut both in a folder of their own first: Android doesn't hand over the whole "
+                                    "Download folder."
+#endif
+                                    ;
                 std::string pkg_d = "Or your own game package (.nup) of Metroid Prime Remastered for Nintendo Switch, "
                                     "version 1.0.0: the game files are unpacked from it.";
-                if (!src.empty()) (src_pkg ? pkg_d : src_d) += "\n\nChosen: " + src;
+                if (!src.empty()) (src_pkg ? pkg_d : src_d) += "\n\nChosen: " + src_name;
                 // the step that's running / its result, under the rows and in the Set up row's explanation
                 const std::string &job_line = job;
                 std::string ex_d = "Copies the game files Reprimed needs and builds the game from them. This only "
@@ -2505,12 +2622,14 @@ extern "C" void launcher_run(const char *root) {
                         file_pick(win, "Choose your game package", "Switch game package (.nup)", "nup", picked);
                     check_left_of_value(pkg_v);
                     opt_section("Set up");
+#ifndef __ANDROID__  // (there the memory decides: build_game_code)
                     if (busy) opt_disable_next();
                     if (opt_toggle("Use all processor cores", &g_settings.setup_all_cores, true,
                                    "Builds on every core of your processor, so setup finishes sooner.\n\nTurn it off "
                                    "if setup fails, or your PC freezes or restarts during it: half the cores, slower but "
                                    "easier on the processor."))
                         settings_save();
+#endif
                     if (busy || (src.empty() && g_earlier.empty() &&
                                  (!check_copied_files(g_root).empty() || status == FILES_INCOMPLETE)))
                         opt_disable_next();

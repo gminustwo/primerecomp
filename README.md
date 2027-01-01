@@ -176,6 +176,8 @@ Prelaunch tab).
 - **Linux:** a 64-bit x86 distribution with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36, Arch, SteamOS
   on the Steam Deck, ...)
 - **macOS:** a Mac with Apple Silicon (M1 or newer) and macOS 15 or newer
+- **Android (experimental):** a 64-bit ARM phone with Android 13 or newer, Vulkan 1.3, 8 GB of memory and about 15 GB
+  free during setup, and a controller
 - Your own Metroid Prime Remastered v1.0.0 game files, **extracted**: a folder holding `exefs` and `romfs` (extract
   both from your own dump with your usual Switch tools), or the same files packed as a `.nup` package. Reprimed
   never asks for keys.
@@ -265,12 +267,23 @@ distribution's `fuse3` package. More in [docs/linux.md](docs/linux.md).
 The setup puts about 8 GB in `~/.local/share/reprimed`; [docs/linux.md](docs/linux.md#steam-deck) shows how to
 keep it on the SD card instead.
 
+### Android (experimental)
+
+1. Install `Reprimed-v1.0.0-android.apk` from [Releases](https://github.com/gminustwo/reprimed/releases), and copy your
+   game files to the phone: the `exefs` and `romfs` folders together in a folder of their own (not loose in
+   Download), or your `.nup` package.
+2. Open Reprimed, choose that folder or package, **Set up game files** (about 3 minutes on a Galaxy S23+; it goes on
+   with the screen off), then **Play**. No computer is needed. Play with a controller: there are no touch controls.
+
+It runs on a Galaxy S23+ at 58 to 60 fps in the rooms tried; other phones haven't been tried yet. What doesn't work
+yet: [docs/android.md](docs/android.md).
+
 ### Updating
 
 The start screen checks for a new version and offers it: **UPDATE TO ...** next to PLAY. **Update now** downloads and
 installs it in place - your shortcuts (Steam, Playnite) keep working - and Reprimed restarts by itself. That goes for
 Windows, the AppImage (Linux, Steam Deck) and, from v1.0.0 on, macOS. The check only asks GitHub for the latest release;
-turn it off in Settings > Prelaunch (Check for updates). The Android app has no check: install the new APK over it.
+turn it off in Settings > Prelaunch (Check for updates). On Android it opens the release page: install the new APK over the old one.
 
 **From PrimeRecomp** (v0.0.8 to v0.2.4), the start screen's update works the same way. Your game files, saves, settings
 and mods carry over:
@@ -412,6 +425,9 @@ The Windows release includes these components; their source code for the exact v
 The build scripts that fetch and build these (with checksums) are in this repository: `tools/build_deps_windows.sh`
 and `tools/primegen.spec`. The Windows build takes SDL 3, shaderc, SPIRV-Cross, libiconv and the compiler runtime from MSYS2's
 UCRT64 packages (https://packages.msys2.org, which links each package's source).
+
+The Android app's own setup brings Zig 0.15.2, CPython 3.14, Capstone and Unicorn, from pinned sources
+(`tools/android/phone_tools.sh`, with checksums); their licenses are in the app, under `assets/licenses`.
 
 The Linux AppImage bundles the same components, built from pinned sources (with checksums) in an Ubuntu 22.04
 container by `tools/linux/build_deps.sh` and `tools/linux/gen_helper.sh`, in these versions: FFmpeg 9.0.2 (the same

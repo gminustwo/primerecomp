@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "android_files.h"
 #include "gamelib.h"
 #include "mods.h"
 #include "paths.h"
@@ -120,6 +121,26 @@ static bool file_exists(const char *p) {
     return stat(p, &st) == 0;
 }
 
+#ifdef __ANDROID__
+// The app's own tools (tools/android/phone_tools.sh): programs among its libraries, the rest unpacked from there into the
+// app's private folder for as long as the build takes. kit: that folder.
+static bool find_tools(Tools *t) {
+    memset(t, 0, sizeof *t);
+    char files[1100];
+    const char *own = android_private_dir();
+    if (!own || !android_app_library("libprimegen.so", t->gen, sizeof t->gen) ||
+        !android_app_library("libprimegen_files.so", files, sizeof files) ||
+        !android_app_library("libprimezig.so", t->cc, sizeof t->cc) ||
+        !android_app_library("libprimemain_program.so", t->program, sizeof t->program))
+        return false;
+    t->zig = true;
+    snprintf(t->gen_script, sizeof t->gen_script, "%s/build-tools/kit", own);
+    snprintf(t->inc, sizeof t->inc, "%s/gamelib-src", t->gen_script);
+    snprintf(t->entry, sizeof t->entry, "%s/gamelib_entry.c", t->inc);
+    snprintf(t->hle, sizeof t->hle, "%s/hle_symbols.txt", t->inc);
+    return true;
+}
+#else
 static bool find_tools(Tools *t) {
     memset(t, 0, sizeof *t);
     const char *e = getenv("LARECOMP_GEN");
@@ -156,9 +177,14 @@ static bool find_tools(Tools *t) {
     return true;
 }
 
+#endif
+
 static void compiler(Args *a, const Tools *t) {
     add(a, t->cc);
     if (t->zig) add(a, "cc");
+#ifdef __ANDROID__  // (any 64-bit ARM phone; Zig's own C headers: the game code calls nothing of the system's C library)
+    add_split(a, "-target aarch64-linux-musl -mcpu=generic");
+#endif
 }
 
 // ------------------------------------------------------------------ generator progress (its log)
@@ -213,6 +239,17 @@ static void log_tail(const char *path, char *out, size_t n) {  // the last line 
     while (k && (buf[k - 1] == '\n' || buf[k - 1] == '\r')) buf[--k] = 0;
     char *nl = strrchr(buf, '\n');
     snprintf(out, n, "%s", nl ? nl + 1 : buf);
+}
+
+static void log_errors(const char *path) {  // a failed link's error lines (the last one alone is only where, not what)
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    char line[600];
+    for (int n = 0; n < 4 && fgets(line, sizeof line, f);) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (strstr(line, "error") || strstr(line, "undefined")) n++, LOG("[gamebuild]   %s\n", line);
+    }
+    fclose(f);
 }
 
 // ------------------------------------------------------------------ compiling
@@ -324,21 +361,46 @@ int gamebuild_code_patches(const char **paths, int max) {
 // game code library only holds the system library (exefs/sdk): Setup has a third as much to compile, and an update that
 // changes the game alone compiles nothing (GAMELIB_SDK_ID leaves the game's program out). Other CPUs, and the test
 // switch LARECOMP_NATIVE=0, get the whole library as before.
+// Android's app carries the decompiled game as a library as well (libprimemain.so: the C made from the same program,
+// compiled for the phone; Makefile game-lib), which gamelib.c joins with the system library Setup builds on the phone.
+#ifdef __ANDROID__
+#define NATIVE_PROGRAM "main.decomp"
+static bool native_template(char *out, size_t n) {
+    return android_app_library("libprimemain.so", out, n) && android_app_library("libprimemain_program.so", out, n);
+}
+#else
 #define NATIVE_PROGRAM "main.x86_64"
 static bool native_template(char *out, size_t n) {
     return rt_resource("gamelib-src" SEP NATIVE_PROGRAM, "build/native/main.x86_64.template", out, n);
 }
+#endif
 
 bool gamebuild_native(void) {
     static int on = -1;
     if (on < 0) {
         char t[1100];
         const char *e = getenv("LARECOMP_NATIVE");
+#ifdef __ANDROID__
+        on = !(e && *e == '0') && native_template(t, sizeof t);
+#else
         on = !(e && *e == '0') && gamebuild_x86_level() == 3 && native_template(t, sizeof t);
+#endif
     }
     return on;
 }
 
+#ifdef __ANDROID__
+// (this program has none in its header: GAMELIB_ID, which covers it, is kept beside the one made from it)
+static bool program_id(const char *program, bool write) {
+    char p[1300], id[64] = "";
+    snprintf(p, sizeof p, "%s.id", program);
+    FILE *f = fopen(p, write ? "wb" : "rb");
+    if (!f) return false;
+    bool ok = write ? fputs(GAMELIB_ID, f) >= 0 : fgets(id, sizeof id, f) && !strcmp(id, GAMELIB_ID);
+    return fclose(f) == 0 && ok;
+}
+static bool same_program(const char *a, const char *b) { (void)a; return file_exists(b) && program_id(b, false); }
+#else
 // Each build of the program has an id of its own in its header (+0x40 to +0x60, kept by loader_fill_decomp)
 static bool same_program(const char *a, const char *b) {
     uint8_t h[2][0x60];
@@ -351,6 +413,7 @@ static bool same_program(const char *a, const char *b) {
     }
     return !memcmp(h[0] + 0x40, h[1] + 0x40, 0x20);
 }
+#endif
 
 // exefs/main.x86_64 from this version's program and the player's own main, if it isn't there yet or is another version's
 bool gamebuild_native_program(const char *exefs, char *why, size_t why_size) {
@@ -366,6 +429,9 @@ bool gamebuild_native_program(const char *exefs, char *why, size_t why_size) {
         snprintf(why, why_size, "the game's program couldn't be saved");
         return false;
     }
+#ifdef __ANDROID__
+    program_id(out, true);
+#endif
     LOG("[gamebuild] the game's program for this processor: %s\n", out);
     return true;
 }
@@ -437,6 +503,9 @@ static PlatProc start_compile(const Tools *t, const Unit *u) {
     // functions from their own table: runtime/dispatch.c). The machine code is the same but for one function of
     // 145,000 (2026-12-10: a register choice in one block of the sdk's - debug info nudges clang's choices).
     add(&a, "-g0");
+#ifdef __ANDROID__
+    add(&a, "-fPIC");  // (the NDK's compiler's default, not zig's; not in GAMELIB_CFLAGS: that would change the id)
+#endif
     char inc[1200];
     snprintf(inc, sizeof inc, "-I%s", t->inc);
     add(&a, inc);
@@ -465,13 +534,44 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         return false;
     }
     char work[1100], lib[1100], tmp[1100];
-    snprintf(work, sizeof work, "%s" SEP ".gamebuild", game_dir);
-    snprintf(lib, sizeof lib, "%s" SEP "%s", game_dir, GAMELIB_NAME);
-    snprintf(tmp, sizeof tmp, "%s" SEP "%s.tmp", work, GAMELIB_NAME);
     rt_remove_game_file(game_dir, ".gamebuild");
     rt_remove_game_file(game_dir, GAMELIB_NAME);
     rt_remove_game_file(game_dir, GAMELIB_NAME ".id");
+#ifdef __ANDROID__
+    // all of it in the app's private folder: the shared storage holds no links or programs, and is slower
+    char tools_dir[1100];
+    snprintf(tools_dir, sizeof tools_dir, "%s/build-tools", android_private_dir());
+    snprintf(work, sizeof work, "%s/work", tools_dir);
+    snprintf(lib, sizeof lib, "%s/%s", android_private_dir(), GAMELIB_NAME);
+    plat_remove_tree(tools_dir);  // (a build that was cut short)
+    mkdir(tools_dir, 0755);
+#else
+    snprintf(work, sizeof work, "%s" SEP ".gamebuild", game_dir);
+    snprintf(lib, sizeof lib, "%s" SEP "%s", game_dir, GAMELIB_NAME);
+#endif
+    snprintf(tmp, sizeof tmp, "%s" SEP "%s.tmp", work, GAMELIB_NAME);
     mkdir(work, 0755);
+#ifdef __ANDROID__
+    {
+        char zl[1200], log[1200], last[300];
+        snprintf(zl, sizeof zl, "%s/zig/lib", t.gen_script);
+        snprintf(log, sizeof log, "%s/unpack.log", work);
+        setenv("ZIG_LIB_DIR", zl, 1);
+        setenv("TMPDIR", work, 1);
+        if (o->progress) o->progress(0, "Unpacking the build tools...");
+        uint64_t at = plat_now_ns();
+        const char *argv[] = {t.gen, "--unpack", t.gen_script, NULL};
+        PlatProc p = spawn((char **)argv, log);
+        int r = p ? wait_for(p) : 255;
+        log_tail(log, last, sizeof last);
+        LOG("[gamebuild] build tools unpacked: %s (exit %d) in %.1f s\n", last, r, (double)(plat_now_ns() - at) / 1e9);
+        if (r != 0) {
+            snprintf(why, why_size, "the build tools couldn't be unpacked");
+            plat_remove_tree(tools_dir);
+            return false;
+        }
+    }
+#endif
     if (t.zig) {  // its caches in the work folder too (deleted below), not ~/.cache: hundreds of MB, used once
         char zc[1200];
         snprintf(zc, sizeof zc, "%s" SEP "zig-cache", work);
@@ -497,7 +597,9 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         LOG("[gamebuild] %s (%s)\n", why, first ? "the native game" : t.program);
         return false;
     }
+#ifndef __ANDROID__
     if (first) remove(program);  // (an earlier setup's, of no use without its part of the library)
+#endif
 
     // 1. the generator, every module at once; their finished files are compiled while it goes on
     static const struct { const char *name; uint64_t base; } mods[] = GAME_MODULES;
@@ -715,6 +817,11 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
             add(&a, "-o");
             add(&a, tmp);
             add(&a, at);
+#ifdef __ANDROID__  // (the runtime functions it calls: the app's own; 16 KB pages: newer phones)
+            char app[1100];
+            add_split(&a, "-nostdlib -s -Wl,-z,max-page-size=16384 -Wl,-soname," GAMELIB_NAME);
+            if (android_app_library("libmain.so", app, sizeof app)) add(&a, app);
+#endif
 #ifdef _WIN32
             add(&a, t.implib);
 #endif
@@ -726,6 +833,7 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
             char last[300];
             log_tail(log, last, sizeof last);
             LOG("[gamebuild] linking failed: %s\n", last);
+            log_errors(log);
             snprintf(why, why_size, "the game code didn't link");
             ok = false;
         }
@@ -742,7 +850,11 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
         if (f) fclose(f);
     }
     double link_secs = (double)(plat_now_ns() - link_start) / 1e9;
+#ifdef __ANDROID__
+    plat_remove_tree(tools_dir);  // the tools, the C, the objects, the logs
+#else
     rt_remove_game_file(game_dir, ".gamebuild");  // the C, the objects, the logs
+#endif
     LOG("[gamebuild] %s in %.0fs\n", ok ? "done" : "failed", (double)(plat_now_ns() - t0) / 1e9);
     if (ok) {  // where the time went (a slow setup's log shows which step)
         char gens_s[200] = "";
