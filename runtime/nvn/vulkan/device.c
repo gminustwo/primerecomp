@@ -1752,7 +1752,6 @@ void ui_window_init(void) {
     pthread_create(&t, NULL, pc_saver, NULL);
     pthread_detach(t);
     vk_shader_record_init();
-    vk_preload_start();  // (Video > Pre-load shaders: while the start screen is up)
     texmods_init();
 }
 
@@ -1781,6 +1780,7 @@ void backend_clear_window(void) {
 
 int ui_run(void) {
     ui_window_init();
+    vk_preload_start();  // (started without the start screen: beside the game; else done there, runtime/ui/launcher.mm)
     atomic_store(&ui_ready, true);
     for (;;) {
         if (rt_reboot_requested()) return rt_reboot_requested();  // (runtime/main.c tears the game down)
