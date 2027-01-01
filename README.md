@@ -84,9 +84,7 @@ Prelaunch tab).
   layout; on by itself for a controller SDL knows as a GameCube controller, or set it On; Start + Z opens the menu)
 - Rumble with a strength setting, and HD rumble: the game's own two-tone vibration, as a Switch plays it, on a
   Switch Pro Controller or a single Joy-Con, and on a DualSense's haptics over USB (F1 menu, Input tab)
-- Stick dead zones, with a picture of where each stick rests, flick stick (push the right stick out to face that
-  way, turn it round to turn with it), Legacy sticks (the left stick turns, the right one strafes), Swap map sticks
-  (the left stick moves the map, the right one turns it) and Invert map turning (left and right, up and down)
+- Stick dead zones, with a picture of where each stick rests, and Invert map turning (left and right, up and down)
   (F1 menu, Input tab)
 - The game's button prompts drawn for your controller - Xbox, PlayStation, Switch, GameCube, keyboard and mouse or Wii Remote,
   following your bindings - in the game's own style (F1 menu, Controls tab: Button icons; Auto follows what you used
@@ -99,9 +97,9 @@ Prelaunch tab).
   copies of Metroid Prime, Metroid Prime 2: Echoes, Metroid Prime 3: Corruption, the Metroid Prime Trilogy and Metroid
   Prime 4: Beyond. "Add a game" reads a disc image (ISO, GCM, CISO, RVZ; a Wii disc as RVZ, or extracted to a folder with
   Dolphin) or, for Metroid Prime 4, a [.nup package](https://github.com/a55uka/nup) or the folder with its extracted
-  `romfs` once, in the background. None come with PrimeRecomp. The GameCube game's doors come with a Metroid Prime disc (Costumes tab: Original
-  doors). A choice counts from the game's next start; mods with suits of their own go before a costume
-- Suit colors (F1 menu, Mods tab): Samus' suit - all four of them, not a costume - in your own colors for the helmet, the
+  `romfs` once, in the background. None come with PrimeRecomp. The GameCube game's doors can be made from a Metroid Prime disc too (the
+  Original Doors mod). A choice counts from the game's next start; mods with suits of their own go before a costume
+- Suit colors (F1 menu, Costumes tab): Samus' suit - all four of them, not a costume - in your own colors for the helmet, the
   armor and the rest, or a random set at the press of a button; recolored from your own game files as the suit
   loads, seen on the pause screen's Samus and in
   cutscenes
@@ -109,10 +107,16 @@ Prelaunch tab).
 - Save here (F1 menu, Quit tab, or F5 on a keyboard): saves the game in the room you're in, not only at a save
   station; loading it puts you back where you stood (Back to the same spot, on by default) or at the room's
   start point. Not during a cutscene or the frigate's self-destruct countdown
-- Charge at once (F1 menu, Gameplay tab): with the Charge Beam, holding fire charges right away, as in the GameCube
-  game, without the burst of shots the remaster fires first.
-- Scan speed (F1 menu, Gameplay tab): the Scan Visor at 2x or 4x the game's own speed, or instant; and scan dashing,
-  as in the GameCube game's first version, as an option
+- Mods (F1 menu, Mods tab): small downloads from the [mods site](https://gminustwo.github.io/mods/primerecomp/), picked,
+  installed, switched on and off and removed in the menu. Each switches on something the program can do; none contains
+  code or anything of the game:
+  - Flick Stick: push the right stick out to face that way, turn it around to turn with it
+  - Legacy Sticks: the left stick walks and turns, the right one looks up and down and strafes
+  - Swap Map Sticks: the left stick moves the map, the right one turns it
+  - Scan Dash: dash sideways off a scan target, as in the GameCube game's first version
+  - Charge at Once: holding fire charges right away, as in the GameCube game, without the remaster's burst of shots first
+  - Original Doors: the GameCube game's doors, made from your own disc
+- Scan speed (F1 menu, Gameplay tab): the Scan Visor at 2x or 4x the game's own speed, or instant
 - Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, moon jump (hold jump to keep rising),
   the Phazon Beam anywhere (click the right stick, or P on a keyboard, to switch to it and back),
   a hint timer that cuts the game's

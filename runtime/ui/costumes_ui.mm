@@ -110,7 +110,7 @@ static void *load_thread(void *) {
         std::vector<uint8_t> px((size_t)c->w * c->h * 4);
         for (int y = 0; y < c->h; y++)
             memcpy(&px[(size_t)y * c->w * 4], (const uint8_t *)c->pixels + (size_t)y * c->pitch, (size_t)c->w * 4);
-        soften_edges(px, c->w, c->h);
+        if (g_load.file.compare(0, 11, "cache/mods/")) soften_edges(px, c->w, c->h);  // (a mod's picture: whole, mods_ui.mm)
         g_load.level.push_back(std::move(px));
         make_levels(g_load.level, c->w, c->h);
     }
@@ -338,7 +338,7 @@ static void cards(float s) {
     bool own = !g_panel.id[0], on = !strcmp(g_panel.id, chosen ? g_settings.costume : "");
     char d[900];
     if (own)
-        snprintf(d, sizeof d, "Samus as %s has her. The colors of her suit can be changed in the Mods tab.%s",
+        snprintf(d, sizeof d, "Samus as %s has her. The colors of her suit can be changed below.%s",
                  g_panel.game, on ? "" : "\n\nA or click: her look again.");
     else {
         const char *mod = on ? mod_over() : "";
@@ -443,7 +443,8 @@ static void disc_rows(float s, bool in_game) {
     const char *what =
         "Costumes are made from your own copies of Metroid Prime, Metroid Prime 2: Echoes, Metroid Prime 3: Corruption, "
         "the Metroid Prime Trilogy or Metroid Prime 4: Beyond: their suits are read from your copy and put on Samus "
-        "here. Metroid Prime also has the original doors. Your copy is only read, and it's needed just once.\n\n";
+        "here. Metroid Prime also has the doors for the Original Doors mod (Mods tab). Your copy is only read, and it's "
+        "needed just once.\n\n";
     std::string image = std::string(what) +
                         "A GameCube disc image: ISO, GCM, CISO or RVZ. A Wii disc has to be in Dolphin's "
                         "RVZ format. Metroid Prime 4: a .nup package. Or a folder with the game's files: the row below.";
@@ -451,17 +452,17 @@ static void disc_rows(float s, bool in_game) {
         std::string(what) + "The folder that Dolphin's \"Extract Entire Disc\" made, of a GameCube or a Wii disc. "
                             "Metroid Prime 4: the folder with its extracted romfs.";
     if (job.running) opt_disable_next();
-    if (opt_action("Add a disc image or .nup", job.running ? "Working..." : "Choose...", image.c_str(), true))
+    if (opt_action("Add a disc image or .nup", job.running ? "Working..." : "Choose...", image.c_str()))
         costumes_ask_disc(false);
     open_here(2);
     if (cancel_had_cursor && !job.running) cancel_had_cursor = false, focus_here();
     if (job.running) opt_disable_next();
-    if (opt_action("Add an extracted game", job.running ? "Working..." : "Choose...", folder.c_str(), true))
+    if (opt_action("Add an extracted game", job.running ? "Working..." : "Choose...", folder.c_str()))
         costumes_ask_disc(true);
     if (!job.running && !job.text[0]) return;
     float fs = ImGui::GetFontSize();
     if (job.running) {
-        if (opt_action("Cancel", "", "Stops reading your game. The costumes that are finished stay.", true))
+        if (opt_action("Cancel", "", "Stops reading your game. The costumes that are finished stay."))
             costumes_cancel();
         cancel_had_cursor = ImGui::IsItemFocused();
         ImGui::Dummy(ImVec2(0, 4 * s));
@@ -486,44 +487,43 @@ static void disc_rows(float s, bool in_game) {
     if (seen_end != job.ended) ImGui::SetScrollHereY(1);  // (how it went: in sight once)
 }
 
-void costumes_tab(float s, bool in_game) {
+// What was chosen here or on the Mods page (the original doors) is used from the game's next start: the rows for it, if
+// something waits. True: they were there.
+bool costumes_restart_rows(void) {
     static bool ask, ask_moved, asked_before;  // "Restart the game now" asks first
-    if (ImGui::IsWindowAppearing()) costumes_scan(), costumes_own_picture(), g_cursor = -1, ask = false;
+    if (ImGui::IsWindowAppearing()) ask = false;
+    if (!costumes_pending()) { ask = false; return false; }
+    opt_section("Used from the game's next start");
+    const char *why =
+        "Starts the game again, back at its title screen, with what you chose here.\n\nProgress since "
+        "your last save is lost.";
+    if (!ask) {
+        if (opt_action("Restart the game now", "", why)) ask = ask_moved = true;
+        else if (asked_before) focus_here();
+        asked_before = false;
+        return true;
+    }
+    if (opt_action("Yes, restart the game", "", why)) {
+        settings_save();
+        ask = false;
+        rt_request_reboot(RT_REBOOT_GAME);
+        extern void menu_close(void);
+        menu_close();
+    }
+    bool back = opt_action("Cancel", "", "Plays on. Your choices count when the game starts the next time.");
+    if (ask_moved) ask_moved = false, focus_here();  // (not on "Yes": one press too many would lose progress)
+    if (back) ask = false, asked_before = true;
+    return true;
+}
+
+void menu_suit_rows(void);  // menu.mm
+void costumes_tab(float s, bool in_game) {
+    if (ImGui::IsWindowAppearing()) costumes_scan(), costumes_own_picture(), g_cursor = -1;
     opt_begin("##costumes", s);
     opt_section("Samus");
     cards(s);
-    opt_section("Doors");
-    bool doors = costumes_have_doors();
-    if (!doors && !g_settings.original_doors) opt_disable_next();
-    if (opt_toggle(
-            "Original doors", &g_settings.original_doors, false,
-            doors ? "The doors as they were on the GameCube, in place of the Remastered's."
-                  : "The doors as they were on the GameCube. They come with the costumes of your Metroid Prime disc: "
-                    "add it below."))
-        settings_save();
-    if (costumes_pending()) {
-        opt_section("Used from the game's next start");
-        const char *why =
-            "Starts the game again, back at its title screen, with what you chose here.\n\nProgress since "
-            "your last save is lost.";
-        if (!ask) {
-            if (opt_action("Restart the game now", "", why, true)) ask = ask_moved = true;
-            else if (asked_before) focus_here();
-            asked_before = false;
-        } else {
-            if (opt_action("Yes, restart the game", "", why, true)) {
-                settings_save();
-                ask = false;
-                rt_request_reboot(RT_REBOOT_GAME);
-                extern void menu_close(void);
-                menu_close();
-            }
-            bool back =
-                opt_action("Cancel", "", "Plays on. Your choices count when the game starts the next time.", true);
-            if (ask_moved) ask_moved = false, focus_here();  // (not on "Yes": one press too many would lose progress)
-            if (back) ask = false, asked_before = true;
-        }
-    } else if (ask) ask = false;
+    costumes_restart_rows();
+    menu_suit_rows();
     if (costumes_can_add()) disc_rows(s, in_game);
     else if (costumes_count() < 2)
         ImGui::TextColored(theme::mp_text_dim, "Costumes made on a PC go in the costumes folder.");

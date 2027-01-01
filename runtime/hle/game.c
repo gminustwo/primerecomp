@@ -1635,7 +1635,7 @@ static void turn_player(Cpu *c, uint64_t player, float right) {
     free(saved);
 }
 
-// ---- Legacy sticks (Controls tab "Legacy sticks"; issue #68), as many shooters' Legacy layout: the left stick walks
+// ---- Legacy sticks (a mod: runtime/modstore.c; issue #68), as many shooters' Legacy layout: the left stick walks
 // and turns, the right one looks up and down and strafes - the controller's sticks' left-right trade places
 // (runtime/hle/input.c fill_state). Only where the right stick turns Samus: on foot, not locked on, with the
 // first-person camera (can_aim_directly), and in the game's Dual Stick controls (EControlScheme 0, the game state's
@@ -1658,7 +1658,7 @@ static void legacy_frame(Cpu *c, uint64_t player, uint64_t sm) {
     input_legacy_sticks(on);
 }
 
-// ---- Flick stick (Controls tab "Flick stick"; issue #10), as JoyShockMapper's: pushed out past FLICK_ON of full tilt,
+// ---- Flick stick (a mod: runtime/modstore.c; issue #10), as JoyShockMapper's: pushed out past FLICK_ON of full tilt,
 // the controller's right stick turns Samus to face where it points - up: ahead, right: 90 degrees right, down: behind -
 // over FLICK_TIME; while it stays out, turning it round turns her as much (1:1); let back in (under FLICK_OFF), nothing.
 // The game doesn't get that stick meanwhile (input_flick_take): looking up and down is the gyro's (the game's motion

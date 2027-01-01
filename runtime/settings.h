@@ -124,6 +124,7 @@ typedef struct {
                            // vk_preload_start): nothing seen before pops in when it's first drawn in a session
     bool texture_mods;   // the game's textures replaced by the files in mods/ (runtime/nvn/vulkan/texmods.c), from start
     bool dump_textures;  // each texture the game loads written to dump/textures/, named for mods/ (texmods.c)
+    int mods_format;     // the port's own mods (runtime/modstore.c): 0 until the settings they replaced were taken over
     char mods_order[2048];     // emulator mods (runtime/mods.c): their folder names, highest priority first, '|' between
     char mods_disabled[2048];  // ... and those switched off, '|' between (a mod in neither: on, below the ordered ones)
     char cheats_on[4096];      // the mods' Atmosphere cheats switched on (runtime/hle/atmocheats.c): "<mod>/<cheat>", '|'
@@ -146,11 +147,11 @@ typedef struct {
     int stereo_depth;    // the eyes' distance, percent of a person's
     float stereo_screen; // how far away the screen is in the game's world, meters: what's there is seen at the screen
     bool stereo_swap;    // the right eye's picture at the left
-    bool charge_at_once;  // Gameplay: fire held down charges the beam at once, as in the GameCube game, not after a burst
+    bool charge_at_once;  // (a mod: runtime/modstore.c, as the five others said to be so) fire held down charges the beam at once, as in the GameCube game, not after a burst
                           // of shots (reprimed_charge_at_once: decomp/ CPlayerGunMP1::UpdateChargeState)
     char costume[64];    // Costumes: Samus' costume, its folder in costumes/ ("": the game's own look), and the original
     bool original_doors; // game's doors: from the game's next start (runtime/costumes.c)
-    bool scan_dash;      // Gameplay: dashing off a scan target, as the GameCube's first version let you (discussion #174;
+    bool scan_dash;      // (a mod) dashing off a scan target, as the GameCube's first version let you (discussion #174;
                          // runtime/hle/cheats.c scan_dash_frame)
     int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (SCAN_INSTANT: at once;
                          // discussion #170; runtime/hle/cheats.c scan_frame)
@@ -183,11 +184,11 @@ typedef struct {
     bool keyboard_only;  // play with the keyboard alone: the mouse isn't captured, and the keyboard's bindings are the
                          // keyboard-only layout's (runtime/hle/bindings.c bind_keyboard_only_set; Controls tab)
     float key_turn_ease; // keyboard only: seconds the turning keys take to reach full speed (0: at once; KEY_EASE_MAX)
-    bool flick_stick;    // the controller's right stick turns Samus to face where it points, then 1:1 as it goes round
+    bool flick_stick;    // (a mod) the controller's right stick turns Samus to face where it points, then 1:1 as it goes round
                          // (looking up and down: gyro or mouse): runtime/hle/game.c flick_frame
-    bool legacy_sticks;  // the controller's left stick turns and the right one strafes, in play on foot (issue #68):
+    bool legacy_sticks;  // (a mod) the controller's left stick turns and the right one strafes, in play on foot (issue #68):
                          // runtime/hle/game.c legacy_frame
-    bool swap_map_sticks;  // on the map screen the controller's sticks trade places: the left pans, the right turns
+    bool swap_map_sticks;  // (a mod) on the map screen the controller's sticks trade places: the left pans, the right turns
                            // (issue #91): runtime/hle/input.c fill_state
     bool invert_map_x, invert_map_y;  // on the map screen the stick that turns the map turns it the other way: left
                                       // and right / up and down (issue #112): runtime/hle/input.c fill_state
