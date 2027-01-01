@@ -4,8 +4,10 @@ C++ that does what the code of *Metroid Prime Remastered* (Nintendo Switch, v1.0
 and checked against the game. The PC port in this repo runs it ([README](../README.md)). It is a functional
 decompilation, not a matching one: the results are meant to be the same, the instructions often aren't.
 
-It includes nothing from the game: no assets, no data tables, no assembly. Checking it, as building the port, takes your
-own copy. The port's license covers the port, not this folder: the game is Nintendo's and Retro Studios'.
+It includes no assets from the game and no assembly. What is here of its data are the constants its code works with, such
+as the ids it asks for sounds and objects by. Checking it, as building the port, takes your own copy. The port's license
+covers the port, not this folder: the game is Nintendo's and Retro Studios'. `src/zlib` is zlib, under its own license
+(`zlib.h`).
 
 What the port adds to the game's own code stands under `#ifdef REPRIMED` (`include/Reprimed.hpp`): higher frame rates,
 skippable cutscenes, field of view, cheats. Without it the source is the game's as released. `../tools/decomp_main.py`
