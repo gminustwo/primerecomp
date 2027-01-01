@@ -14,8 +14,9 @@ builds and links it, and takes the few data tables the source leaves out from yo
 It draws on three things:
 
 - the game's own symbol table: 82,761 functions, 96% of them, still have their full C++ names and parameter types;
-- the decompilations of Prime 1 (GameCube), Prime 2 (GameCube) and Prime 3 (Wii), a guide for about 8,700 of those
-  functions by name, and for the classes around them. The rest is Retro's newer engine and has names but no source to
+- the decompilations of Prime 1 and Prime 2 (GameCube), which [PrimeDecomp](https://github.com/PrimeDecomp) and its
+  contributors started, and ours of Prime 3 (Wii): a guide for about 8,700 of those functions by name, and for the
+  classes around them. The rest is Retro's newer engine and has names but no source to
   start from;
 - Reprimed, for what it already knows about the game at run time.
 

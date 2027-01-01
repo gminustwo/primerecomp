@@ -13,7 +13,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WII = 'D:/Games/pcports/wii/'
+WII = '../../wii/'  # (beside this repo's folder)
 GAMES = {
     'mp1': (os.environ.get('MP1_DECOMP', WII + 'prime_trilogy/build/w/mp1/games/mp1'), 'config/GM8E01_02'),
     'mp2': (os.environ.get('MP2_DECOMP', WII + 'prime_trilogy/build/w/mp2/games/mp2'), 'config/G2ME01'),
