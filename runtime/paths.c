@@ -80,6 +80,11 @@ static void fail(const char *msg) {
 static bool g_dev;  // the data root is the starting folder because it has extracted/ (a source checkout)
 bool rt_dev_mode(void) { return g_dev; }
 
+bool rt_from_source(void) {
+    char p[1100];
+    return g_dev && !rt_resource("primegen", NULL, p, sizeof p);
+}
+
 // The data root without LARECOMP_DATA_ROOT or a source checkout: next to the exe on Windows, the system's place for
 // app data elsewhere
 void rt_default_root(char *root, size_t n) {
