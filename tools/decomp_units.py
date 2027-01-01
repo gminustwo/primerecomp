@@ -23,7 +23,7 @@ COMMON = ('--target=aarch64-none-elf -mcpu=cortex-a57 -ffreestanding -fno-except
 # said here (char is unsigned, a float too big for an int becomes the biggest one), and what Windows needs: nothing below the
 # stack pointer, big frames touch their pages in order. Each function starts with room for the port's hooks.
 X86 = ('--target=x86_64-none-elf -march=x86-64-v3 -mtune=znver3 -funsigned-char -Xclang -fwchar-type=int -Xclang -fno-signed-wchar -fPIE -fdirect-access-external-data '
-       '-fno-strict-float-cast-overflow -mno-red-zone -fstack-clash-protection -fpatchable-function-entry=8,0 '
+       '-fno-strict-float-cast-overflow -mno-red-zone -Xclang -fstack-clash-protection -fpatchable-function-entry=8,0 '
        '-fno-asynchronous-unwind-tables -fno-omit-frame-pointer').split()
 CXX = '-std=c++17 -nostdinc++ -fno-rtti -fno-aligned-allocation'.split()
 C = ['-std=gnu89']

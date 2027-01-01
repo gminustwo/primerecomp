@@ -24,6 +24,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../native.h"
 #include "../platform.h"
 #include "../launcher_cli.h"
 #include "posix.h"
@@ -350,7 +351,25 @@ static void crash_handler(int sig, siginfo_t *si, void *ctx) {
     uint64_t pc = (uint64_t)uc->uc_mcontext.gregs[REG_RIP], sp = (uint64_t)uc->uc_mcontext.gregs[REG_RSP], lr = 0;
     if (sig != SIGSEGV || (fa & ~0xFFFull) != (sp & ~0xFFFull)) lr = *(uint64_t *)(uintptr_t)sp;
 #endif
+#if defined(__x86_64__)  // (the native game: runtime/native.h)
+    greg_t *g = uc->uc_mcontext.gregs;
+    uint64_t to = sig == SIGSEGV && fa == pc ? native_fault(pc) : 0;  // (not executable)
+    if (to) { g[REG_R11] = (greg_t)pc, g[REG_RIP] = (greg_t)to; return; }
+    if (sig == SIGFPE) {
+        uint64_t a = (uint64_t)g[REG_RAX], d = (uint64_t)g[REG_RDX];
+        int n = native_divide(pc, &a, &d);
+        if (n) { g[REG_RAX] = (greg_t)a, g[REG_RDX] = (greg_t)d, g[REG_RIP] += n; return; }
+    }
+#endif
     if (rt_fault_watch(fa, pc)) return;
+#if defined(__x86_64__)
+    if (g_native_hi) {
+        static const int k[14] = {REG_RAX, REG_RBX, REG_RCX, REG_RDX, REG_RSI, REG_RDI, REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
+        uint64_t r[14];
+        for (int i = 0; i < 14; i++) r[i] = (uint64_t)g[k[i]];
+        native_report(pc, sp, (uint64_t)g[REG_RBP], r);
+    }
+#endif
     char what[32];
     snprintf(what, sizeof what, "signal %d", sig);
     rt_fault_report(what, fa, pc, lr);

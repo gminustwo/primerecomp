@@ -2578,9 +2578,9 @@ uchar CSpacePirateMP1::GetModelAlphau8(const CStateManager& mgr) const {
        GameLogicMP1(mgr).GetPlayerState()->GetActiveVisor(mgr) != CPlayerStateMP1::kPV_Thermal) ||
       !IsAlive()) {
     if (!mShadowPirate) {
-      alpha = static_cast< uchar >(mColor.GetAlpha() * 255.f);
+      alpha = static_cast< uchar >(int(mColor.GetAlpha() * 255.f));
     } else {
-      alpha = static_cast< uchar >(mShadowPirateAlpha * 255.f);
+      alpha = static_cast< uchar >(int(mShadowPirateAlpha * 255.f));
     }
   }
   const uchar result = alpha;

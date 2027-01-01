@@ -57,6 +57,14 @@ static LONG native_crash(EXCEPTION_POINTERS *ep) {
 
 static LONG CALLBACK vectored_handler(EXCEPTION_POINTERS *ep) {
     EXCEPTION_RECORD *er = ep->ExceptionRecord;
+    if (er->ExceptionCode == EXCEPTION_INT_DIVIDE_BY_ZERO || er->ExceptionCode == EXCEPTION_INT_OVERFLOW) {
+        uint64_t a = ep->ContextRecord->Rax, d = ep->ContextRecord->Rdx;
+        int n = native_divide(ep->ContextRecord->Rip, &a, &d);
+        if (n) {
+            ep->ContextRecord->Rax = a, ep->ContextRecord->Rdx = d, ep->ContextRecord->Rip += n;
+            return EXCEPTION_CONTINUE_EXECUTION;
+        }
+    }
     if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2) return native_crash(ep);
     uint64_t fa = er->ExceptionInformation[1];
     uint64_t to = er->ExceptionInformation[0] == 8 ? native_fault(ep->ContextRecord->Rip) : 0;  // (not executable)
