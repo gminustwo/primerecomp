@@ -30,8 +30,8 @@ CPU). Set it up once in Desktop Mode; play it from Game Mode afterwards:
 
 To keep those 8 GB on the SD card instead, move `~/.local/share/reprimed` there before the setup and leave a
 link in its place (`ln -s /run/media/deck/<card name>/reprimed ~/.local/share/reprimed`), or keep the AppImage on
-the card with an empty `portable.txt` next to it ([portable](#running-the-appimage) below). The folder picker is a
-desktop file dialog, which is why the setup is done in Desktop Mode. The log is
+the card with an empty `portable.txt` next to it ([portable](#running-the-appimage) below). On the Deck, files
+and folders are chosen in Reprimed's own file browser, with the Deck's controls. The log is
 `~/.local/share/reprimed/reprimed.log`: attach it to bug reports.
 
 ### Performance on the Deck
