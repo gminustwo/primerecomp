@@ -12,8 +12,8 @@ body:
     id: version
     attributes:
       label: Reprimed version
-      description: In the lower right corner of the start screen, e.g. "Version 1.0.0", and on the log's first line ("[version] Reprimed v1.0.0").
-      placeholder: "1.0.0"
+      description: In the lower right corner of the start screen, e.g. "Version 1.0.1", and on the log's first line ("[version] Reprimed v1.0.1").
+      placeholder: "1.0.1"
     validations:
       required: true
 
