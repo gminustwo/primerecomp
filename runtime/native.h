@@ -28,8 +28,8 @@ void native_hook(uint64_t addr, GuestFn fn);  // calls to it go to fn from now o
 // r11 = pc. Called by the platform's fault handlers; 0: not ours.
 uint64_t native_fault(uint64_t pc);
 // Native code divided by 0 (or the smallest number by -1) at pc: the console's processor goes on with 0 (the smallest number).
-// Sets rax and rdx as it would and returns the length of the instruction; 0: it isn't one.
-int native_divide(uint64_t pc, uint64_t *rax, uint64_t *rdx);
+// reg: rax rcx rdx rbx rsp rbp rsi rdi r8..r15. Sets rax and rdx as it would and returns the instruction's length; 0: it isn't one.
+int native_divide(uint64_t pc, uint64_t reg[16]);
 // A crash in native code, or in what it called: its call stack by name (the frame pointers), for the log. The system can't
 // walk these frames. regs: rax rbx rcx rdx rsi rdi r8..r15
 void native_report(uint64_t pc, uint64_t sp, uint64_t bp, const uint64_t regs[14]);

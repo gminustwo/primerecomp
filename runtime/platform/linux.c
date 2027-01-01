@@ -356,9 +356,11 @@ static void crash_handler(int sig, siginfo_t *si, void *ctx) {
     uint64_t to = sig == SIGSEGV && fa == pc ? native_fault(pc) : 0;  // (not executable)
     if (to) { g[REG_R11] = (greg_t)pc, g[REG_RIP] = (greg_t)to; return; }
     if (sig == SIGFPE) {
-        uint64_t a = (uint64_t)g[REG_RAX], d = (uint64_t)g[REG_RDX];
-        int n = native_divide(pc, &a, &d);
-        if (n) { g[REG_RAX] = (greg_t)a, g[REG_RDX] = (greg_t)d, g[REG_RIP] += n; return; }
+        static const int k[16] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI, REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
+        uint64_t r[16];
+        for (int i = 0; i < 16; i++) r[i] = (uint64_t)g[k[i]];
+        int n = native_divide(pc, r);
+        if (n) { g[REG_RAX] = (greg_t)r[0], g[REG_RDX] = (greg_t)r[2], g[REG_RIP] += n; return; }
     }
 #endif
     if (rt_fault_watch(fa, pc)) return;

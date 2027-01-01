@@ -288,29 +288,44 @@ uint64_t native_fault(uint64_t pc) {
     return (uint64_t)(uintptr_t)native_out;
 }
 
-int native_divide(uint64_t pc, uint64_t *rax, uint64_t *rdx) {
+int native_divide(uint64_t pc, uint64_t reg[16]) {
     if (!native_has(pc)) return 0;
-    const uint8_t *p = (const uint8_t *)(uintptr_t)pc, *q = p;
-    bool wide = false;
-    if (*q == 0x66) return 0;  // (no 16-bit ones: the compiler widens them)
-    if ((*q & 0xF0) == 0x40) wide = *q & 8, q++;
+    const uint8_t *q = (const uint8_t *)(uintptr_t)pc;
+    uint8_t rex = (*q & 0xF0) == 0x40 ? *q++ : 0;  // (a 16-bit one, 66 F7, the compiler doesn't make: it widens them)
     if (*q++ != 0xF7 || (*q & 0x30) != 0x30) return 0;
     uint8_t mod = *q >> 6, rm = *q & 7;
-    q++;
-    if (mod != 3 && rm == 4) { if (mod == 0 && (*q & 7) == 5) q += 4; q++; }
-    else if (mod == 0 && rm == 5) q += 4;
-    q += mod == 1 ? 1 : mod == 2 ? 4 : 0;
-    // (a number too big to hold: only the smallest by -1, in a signed division of a dividend with just its top bit set)
-    uint64_t n = wide ? *rax : (uint32_t)*rax, top = wide ? 1ull << 63 : 1u << 31;
-    bool over = (p[q - p > 2 && (*p & 0xF0) == 0x40 ? 2 : 1] & 0x38) == 0x38 && n == top && *rdx != 0;
+    bool wide = rex & 8, is_signed = *q++ & 8;
+    uint64_t by, at = 0;  // the divisor
+    if (mod == 3) {
+        by = reg[rm | (rex & 1) << 3];
+    } else {
+        int32_t d = 0;
+        bool rip = false;
+        if (rm == 4) {
+            uint8_t sib = *q++;
+            int index = (sib >> 3 & 7) | (rex & 2) << 2;
+            if (index != 4) at = reg[index] << (sib >> 6);
+            if ((sib & 7) == 5 && mod == 0) memcpy(&d, q, 4), q += 4;
+            else at += reg[(sib & 7) | (rex & 1) << 3];
+        } else if (rm == 5 && mod == 0) {
+            memcpy(&d, q, 4), q += 4, rip = true;
+        } else at = reg[rm | (rex & 1) << 3];
+        if (mod == 1) d = (int8_t)*q++;
+        if (mod == 2) memcpy(&d, q, 4), q += 4;
+        at += (uint64_t)(int64_t)d + (rip ? (uint64_t)(uintptr_t)q : 0);
+        by = wide ? LD64(at) : LD32(at);
+    }
+    if (!wide) by = (uint32_t)by;
+    uint64_t n = wide ? reg[0] : (uint32_t)reg[0];
+    if (by && !(is_signed && by == (wide ? ~0ull : 0xFFFFFFFFull))) return 0;  // (something else is wrong)
     static int said;
     uint64_t off;
     const char *s = loader_symbol_at(pc, &off);
     if (__atomic_fetch_add(&said, 1, __ATOMIC_RELAXED) < 20)
-        LOG("[native] a division by 0 in %s+%llx: goes on as the console does\n", s ? s : "?", (unsigned long long)off);
-    *rax = over ? n : 0;
-    *rdx = over ? 0 : n;
-    return (int)(q - p);
+        LOG("[native] a division %s in %s+%llx: goes on as the console does\n", by ? "too big" : "by 0", s ? s : "?", (unsigned long long)off);
+    reg[0] = by ? n : 0;
+    reg[2] = by ? 0 : n;
+    return (int)(q - (const uint8_t *)(uintptr_t)pc);
 }
 
 static void where(const char *what, uint64_t pc) {
@@ -344,7 +359,7 @@ uint64_t native_import(const char *name, GuestFn fn, uint64_t guest) { return gu
 GuestFn native_original(uint64_t addr) { (void)addr; return NULL; }
 void native_hook(uint64_t addr, GuestFn fn) { (void)addr, (void)fn; }
 uint64_t native_fault(uint64_t pc) { (void)pc; return 0; }
-int native_divide(uint64_t pc, uint64_t *rax, uint64_t *rdx) { (void)pc, (void)rax, (void)rdx; return 0; }
+int native_divide(uint64_t pc, uint64_t reg[16]) { (void)pc, (void)reg; return 0; }
 void native_report(uint64_t pc, uint64_t sp, uint64_t bp, const uint64_t r[14]) { (void)pc, (void)sp, (void)bp, (void)r; }
 
 #endif
