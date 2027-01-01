@@ -42,12 +42,14 @@
 #define MOST_MOD (95 << 20)    // bytes: the site's own most
 #define MOST_INSIDE (1ull << 30)  // ... unpacked
 #define MOST_PICTURE "1048576"
-#define MODS_FORMAT 1
+#define MODS_FORMAT 2
 
-static const struct { const char *name; bool *on; } FEATURES[] = {
-    {"flick_stick", &g_settings.flick_stick},       {"legacy_sticks", &g_settings.legacy_sticks},
-    {"swap_map_sticks", &g_settings.swap_map_sticks}, {"scan_dash", &g_settings.scan_dash},
-    {"charge_at_once", &g_settings.charge_at_once}, {"original_doors", &g_settings.original_doors},
+// (since: the mods_format that made a mod of it - settings from before that get the mod if they have it on)
+static const struct { const char *name; bool *on; int since; } FEATURES[] = {
+    {"flick_stick", &g_settings.flick_stick, 1},         {"legacy_sticks", &g_settings.legacy_sticks, 1},
+    {"swap_map_sticks", &g_settings.swap_map_sticks, 1}, {"scan_dash", &g_settings.scan_dash, 1},
+    {"charge_at_once", &g_settings.charge_at_once, 1},   {"original_doors", &g_settings.original_doors, 1},
+    {"instant_scan", &g_settings.instant_scan, 2},
 };
 #define N_FEATURES ((int)(sizeof FEATURES / sizeof *FEATURES))
 
@@ -323,7 +325,7 @@ void store_scan(void) {
                 if (g_e[i].own) own = &g_e[i];
             }
         if (here) continue;
-        if (g_settings.mods_format < MODS_FORMAT && own && write_ini(own->m.id, own->own, strlen(own->own))) {
+        if (g_settings.mods_format < FEATURES[k].since && own && write_ini(own->m.id, own->own, strlen(own->own))) {
             own->m.here = true;
             LOG("[mods] %s was switched on in the settings: it's a mod now, installed\n", own->m.name);
         } else *FEATURES[k].on = false, save = true;

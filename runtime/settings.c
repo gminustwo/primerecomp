@@ -98,11 +98,11 @@ int settings_hint_wait_index(int seconds) {
     return best;
 }
 
-// scan_speed as saved: 1, 2, 4 or instant (anything else: the game's own)
+// scan_speed as saved: 1, 2 or 4 (anything else: the game's own). "instant" was one until v1.0.0: a mod now
 static int settings_scan_speed(const char *val) {
-    if (!strcmp(val, "instant")) return SCAN_INSTANT;
+    if (!strcmp(val, "instant")) g_settings.instant_scan = true;
     int n = atoi(val);
-    return n == 2 || n == 4 ? n : n == SCAN_INSTANT ? n : 1;
+    return n == 2 || n == 4 ? n : 1;
 }
 
 const int g_res_lines[N_RES_LINES] = {900, 1080, 1440, 2160, 4320};
@@ -295,6 +295,7 @@ void settings_load(void) {
         else if (!strcmp(key, "charge_at_once")) g_settings.charge_at_once = atoi(val) != 0;
         else if (!strcmp(key, "costume")) snprintf(g_settings.costume, sizeof g_settings.costume, "%s", val);
         else if (!strcmp(key, "original_doors")) g_settings.original_doors = atoi(val) != 0;
+        else if (!strcmp(key, "instant_scan")) g_settings.instant_scan = atoi(val) != 0;
         else if (!strcmp(key, "scan_speed")) g_settings.scan_speed = settings_scan_speed(val);
         else if (!strcmp(key, "crosshair")) g_settings.crosshair = atoi(val) != 0;
         else if (!strcmp(key, "show_hud")) g_settings.show_hud = atoi(val) != 0;
@@ -499,8 +500,7 @@ static void write_settings(void *o) {
         g_settings.stereo_screen, g_settings.stereo_swap);
     put(o, "scan_dash = %d\ncharge_at_once = %d\n", g_settings.scan_dash, g_settings.charge_at_once);
     put(o, "costume = %s\noriginal_doors = %d\n", g_settings.costume, g_settings.original_doors);
-    if (g_settings.scan_speed == SCAN_INSTANT) put(o, "scan_speed = instant\n");
-    else put(o, "scan_speed = %d\n", g_settings.scan_speed);
+    put(o, "instant_scan = %d\nscan_speed = %d\n", g_settings.instant_scan, g_settings.scan_speed);
     put(o, "save_here_exact = %d\n", g_settings.save_here_exact);
     put(o, "unlock_hard = %d\n", g_settings.unlock_hard);
     put(o, "wiimote = %d\nwiimote_mid = %.4f %.4f\nwiimote_area = %.2f\nwiimote_smooth = %.2f\n", g_settings.wiimote,

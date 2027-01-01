@@ -1030,14 +1030,14 @@ static void tab_gameplay(void) {
                "and this menu are shown as ever.");
     opt_section("Scan Visor");
     {   // (runtime/hle/cheats.c scan_frame; discussion #170)
-        static const char *const names[] = {"Game's own", "2x", "4x", "Instant"};
-        static const int speeds[] = {1, 2, 4, SCAN_INSTANT};
+        static const char *const names[] = {"Game's own", "2x", "4x"};
+        static const int speeds[] = {1, 2, 4};
         int i = 0;
-        for (int k = 0; k < 4; k++) if (g_settings.scan_speed == speeds[k]) i = k;
-        if (opt_choice("Scan speed", &i, names, 4, 0,
+        for (int k = 0; k < 3; k++) if (g_settings.scan_speed == speeds[k]) i = k;
+        if (opt_choice("Scan speed", &i, names, 3, 0,
                        "How fast the Scan Visor scans what you've locked on to. 2x and 4x fill the bar in a half or a "
-                       "quarter of the time; Instant finishes a scan as it starts. What a scan shows and unlocks stays "
-                       "the game's own.", false))
+                       "quarter of the time. What a scan shows and unlocks stays the game's own. For scans that take no "
+                       "time at all, get Instant Scanning on the Mods tab.", false))
             g_settings.scan_speed = speeds[i];
     }
     opt_section("Cutscenes");

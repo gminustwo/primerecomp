@@ -11,6 +11,7 @@ import argparse, io, json, math, os, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 DATE = '2026-12-31'
+DATES = {'instant-scanning': '2027-01-01'}
 AI = 'Made with Claude.'
 
 
@@ -202,7 +203,25 @@ def original_doors(c):
         c.d.line((*p, *q), fill=(104, 184, 232), width=4 * K)
 
 
-PICTURES = {'flick-stick': flick_stick, 'legacy-sticks': legacy_sticks, 'swap-map-sticks': swap_map_sticks, 'scan-dash': scan_dash,
+def instant_scanning(c):
+    def panel(x, text, bar, lit):
+        col = BRIGHT if lit else LINE
+        c.d.rounded_rectangle(((x - 250) * K, 150 * K, (x + 250) * K, 480 * K), 18 * K, fill=(26, 16, 12), outline=col, width=5 * K)
+        for i, w in enumerate((400, 430, 380, 420, 250)):  # the text: lines, as far as they're there
+            n = max(0.0, min(1.0, text * 5 - i))
+            c.d.rounded_rectangle(((x - 215) * K, (190 + i * 42) * K, (x - 215 + w) * K, (206 + i * 42) * K), 8 * K, fill=(48, 28, 18))
+            if n:
+                c.d.rounded_rectangle(((x - 215) * K, (190 + i * 42) * K, (x - 215 + w * n) * K, (206 + i * 42) * K), 8 * K, fill=col)
+        c.d.rounded_rectangle(((x - 215) * K, 425 * K, (x + 215) * K, 449 * K), 12 * K, outline=col, width=4 * K)
+        draw = lambda d, f: d.rounded_rectangle(((x - 207) * K, 433 * K, (x - 207 + 414 * bar) * K, 441 * K), 4 * K, fill=f)
+        c.glow(draw, col, 10) if lit else draw(c.d, col)
+    panel(340, 0.34, 0.45, False)
+    panel(940, 1, 1, True)
+    c.text(340, 560, 'The game', 28, LINE)
+    c.text(940, 560, 'With this mod', 28, LINE)
+
+
+PICTURES = {'instant-scanning': instant_scanning, 'flick-stick': flick_stick, 'legacy-sticks': legacy_sticks, 'swap-map-sticks': swap_map_sticks, 'scan-dash': scan_dash,
             'charge-at-once': charge_at_once, 'original-doors': original_doors}
 
 
@@ -215,7 +234,7 @@ def site(folder):
         with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as f:
             f.writestr(zipfile.ZipInfo('mod.ini', (2026, 12, 31, 0, 0, 0)), text, zipfile.ZIP_DEFLATED)
         open(os.path.join(to, m['id'] + '.zip'), 'wb').write(z.getvalue())
-        j = {'name': m['name'], 'author': m['author'], 'kind': m['kind'], 'version': m['version'], 'date': DATE, 'about': m['about'],
+        j = {'name': m['name'], 'author': m['author'], 'kind': m['kind'], 'version': m['version'], 'date': DATES.get(m['id'], DATE), 'about': m['about'],
              'description': m['text'], 'file': m['id'] + '.zip', 'pictures': ['1.png'], 'ai': AI}
         open(os.path.join(to, 'mod.json'), 'w', encoding='utf-8', newline='\n').write(json.dumps(j, indent=2, ensure_ascii=False) + '\n')
         c = Canvas(font)

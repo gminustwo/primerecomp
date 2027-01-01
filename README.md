@@ -118,11 +118,12 @@ Prelaunch tab).
   - Flick Stick: push the right stick out to face that way, turn it around to turn with it
   - Legacy Sticks: the left stick walks and turns, the right one looks up and down and strafes
   - Swap Map Sticks: the left stick moves the map, the right one turns it
+  - Instant Scanning: a scan is done as it starts, and its text and pictures are there at once
   - Scan Dash: dash sideways off a scan target, as in the GameCube game's first version
   - Charge at Once: holding fire charges right away, as in the GameCube game, without the remaster's burst of shots first
   - Original Doors: the GameCube game's doors, made from your own disc
   - OG Door Texture, by Hunter388: the look of those doors as a replacement texture, without a disc
-- Scan speed (F1 menu, Gameplay tab): the Scan Visor at 2x or 4x the game's own speed, or instant
+- Scan speed (F1 menu, Gameplay tab): the Scan Visor at 2x or 4x the game's own speed
 - Cheats (F1 menu, Cheats tab): infinite energy, missiles and power bombs, moon jump (hold jump to keep rising),
   the Phazon Beam anywhere (click the right stick, or P on a keyboard, to switch to it and back),
   a hint timer that cuts the game's

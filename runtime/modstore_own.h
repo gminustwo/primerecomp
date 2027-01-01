@@ -24,6 +24,17 @@ static const char *const OWN_MODS[] = {
     "not_with = legacy-sticks\n"
     "text = Push the right stick all the way out and Samus turns to face that way at once: up is ahead, right a quarter turn right, down behind you. Keep it out and turn it around, and she turns with it. Let it back in to stop.\n"
     "text = The right stick no longer looks up and down. Use the gyro for that (Gyro aiming on the Input tab, with the game's Hybrid or Pointer controls) or the mouse. In the Morph Ball and while locked on, the stick works as in the game.\n",
+    // Instant Scanning
+    "[mod]\n"
+    "id = instant-scanning\n"
+    "name = Instant Scanning\n"
+    "author = rengar\n"
+    "version = 1.0\n"
+    "kind = gameplay\n"
+    "about = A scan is done as it starts, with its text and pictures at once\n"
+    "feature = instant_scan\n"
+    "text = Lock on with the Scan Visor and press scan: it's done right away. The text is there in full instead of being typed out, and the pictures at the sides are there with it.\n"
+    "text = The notice that something was added to your Log Book is skipped. It's added all the same.\n",
     // Legacy Sticks
     "[mod]\n"
     "id = legacy-sticks\n"
