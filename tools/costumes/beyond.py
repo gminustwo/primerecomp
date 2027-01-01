@@ -321,7 +321,7 @@ def solid(mats, i, parts):
         out['ICAN'] = own(t['ICAN'])
     elif 'METL' not in t:  # a gem
         out['ICAN'] = own(t['BCLR'])
-    elif 'ICAN' in t and 'ICNC' in m['val'] and max(m['val']['ICNC'][:3]) > 0 or 'NMAP' not in t:
+    elif max(m['val'].get('ICNC', (0,))[:3]) > 0 and ('ICAN' in t or 'NMAP' not in t):
         same = [x for x in parts if x['mat'] < len(mats) and mats[x['mat']]['id'] == m['id']]
         out['ICAN'] = once('light %s %s' % (suit.body[0], m['id']), lambda: baked(m, same), True)
     return out
