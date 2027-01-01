@@ -43,8 +43,23 @@ bool plat_reserve_guest(uint64_t lo, uint64_t hi) {
     return true;
 }
 
+// (Android) what plat_guest_move put in the window: one stretch
+static uint64_t g_moved_lo, g_moved_hi;
+bool plat_guest_move(uint64_t addr, void *from, uint64_t size) {
+    if (mremap(from, size, size, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)(uintptr_t)addr) != (void *)(uintptr_t)addr) return false;
+    if (!g_moved_hi) g_moved_lo = addr;
+    g_moved_hi = addr + size;
+    return true;
+}
+
 // Fresh zero pages over the whole window (the old ones are released at once).
 bool plat_reset_guest(uint64_t lo, uint64_t hi) {
+    if (g_moved_hi && lo < g_moved_lo && hi > g_moved_hi) {
+        memset((void *)(uintptr_t)g_moved_lo, 0, g_moved_hi - g_moved_lo);
+        const int fl = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED;
+        return mmap((void *)(uintptr_t)lo, g_moved_lo - lo, PROT_READ | PROT_WRITE, fl, -1, 0) == (void *)(uintptr_t)lo &&
+               mmap((void *)(uintptr_t)g_moved_hi, hi - g_moved_hi, PROT_READ | PROT_WRITE, fl, -1, 0) == (void *)(uintptr_t)g_moved_hi;
+    }
     return mmap((void *)(uintptr_t)lo, hi - lo, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED,
                 -1, 0) == (void *)(uintptr_t)lo;
 }

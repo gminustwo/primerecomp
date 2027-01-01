@@ -25,9 +25,10 @@
 uint64_t maxwell_gmem_base, maxwell_gmem_size;
 bool maxwell_gmem_window;
 int maxwell_gmem_windows;
+bool maxwell_gmem_address, maxwell_no_int64, maxwell_flat_stacks;
 
 // (GLSL) Global memory in several windows (shader.h maxwell_gmem_windows)?
-static bool gmem_many(void) { return maxwell_gmem_window && maxwell_gmem_windows > 1; }
+static bool gmem_many(void) { return maxwell_gmem_window && (maxwell_gmem_windows > 1 || maxwell_gmem_address); }
 bool maxwell_clip_distances;
 const uint8_t *maxwell_dbg_code;
 uint32_t maxwell_dbg_pc;
@@ -78,6 +79,7 @@ typedef struct {
     bool tex_weak[64];            // slot type only guessed (from a size query): the next sample decides
     bool fail;
     bool branchy;  // program uses the pc state machine
+    bool flat_stacks;  // (GLSL, maxwell_flat_stacks) its stacks are pairs of uvec4 (ssy_a, ssy_b, ...): stk_set, stk_get
     int ipa_mode;  // interpolation mode of the IPA being translated (-1 for plain loads)
     int ipa_mul;   // its multiplier register (mode 1: the result is the "pass" value attr/w times this register)
     // GLSL (fields kept last: the MSL path's layout, including its out-of-range reg_used writes, is unchanged)
@@ -1243,25 +1245,28 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
     // guard: black water at 5-20 FPS, in another NVN game.)
     } else if (OPM(0xe290000000000000ull, 0xfff0000000000020ull)) {  // SSY
         c->uses_branches = true;
-        sp(&c->body, "    ssy[ssy_n++] = %uu | (pbk_n << 20u) | (pcnt_n << 25u);\n",
+        sp(&c->body, c->flat_stacks ? "    stk_set(ssy_a, ssy_b, ssy_n++, %uu | (pbk_n << 20u) | (pcnt_n << 25u));\n"
+                                    : "    ssy[ssy_n++] = %uu | (pbk_n << 20u) | (pcnt_n << 25u);\n",
            flow_target((int64_t)pc + 8 + sbits(w, 20, 24)));
     } else if (OPM(0xe2a0000000000000ull, 0xfff0000000000020ull)) {  // PBK
         c->uses_branches = true;
-        sp(&c->body, "    pbk[pbk_n++] = %uu | (ssy_n << 20u) | (pcnt_n << 25u);\n",
+        sp(&c->body, c->flat_stacks ? "    stk_set(pbk_a, pbk_b, pbk_n++, %uu | (ssy_n << 20u) | (pcnt_n << 25u));\n"
+                                    : "    pbk[pbk_n++] = %uu | (ssy_n << 20u) | (pcnt_n << 25u);\n",
            flow_target((int64_t)pc + 8 + sbits(w, 20, 24)));
     } else if (OPM(0xe2b0000000000000ull, 0xfff0000000000020ull)) {  // PCNT
         c->uses_branches = true;
-        sp(&c->body, "    pcnt[pcnt_n++] = %uu | (ssy_n << 20u) | (pbk_n << 25u);\n",
+        sp(&c->body, c->flat_stacks ? "    stk_set(pcnt_a, pcnt_b, pcnt_n++, %uu | (ssy_n << 20u) | (pbk_n << 25u));\n"
+                                    : "    pcnt[pcnt_n++] = %uu | (ssy_n << 20u) | (pbk_n << 25u);\n",
            flow_target((int64_t)pc + 8 + sbits(w, 20, 24)));
     } else if (OPM(0xf0f8000000000000ull, 0xfff8000000000000ull)) {  // SYNC
-        sp(&c->body, "    { uint e_ = ssy[--ssy_n]; pbk_n = (e_ >> 20u) & 31u; pcnt_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
-                     " continue;\n");
+        sp(&c->body, "    { uint e_ = %s; pbk_n = (e_ >> 20u) & 31u; pcnt_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
+                     " continue;\n", c->flat_stacks ? "stk_get(ssy_a, ssy_b, --ssy_n)" : "ssy[--ssy_n]");
     } else if (OPM(0xe340000000000000ull, 0xfff0000000000000ull)) {  // BRK
-        sp(&c->body, "    { uint e_ = pbk[--pbk_n]; ssy_n = (e_ >> 20u) & 31u; pcnt_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
-                     " continue;\n");
+        sp(&c->body, "    { uint e_ = %s; ssy_n = (e_ >> 20u) & 31u; pcnt_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
+                     " continue;\n", c->flat_stacks ? "stk_get(pbk_a, pbk_b, --pbk_n)" : "pbk[--pbk_n]");
     } else if (OPM(0xe350000000000000ull, 0xfff0000000000000ull)) {  // CONT (the loop's entry stays)
-        sp(&c->body, "    { uint e_ = pcnt[pcnt_n - 1u]; ssy_n = (e_ >> 20u) & 31u; pbk_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
-                     " continue;\n");
+        sp(&c->body, "    { uint e_ = %s; ssy_n = (e_ >> 20u) & 31u; pbk_n = e_ >> 25u; pc = e_ & 0xfffffu; }"
+                     " continue;\n", c->flat_stacks ? "stk_get(pcnt_a, pcnt_b, pcnt_n - 1u)" : "pcnt[pcnt_n - 1u]");
     } else if (OPM(0xf0f0000000000000ull, 0xfff8000000000000ull) || OPM(0x50b0000000000000ull, 0xfff8000000000000ull) ||
                OPM(0xef98000000000000ull, 0xfff8000000000000ull)) {
         // DEPBAR / NOP / MEMBAR
@@ -1562,6 +1567,10 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
     } else if (OPM(0x1c00000000000000ull, 0xfe00000000000000ull)) {  // IADD32I (CC bit 52, X bit 53)
         bool wcc = bits(w, 52, 1), x = bits(w, 53, 1);
         if (wcc || x) c->uses_cc = true;
+        if (c->glsl && maxwell_no_int64)
+            sp(&c->body, "    { uint cya, cyb; uint sum = uaddCarry(%s%s, 0x%08xu, cya); sum = uaddCarry(sum, %s, cyb);%s\n",
+               bits(w, 56, 1) ? "-" : "", R(a), (uint32_t)bits(w, 20, 32), x ? "cc" : "0u", wcc ? " cc = cya + cyb;" : "");
+        else
         sp(&c->body, "    { ulong sum = ulong(%s%s) + ulong(0x%08xu)%s;%s\n", bits(w, 56, 1) ? "-" : "", R(a), (uint32_t)bits(w, 20, 32),
            x ? " + ulong(cc)" : "", wcc ? " cc = uint(sum >> 32) & 1u;" : "");
         if (d != RZ) { c->reg_used[d] = 1; sp(&c->body, "      r%d = uint(sum);\n", d); }
@@ -1571,9 +1580,16 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         bool wcc3 = bits(w, 47, 1), x3 = bits(w, 48, 1);
         if (wcc3 || x3) {  // carry in/out (64-bit address math)
             c->uses_cc = true;
+            if (c->glsl && maxwell_no_int64) {
+                sp(&c->body, "    { uint cya, cyb, cyc; uint sum = uaddCarry(%s%s, %s%s, cya); sum = uaddCarry(sum, %s%s, cyb); sum = uaddCarry(sum, %s, cyc);\n",
+                   bits(w, 51, 1) ? "-" : "", R(a), bits(w, 50, 1) ? "-" : "", B(false), bits(w, 49, 1) ? "-" : "",
+                   R((int)bits(w, 39, 8)), x3 ? "cc" : "0u");
+                if (wcc3) sp(&c->body, "      cc = (cya + cyb + cyc) & 1u;\n");
+            } else {
             sp(&c->body, "    { ulong sum = ulong(%s%s) + ulong(%s%s) + ulong(%s%s)%s;\n", bits(w, 51, 1) ? "-" : "", R(a),
                bits(w, 50, 1) ? "-" : "", B(false), bits(w, 49, 1) ? "-" : "", R((int)bits(w, 39, 8)), x3 ? " + ulong(cc)" : "");
             if (wcc3) sp(&c->body, "      cc = uint(sum >> 32) & 1u;\n");
+            }
             if (d != RZ) { c->reg_used[d] = 1; sp(&c->body, "      r%d = uint(sum);\n", d); }
             sp(&c->body, "    }\n");
         } else {
@@ -1867,7 +1883,8 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         bool right = (w >> 56) == 0x5c || (w >> 57) == (0x38 >> 1);
         const char *sh = ((w >> 60) == 3) ? B(false) : R((int)bits(w, 20, 8));
         const char *hi = R((int)bits(w, 39, 8));
-        if (right) sprintf(t, "uint((((ulong(%s) << 32) | ulong(%s)) >> (%s & 31u)))", hi, R(a), sh);
+        if (c->glsl && maxwell_no_int64) sprintf(t, "%s(%s, %s, %s)", right ? "shf_r" : "shf_l", hi, R(a), sh);
+        else if (right) sprintf(t, "uint((((ulong(%s) << 32) | ulong(%s)) >> (%s & 31u)))", hi, R(a), sh);
         else sprintf(t, "uint((((ulong(%s) << 32) | ulong(%s)) << (%s & 31u)) >> 32)", hi, R(a), sh);
         set_reg(c, d, t);
     } else if (OPM(0xeed0000000000000ull, 0xfff8000000000000ull) || OPM(0xeed8000000000000ull, 0xfff8000000000000ull)) {  // LDG / STG
@@ -1885,7 +1902,17 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         // the game's memory pools, where the heap is too large for one allocation its top - gbase), else the heap from
         // maxwell_gmem_base. Several windows (gmem_many): gw, the heap offset in words, which gm_ld and the others look up
         bool many = c->glsl && gmem_many();
-        if (many)
+        if (c->glsl && maxwell_no_int64) {  // (ga, gi: the low words, all there is of an offset inside the heap's first 4 GB)
+            uint64_t k = (uint64_t)off - maxwell_gmem_base;
+            sp(&c->body, "    { uint cya; uint ga = uaddCarry(%s, 0x%xu, cya); uint gah = %s + 0x%xu + cya;", a == RZ ? "0u" : R(a),
+               (uint32_t)k, a != RZ && wide ? R(a + 1) : "0u", (uint32_t)(k >> 32));
+            if (maxwell_gmem_window && !many)
+                sp(&c->body, " uint gi = ga - gbase.x; bool ok = gah == 0u && ga >= gbase.x && gi < gbase.y;\n");
+            else
+                sp(&c->body, " uint %s; bool ok = gah < 0x%xu || (gah == 0x%xu && ga < 0x%xu);\n",
+                   many ? "gw = (ga >> 2) | (gah << 30)" : "gi = ga", (uint32_t)(maxwell_gmem_size >> 32),
+                   (uint32_t)(maxwell_gmem_size >> 32), (uint32_t)maxwell_gmem_size);
+        } else if (many)
             sp(&c->body, "    { ulong ga = %s - 0x%llxul; uint gw = uint(ga >> 2); bool ok = ga < 0x%llxul;\n", addr,
                (unsigned long long)maxwell_gmem_base, (unsigned long long)maxwell_gmem_size);
         else if (c->glsl && maxwell_gmem_window)
@@ -2206,7 +2233,7 @@ static void glsl_rewrite(Ctx *c, Str *o, const char *src) {
         if (*p >= '0' && *p <= '9') {  // number (0x..u, 1.0f, ...)
             const char *e = p;
             while (id_char(*e) || *e == '.') e++;
-            sp(o, "%.*s", (int)(e - p), p);
+            sp(o, "%.*s", (int)(e - p) - (maxwell_no_int64 && e - p > 2 && e[-1] == 'l' && e[-2] == 'u'), p);  // (3ul: 3u)
             p = e;
             continue;
         }
@@ -2313,6 +2340,18 @@ static const char glsl_prelude[] =
     "uint hpack(vec2 r, uint merge, uint old) { if (merge == 1u) return floatBitsToUint(r.x); uint lo = packHalf2x16(vec2(r.x, 0.0f)), hi = packHalf2x16(vec2(r.y, 0.0f)); if (merge == 2u) return (old & 0xFFFF0000u) | lo; if (merge == 3u) return (old & 0xFFFFu) | (hi << 16); return lo | (hi << 16); }\n"
     "uint prmt(uint a, uint b, uint sel) { uint r = 0u; for (uint i = 0u; i < 4u; i++) { uint s = (sel >> (i * 4u)) & 7u; uint bt = s < 4u ? (a >> (s * 8u)) & 0xFFu : (b >> ((s - 4u) * 8u)) & 0xFFu; r |= bt << (i * 8u); } return r; }\n";
 
+// (maxwell_no_int64: after the prelude) SHF, the shifts of a 64-bit pair
+static const char glsl_pairs[] =
+    "uint shf_r(uint hi, uint lo, uint s) { s &= 31u; return s == 0u ? lo : (lo >> s) | (hi << (32u - s)); }\n"
+    "uint shf_l(uint hi, uint lo, uint s) { s &= 31u; return s == 0u ? hi : (hi << s) | (lo >> (32u - s)); }\n";
+
+// (Ctx.flat_stacks) entry i of a stack of 8 in two vectors, chosen by comparison: nothing indexed at run time
+static const char glsl_stacks[] =
+    "void stk_set(inout uvec4 a, inout uvec4 b, uint i, uint v) { a = mix(a, uvec4(v), equal(uvec4(0u, 1u, 2u, 3u), uvec4(i))); "
+    "b = mix(b, uvec4(v), equal(uvec4(4u, 5u, 6u, 7u), uvec4(i))); }\n"
+    "uint stk_get(uvec4 a, uvec4 b, uint i) { uvec4 s = (i & 4u) == 0u ? a : b; uvec2 t = (i & 2u) == 0u ? s.xy : s.zw; "
+    "return (i & 1u) == 0u ? t.x : t.y; }\n";
+
 static const char *glsl_sampler_type(const ShaderTexture *t) {
     static const char *const names[][2] = {
         {"sampler1D", "sampler1DShadow"}, {"sampler2D", "sampler2DShadow"}, {"sampler3D", "sampler3D"},
@@ -2354,11 +2393,16 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         layer_out = key->layer_attr - 0x80;
     bool tex_arrays = false;  // (bindless texture arrays, indexed per pixel)
     for (int i = 0; i < info->ntex; i++) tex_arrays |= info->tex[i].count > 1;
-    if (layer_out >= 0 || tex_arrays)  // (#extension before the prelude's functions)
-        sp(&s, "#version 460\n%s%s%s", layer_out >= 0 ? "#extension GL_ARB_shader_viewport_layer_array : require\n" : "",
-           tex_arrays ? "#extension GL_EXT_nonuniform_qualifier : require\n" : "", glsl_prelude + strlen("#version 460\n"));
+    bool addressed = info->uses_gmem && maxwell_gmem_address;
+    if (layer_out >= 0 || tex_arrays || addressed)  // (#extension before the prelude's functions)
+        sp(&s, "#version 460\n%s%s%s%s", layer_out >= 0 ? "#extension GL_ARB_shader_viewport_layer_array : require\n" : "",
+           tex_arrays ? "#extension GL_EXT_nonuniform_qualifier : require\n" : "",
+           addressed ? "#extension GL_EXT_buffer_reference : require\n#extension GL_EXT_buffer_reference_uvec2 : require\n" : "",
+           glsl_prelude + strlen("#version 460\n"));
     else if (!(lib && stage == STAGE_GEOMETRY))  // (gs_lib: inside the host's source, after its prelude)
         sp(&s, "%s", glsl_prelude);
+    if (maxwell_no_int64 && !(lib && stage == STAGE_GEOMETRY)) sp(&s, "%s", glsl_pairs);
+    if (any_branch && c->flat_stacks && !(lib && stage == STAGE_GEOMETRY)) sp(&s, "%s", glsl_stacks);
     for (int i = 0; i < 18; i++) {
         if (!(info->cbuf_mask & (1u << i))) continue;
         uint32_t n = info->cbuf_size[i] / 16;
@@ -2368,7 +2412,26 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         const char *cb = lib && stage == STAGE_GEOMETRY ? "gcb" : "cb", *cbt = lib && stage == STAGE_GEOMETRY ? "GCB" : "CB";
         sp(&s, "layout(std140, set = %d, binding = %d) uniform %s%d { uvec4 %s%d[%u]; };\n", set, i, cbt, i, cb, i, n);
     }
-    if (info->uses_gmem) {
+    if (addressed) {  // (gbase[i]: a window's first word in the heap, its words, its device address)
+        int nw = maxwell_gmem_windows < 1 ? 1 : maxwell_gmem_windows < GMEM_WINDOWS_MAX ? maxwell_gmem_windows : GMEM_WINDOWS_MAX;
+        sp(&s, "layout(buffer_reference, std430, buffer_reference_align = 4) %sbuffer GMemRef { uint w; };\n"
+               "layout(std140, set = %d, binding = %d) uniform GBase { uvec4 gbase[%d]; };\n"
+               "GMemRef gm_at(uvec2 p, uint o) { uint cy; uint lo = uaddCarry(p.x, o << 2, cy); return GMemRef(uvec2(lo, p.y + (o >> 30) + cy)); }\n",
+           c->uses_gmem_store ? "" : "readonly ", set, GBASE_BUFFER_INDEX, nw);
+        static const struct { const char *head, *op, *tail; } fn[] = {
+            {"uint gm_ld(uint g) { uint o;", "return gm_at(gbase[%d].zw, o).w;", " return 0u; }\n"},
+            {"void gm_st(uint g, uint v) { uint o;", "{ gm_at(gbase[%d].zw, o).w = v; return; }", " }\n"},
+            {"void gm_and(uint g, uint v) { uint o;", "{ atomicAnd(gm_at(gbase[%d].zw, o).w, v); return; }", " }\n"},
+            {"void gm_or(uint g, uint v) { uint o;", "{ atomicOr(gm_at(gbase[%d].zw, o).w, v); return; }", " }\n"}};
+        for (int f = 0; f < (c->uses_gmem_store ? 4 : 1); f++) {
+            sp(&s, "%s", fn[f].head);
+            for (int i = 0; i < nw; i++) {
+                sp(&s, " o = g - gbase[%d].x; if (o < gbase[%d].y) ", i, i);
+                sp(&s, fn[f].op, i);
+            }
+            sp(&s, "%s", fn[f].tail);
+        }
+    } else if (info->uses_gmem) {
         sp(&s, "layout(std430, set = %d, binding = %d) %sbuffer GMem { uint w[]; } gmem_;\n", set, GMEM_BUFFER_INDEX,
            c->uses_gmem_store ? "" : "readonly ");
         if (gmem_many()) {  // (the first window holds most of the pools: looked up first)
@@ -2460,7 +2523,9 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
             }
             if (!((c->omap_target >> (rt * 4)) & 0xF)) continue;
             int kind = key ? key->rt_kind[rt] : 0;
-            sp(&s, "layout(location = %d) out %s c%d;\n", rt, kind == 1 ? "ivec4" : kind == 2 ? "uvec4" : "vec4", rt);
+            // (the two outputs of target 0: Adreno's compiler takes them for a conflict unless both give their index)
+            const char *index = rt == 0 && maxwell_flat_stacks && key && key->rt_kind[1] == RT_KIND_DUAL ? ", index = 0" : "";
+            sp(&s, "layout(location = %d%s) out %s c%d;\n", rt, index, kind == 1 ? "ivec4" : kind == 2 ? "uvec4" : "vec4", rt);
         }
         if (c->omap_depth) info->writes_depth = true;
     } else if (stage == STAGE_GEOMETRY) {
@@ -2539,8 +2604,10 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
     if (c->uses_cc) sp(&s, "  uint cc = 0u; bool ccz = false, ccs = false;\n");
     if (c->uses_local) sp(&s, "  uint lmem[%d]; for (int li_ = 0; li_ < %d; li_++) lmem[li_] = 0u;\n", LMEM_WORDS, LMEM_WORDS);
     if (dbg) sp(&s, maxwell_dbg_pc == 0xffffffffu ? "  float dbgv = 1.0f;\n" : "  float dbgv = -1.0f;\n");
+    if (any_branch && c->flat_stacks)
+        sp(&s, "  uint pc = 8u; uint ssy_n = 0u, pbk_n = 0u, pcnt_n = 0u; uvec4 ssy_a, ssy_b, pbk_a, pbk_b, pcnt_a, pcnt_b;\n");
     if (any_branch) {
-        sp(&s, "  uint pc = 8u; uint ssy[16]; uint ssy_n = 0u; uint pbk[16]; uint pbk_n = 0u; uint pcnt[16]; uint pcnt_n = 0u;\n");
+        if (!c->flat_stacks) sp(&s, "  uint pc = 8u; uint ssy[16]; uint ssy_n = 0u; uint pbk[16]; uint pbk_n = 0u; uint pcnt[16]; uint pcnt_n = 0u;\n");
         sp(&s, "  bool exit_now = false;\n");
         sp(&s, "  for (uint guard = 0u; guard < 100000u; guard++) {\n  switch (pc) {\n");
         sp(&s, "%s", body.buf ? body.buf : "");
@@ -2804,6 +2871,7 @@ ShaderInfo *maxwell_translate(const uint8_t *blob, size_t max_size, int stage, c
     // collect branch targets (labels)
     uint8_t *label = calloc(end + 4, 1);
     label[1] = 1;
+    int npush[3] = {0};  // (SSY, PBK, PCNT)
     bool any_branch = false, flow_seen = false;  // (and the geometry shader's emits: all unconditional, before any flow?)
     bool brx = false;
     for (size_t i = 0; i < end; i++) {
@@ -2818,6 +2886,8 @@ ShaderInfo *maxwell_translate(const uint8_t *blob, size_t max_size, int stage, c
             int64_t t = norm_target((int64_t)pc + 8 + sbits(w, 20, 24));
             if (t >= 0 && (size_t)(t / 8) < end) label[t / 8] = 1;
             any_branch = true;
+            int k = (int)((w >> 52) & 0xF) - 9;
+            if (k >= 0 && k < 3) npush[k]++;
         }
         if ((w & 0xfff0000000000000ull) == 0xe250000000000000ull) any_branch = brx = true;  // (its targets: below)
         if ((w & 0xfff8000000000000ull) == 0xf0f8000000000000ull || (w & 0xfff0000000000000ull) == 0xe340000000000000ull ||
@@ -2838,6 +2908,7 @@ ShaderInfo *maxwell_translate(const uint8_t *blob, size_t max_size, int stage, c
     static int annotate = -1;
     if (annotate < 0) annotate = getenv("LARECOMP_SAVE_MSL") != NULL;
     c->branchy = any_branch;
+    c->flat_stacks = c->glsl && maxwell_flat_stacks && npush[0] <= 8 && npush[1] <= 8 && npush[2] <= 8;
     for (size_t i = 0; i < end && !c->fail; i++) {
         if (i % 4 == 0) continue;
         uint32_t pc = (uint32_t)(i * 8);
