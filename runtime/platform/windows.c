@@ -270,7 +270,7 @@ void plat_thread_perf_core(int role) {
 }
 
 // ---- process
-// Release builds are GUI-subsystem executables (no console window): stdout / stderr go to reprimed.log next to the
+// The program is a GUI-subsystem executable (no console window; make CONSOLE=1: one): stdout / stderr go to reprimed.log next to the
 // exe, and a fatal error shows a message box (plat_fatal_notice) instead of vanishing. Processes started by this one
 // (the start screen re-executing itself for the game) append to the same log.
 // Started from RecompLauncher it writes the log too, although the launcher hands it a file for what it prints
