@@ -8,6 +8,8 @@
 // point for a replacement. A file of that name anywhere under mods/ (in folders of any names) is drawn instead:
 //   PNG, any size (the mipmaps are made here);
 //   DDS, BC1 / BC2 / BC3 / BC4 / BC5 / BC7 or RGBA8, with its own mipmaps - the small, fast choice for big packs.
+// The mods page's mods (runtime/modstore.c) may have textures too: theirs are used while the mod is on, whatever "Texture
+// mods" says, and before any other file for the same texture.
 // Larger than the original is fine (4K over 2K: the game samples by coordinates, it just gets more detail). Loaded in
 // the background (texmods_request): the game's own texture shows until the replacement is ready. textures.c puts
 // the replacement in place of the texture's image (texmod_poll); color textures are read in the color space the
@@ -54,6 +56,8 @@ typedef struct { uint64_t key; char *path; uint32_t asked; uint64_t last_ns; } M
 static ModFile *g_tab;  // open addressing, g_cap slots
 static size_t g_cap, g_n;
 static bool g_init;
+static pthread_mutex_t g_tab_lock = PTHREAD_MUTEX_INITIALIZER;  // (the renderer asks, the game's start scans again)
+int store_textures(const char *folder);  // runtime/modstore.c
 
 static void tab_put(uint64_t key, const char *path) {
     if ((g_n + 1) * 2 > g_cap) {
@@ -93,7 +97,7 @@ static ModFile *tab_find(uint64_t key) {
 // ride) comes back after a longer gap than that and starts a new count; one made each frame never has such a gap.
 #define MAX_ASKS 8
 #define ASK_GAP_NS 3000000000ull
-static const char *tab_get(uint64_t key) {
+static const char *tab_get(uint64_t key) {  // (g_tab_lock held)
     ModFile *f = tab_find(key);
     if (!f) return NULL;
     uint64_t now = SDL_GetTicksNS();
@@ -105,6 +109,17 @@ static const char *tab_get(uint64_t key) {
 static bool is_dir(const char *p) {
     struct stat st;
     return stat(p, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+bool texmods_name(const char *file, uint64_t *key) {
+    unsigned w, h;
+    unsigned long long k;
+    char ext[8] = "";
+    if (sscanf(file, "tex_%ux%u_%16llx.%7s", &w, &h, &k, ext) != 4) return false;
+    for (char *c = ext; *c; c++) *c = (char)(*c | 0x20);
+    if (strcmp(ext, "png") && strcmp(ext, "dds")) return false;
+    if (key) *key = k ? k : 1;
+    return true;
 }
 
 static void scan(const char *dir, int depth) {
@@ -119,33 +134,67 @@ static void scan(const char *dir, int depth) {
             if (depth < 8) scan(path, depth + 1);
             continue;
         }
-        unsigned w, h;
-        unsigned long long key;
-        char ext[8] = "";
-        if (sscanf(e->d_name, "tex_%ux%u_%16llx.%7s", &w, &h, &key, ext) != 4) continue;
-        for (char *c = ext; *c; c++) *c = (char)(*c | 0x20);
-        if (strcmp(ext, "png") && strcmp(ext, "dds")) continue;
-        tab_put(key ? key : 1, path);
+        uint64_t key;
+        if (texmods_name(e->d_name, &key)) tab_put(key, path);
     }
     closedir(d);
+}
+
+// What's in mods/ itself, in name order: the mods page's mods that are on, then - "Texture mods" on - all the others
+typedef struct { char name[256]; int store; } Top;
+static int by_name(const void *a, const void *b) { return strcmp(((const Top *)a)->name, ((const Top *)b)->name); }
+static void scan_all(void) {  // (g_tab_lock held)
+    for (size_t i = 0; i < g_cap; i++) free(g_tab[i].path);
+    free(g_tab);
+    g_tab = NULL, g_cap = g_n = 0;
+    Top *top = NULL;
+    size_t n = 0, cap = 0;
+    DIR *d = opendir(MODS_DIR);
+    for (struct dirent *e; d && (e = readdir(d));) {
+        if (e->d_name[0] == '.') continue;
+        if (n == cap) top = realloc(top, (cap = cap ? cap * 2 : 64) * sizeof *top);
+        snprintf(top[n].name, sizeof top[n].name, "%s", e->d_name);
+        n++;
+    }
+    if (d) closedir(d);
+    if (n) qsort(top, n, sizeof *top, by_name);
+    for (int pass = 0; pass < 2; pass++)
+        for (size_t i = 0; i < n; i++) {
+            char path[1024];
+            snprintf(path, sizeof path, "%s/%s", MODS_DIR, top[i].name);
+            bool dir = is_dir(path);
+            if (!pass) top[i].store = dir ? store_textures(top[i].name) : -1;
+            if (pass ? top[i].store >= 0 || !g_settings.texture_mods : top[i].store != 1) continue;
+            uint64_t key;
+            if (dir) scan(path, 1);
+            else if (texmods_name(top[i].name, &key)) tab_put(key, path);
+        }
+    free(top);
+    LOG("[mods] %zu replacement texture%s in %s/%s\n", g_n, g_n == 1 ? "" : "s", MODS_DIR,
+        g_settings.texture_mods ? "" : " (texture mods off: only the mods page's)");
 }
 
 void texmods_init(void) {
     if (g_init) return;
     g_init = true;
     mkdir(MODS_DIR, 0755);  // (there to put mods in)
-    if (!g_settings.texture_mods) {
-        LOG("[mods] texture mods off\n");
-        return;
-    }
-    scan(MODS_DIR, 0);
-    LOG("[mods] %zu replacement texture%s in %s/\n", g_n, g_n == 1 ? "" : "s", MODS_DIR);
+    texmods_rescan();
+}
+void texmods_rescan(void) {
+    pthread_mutex_lock(&g_tab_lock);
+    scan_all();
+    pthread_mutex_unlock(&g_tab_lock);
 }
 
 bool texmods_active(void) { return g_n || g_settings.dump_textures; }
 int texmods_count(void) { return (int)g_n; }
 const char *texmods_folder(void) { return MODS_DIR; }
-bool texmods_has(uint64_t key) { return tab_get(key) != NULL; }
+bool texmods_has(uint64_t key) {
+    pthread_mutex_lock(&g_tab_lock);
+    bool has = tab_get(key) != NULL;
+    pthread_mutex_unlock(&g_tab_lock);
+    return has;
+}
 
 // ---- loading (one thread, in the background)
 typedef struct Job { ModImage *m; char *path; struct Job *next; } Job;
@@ -293,14 +342,17 @@ static void *loader(void *arg) {
 }
 
 ModImage *texmods_request(uint64_t key) {
-    const char *path = tab_get(key);
+    pthread_mutex_lock(&g_tab_lock);
+    const char *found = tab_get(key);
+    char *path = found ? strdup(found) : NULL;
+    bool last = found && ++tab_find(key)->asked == MAX_ASKS;
+    pthread_mutex_unlock(&g_tab_lock);
     if (!path) return NULL;
-    if (++tab_find(key)->asked == MAX_ASKS)
-        LOG("[mods] %s: the game keeps making this texture anew - it stays the game's while it does\n", path);
+    if (last) LOG("[mods] %s: the game keeps making this texture anew - it stays the game's while it does\n", path);
     ModImage *m = calloc(1, sizeof *m);
     m->key = key;
     Job *j = malloc(sizeof *j);
-    j->m = m, j->path = strdup(path), j->next = NULL;
+    j->m = m, j->path = path, j->next = NULL;
     pthread_mutex_lock(&q_lock);
     static bool started;
     if (!started) {

@@ -18,7 +18,9 @@ typedef struct ModImage {
 
 void texmods_init(void);       // at start: the mods folder's files (Video tab "Texture mods" on)
 bool texmods_active(void);     // replacements found (or dumping): the upload path asks about textures
+void texmods_rescan(void);     // ... again, as the game starts (none of its textures are there yet)
 int texmods_count(void);       // replacement files found
+bool texmods_name(const char *file, uint64_t *key);  // a replacement's file name (key: may be NULL)
 const char *texmods_folder(void);
 // The name of a texture: its full-size level as the game stores it, its size and format
 uint64_t texmods_key(const uint8_t *level0, uint64_t n, uint32_t w, uint32_t h, uint32_t format);

@@ -271,6 +271,7 @@ void settings_load(void) {
         else if (!strcmp(key, "mods_format")) g_settings.mods_format = atoi(val);
         else if (!strcmp(key, "mods_order")) snprintf(g_settings.mods_order, sizeof g_settings.mods_order, "%s", val);
         else if (!strcmp(key, "mods_disabled")) snprintf(g_settings.mods_disabled, sizeof g_settings.mods_disabled, "%s", val);
+        else if (!strcmp(key, "store_mods_off")) snprintf(g_settings.store_mods_off, sizeof g_settings.store_mods_off, "%s", val);
         else if (!strcmp(key, "cheats_on")) snprintf(g_settings.cheats_on, sizeof g_settings.cheats_on, "%s", val);
         else if (!strcmp(key, "hdr")) g_settings.hdr = atoi(val) != 0;
         else if (!strcmp(key, "hdr_peak_nits")) g_settings.hdr_peak = atoi(val);
@@ -472,6 +473,7 @@ static void write_settings(void *o) {
     put(o, "mods_format = %d\n", g_settings.mods_format);
     if (g_settings.mods_order[0]) put(o, "mods_order = %s\n", g_settings.mods_order);
     if (g_settings.mods_disabled[0]) put(o, "mods_disabled = %s\n", g_settings.mods_disabled);
+    if (g_settings.store_mods_off[0]) put(o, "store_mods_off = %s\n", g_settings.store_mods_off);
     if (g_settings.cheats_on[0]) put(o, "cheats_on = %s\n", g_settings.cheats_on);
     put(o, "hdr = %d\nhdr_peak_nits = %d\nhdr_paper_white_nits = %d\nhdr_wide_color = %d\nhdr_hud_brightness = %d\n",
         g_settings.hdr, g_settings.hdr_peak, g_settings.hdr_paper, g_settings.hdr_wide, g_settings.hdr_hud);

@@ -1286,8 +1286,8 @@ static void tab_mods(void) {
     {   // (runtime/nvn/vulkan/texmods.c)
         char d[1100];
         snprintf(d, sizeof d,
-                 "Draws image files from the mods folder in place of the game's own textures: texture packs made for "
-                 "Metroid Prime Remastered. Each file is named after the texture it replaces, the way Dump textures "
+                 "Draws image files that you put into the mods folder in place of the game's own textures: texture packs "
+                 "made for Metroid Prime Remastered. (The mods above have switches of their own.) Each file is named after the texture it replaces, the way Dump textures "
                  "names them (tex_<size>_<name>), in any folders under mods. PNG, or DDS (BC1 to BC7: smaller and "
                  "faster for big packs); bigger than the original is fine. Packs for the GameCube or Wii game "
                  "(Dolphin's) don't fit Remastered's models.\n\nFrom the next start. Found: %d replacement texture%s.",
