@@ -392,10 +392,14 @@ GEN_PY  ?= py -3.12
 GEN_VPY := build/gen-venv/Scripts/python.exe
 endif
 
+# (the packages are part of the marker's name: a venv made for an older list gets the new ones too)
+GEN_PKGS := capstone==5.0.9 unicorn==2.1.4 lz4==4.4.5 pyinstaller==6.22.3 numpy==2.6.0 zstandard==0.26.0
+GEN_VOK  := build/gen-venv/.ok-$(shell echo '$(GEN_PKGS)' | (shasum -a 256 2>/dev/null || sha256sum) | cut -c1-8)
+
 COSTUME_LIB := $(if $(filter windows,$(PLATFORM)),costumes.dll,$(if $(filter macos,$(PLATFORM)),libcostumes.dylib,libcostumes.so))
 # The game code generator, the same way (tools/primegen.spec): build/helper/primegen/, shipped as primegen/ next to the exe or
 # in Contents/Resources. The start screen's setup runs it on the player's own game files (runtime/gamebuild.c).
-gen-helper: build/gen-venv/.ok build/helper/$(COSTUME_LIB)
+gen-helper: $(GEN_VOK) build/helper/$(COSTUME_LIB)
 	$(if $(filter windows,$(PLATFORM)),USERPROFILE="$$(cygpath -w ~ 2>/dev/null || echo $$HOME)") \
 	$(GEN_VPY) -m PyInstaller --noconfirm --clean --log-level WARN --distpath build/helper --workpath build/pyinstaller \
 	    tools/primegen.spec
@@ -405,12 +409,12 @@ gen-helper: build/gen-venv/.ok build/helper/$(COSTUME_LIB)
 # (the costume converter's slow parts, packed into the helper: tools/costumes/native.c)
 build/helper/$(COSTUME_LIB): tools/costumes/native.c runtime/nvn/astc.c runtime/nvn/astc.h
 	@mkdir -p $(@D)
-	$(CC) -O2 -shared $(if $(filter windows,$(PLATFORM)),-static,-fPIC) -o $@ tools/costumes/native.c
+	$(CC) -O2 -shared $(if $(filter macos,$(PLATFORM)),-mmacosx-version-min=$(APP_MIN)) \
+	    $(if $(filter windows,$(PLATFORM)),-static,-fPIC) -o $@ tools/costumes/native.c
 
-build/gen-venv/.ok:
+$(GEN_VOK):
 	$(GEN_PY) -m venv build/gen-venv
-	$(GEN_VPY) -m pip install -q capstone==5.0.9 unicorn==2.1.4 lz4==4.4.5 pyinstaller==6.22.3 \
-	    numpy==2.6.0 zstandard==0.26.0
+	$(GEN_VPY) -m pip install -q $(GEN_PKGS)
 	touch $@
 
 # Linux: build/dist/PrimeRecomp-<version>-linux-<arch>.AppImage, built in Ubuntu 22.04 containers (podman) with SDL3, LGPL
