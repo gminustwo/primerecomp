@@ -22,9 +22,7 @@
 static mach_timebase_info_data_t tb;
 
 void plat_init(void) {
-    char dir[900];
-    rt_default_root(dir, sizeof dir);
-    posix_log_to_file(dir);
+    posix_log_to_file();
 }
 
 bool plat_reserve_guest(uint64_t lo, uint64_t hi) {

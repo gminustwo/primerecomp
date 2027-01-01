@@ -2473,7 +2473,7 @@ extern "C" void launcher_run(const char *root) {
                 if (!src.empty()) (src_pkg ? pkg_d : src_d) += "\n\nChosen: " + src;
                 // the step that's running / its result, under the rows and in the Set up row's explanation
                 const std::string &job_line = job;
-                std::string ex_d = "Copies the game files Reprimed needs and recompiles the game from them. This only "
+                std::string ex_d = "Copies the game files Reprimed needs and builds the game from them. This only "
                                    "needs to be done once and may take a while. Your own files aren't changed.";
                 if (src.empty() && !g_earlier.empty())
                     ex_d = "Uses the game files of your earlier copy of Reprimed, in " + g_earlier + " (that copy stays "
@@ -2482,7 +2482,7 @@ extern "C" void launcher_run(const char *root) {
                     ex_d = "Choose your game files folder above first: some of the game's files are missing from "
                            "Reprimed's copy.";
                 else if (src.empty() && check_copied_files(g_root).empty())
-                    ex_d = "Recompiles the game for this version of Reprimed. Your game files and saves stay as they are.";
+                    ex_d = "Builds the game again for this version of Reprimed. Your game files and saves stay as they are.";
                 if (!job.empty()) ex_d += "\n\n" + job + (job_hint.empty() ? "" : ".\n" + job_hint);
 
                 // the controller's cursor starts on the first row (not the X), a few frames while the window lays out
@@ -2509,7 +2509,7 @@ extern "C" void launcher_run(const char *root) {
                     opt_section("Set up");
                     if (busy) opt_disable_next();
                     if (opt_toggle("Use all processor cores", &g_settings.setup_all_cores, true,
-                                   "Recompiles on every core of your processor, so setup finishes sooner.\n\nTurn it off "
+                                   "Builds on every core of your processor, so setup finishes sooner.\n\nTurn it off "
                                    "if setup fails, or your PC freezes or restarts during it: half the cores, slower but "
                                    "easier on the processor."))
                         settings_save();
@@ -2580,7 +2580,7 @@ extern "C" void launcher_run(const char *root) {
                     // (while the game code is built: what's happening, on whose files - runtime/gamebuild.c)
                     bool recompiling = g_build_frac >= 0;
                     int kind = test_busy ? SETUP_NEW : (int)g_setup_kind;
-                    const char *title = recompiling ? (kind == SETUP_NEW ? "Recompiling the game" : "Updating the game")
+                    const char *title = recompiling ? (kind == SETUP_NEW ? "Building the game" : "Updating the game")
                                         : kind == SETUP_EARLIER ? "Bringing over your game files" : "Setting up the game files";
                     const char *notes[] = {
                         !recompiling ? "From your earlier copy of Reprimed, which stays as it is."

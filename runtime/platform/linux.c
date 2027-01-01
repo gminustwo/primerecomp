@@ -240,7 +240,7 @@ void plat_init(void) {
     const char *ext = SDL_GetAndroidExternalStoragePath();
     if (ext && *ext) {
         setenv("LARECOMP_DATA_ROOT", ext, 0);
-        posix_log_to_file(getenv("LARECOMP_DATA_ROOT"));
+        posix_log_to_file();
     }
     return;
 #endif
@@ -264,9 +264,7 @@ void plat_init(void) {
     }
     // (else, the AppImage being read-only: $XDG_DATA_HOME/reprimed, ~/.local/share/reprimed by default -
     // runtime/paths.c)
-    char dir[900];
-    rt_default_root(dir, sizeof dir);
-    posix_log_to_file(dir);
+    posix_log_to_file();
     require_cpu();
 }
 

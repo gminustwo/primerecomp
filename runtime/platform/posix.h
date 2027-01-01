@@ -3,4 +3,4 @@
 
 // stdout / stderr into reprimed.log when started without a terminal; data_dir: this OS's default data folder
 // (runtime/paths.c picks the same one)
-void posix_log_to_file(const char *data_dir);
+void posix_log_to_file(void);
