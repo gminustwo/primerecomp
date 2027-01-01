@@ -9,9 +9,11 @@
 // dispatch, no game-code change):
 // - the pointer moved onto an item it can select (CanBeSelected, ShouldProcessInput): selected the way the game moves
 //   its own selection (the item's +0x150 set to itself, CUIWidgetGOC::ProcessDeferredSelection from the one selected
-//   now, CUIMenuGOC::FindSelectedWidget) - the highlight and its sound, as with the d-pad;
+//   now) - the highlight and its sound, as with the d-pad;
 // - a left click on an item: selected first if it isn't, then an A press (runtime/hle/input.c) once it is - the game's
-//   own confirm, so what A does there happens (a click elsewhere does nothing).
+//   own confirm, so what A does there happens (a click elsewhere does nothing);
+// - from the click until the game has taken it, and while an item is pressed, the pointer selects nothing: with the keys
+//   the selection can't move then either, and the save slots start the one selected last.
 // Only while the game isn't in play, the mouse isn't captured and the pointer is shown (input_menu_pointer). The pause
 // screen's pages (inventory, Log Book, Options) are the older kind, with mouse support of their own at the end of this
 // file; the map goes by the keys and the controller.
@@ -34,8 +36,7 @@ extern void vk_menu_rect(float r[4]);  // runtime/nvn/vulkan/device.c
 #define GUEST_PTR_OK(p) ((p) >= GUEST_LO && (p) < GUEST_HI && !((p) & 7))
 
 static GuestFn g_before_think;
-static uint64_t fn_component, fn_widget_cast, fn_button_cast, fn_can_select, fn_should_input, fn_find_selected,
-    fn_deferred;
+static uint64_t fn_component, fn_widget_cast, fn_button_cast, fn_can_select, fn_should_input, fn_deferred;
 static int g_log = -1;
 
 static uint64_t call(Cpu *c, uint64_t fn, uint64_t a0, uint64_t a1, uint64_t a2) {
@@ -57,6 +58,9 @@ static bool pointer_ui(float px, float py, float *ux, float *uy) {
     return true;
 }
 
+// An item's state (+0x80, NUIWidgetGOC::EUIWidgetState)
+enum { ITEM_PRESSED = 2, ITEM_RELEASED = 3, ITEM_SELECTED = 4 };
+
 // The menu's item under the pointer (0: none), of those the player could move to now. Each item's touch centre
 // (CUIButtonGOC::IsTouching's circle: its entity's +0x40 -> +0x3c, +0x40) is where it sits - the left of a title menu
 // row, the middle of a save slot -, and the buttons' own touch boxes aren't kept up to date, so an item's area is made
@@ -72,7 +76,7 @@ static uint64_t item_at(Cpu *c, uint64_t menu, uint64_t mgr, float ux, float uy)
     for (int i = 0; i < n; i++) {
         uint64_t w = call(c, fn_widget_cast, call(c, fn_component, mgr + 0x30, LD32(ids + 4 * i), 0), 0, 0);
         if (!GUEST_PTR_OK(w)) continue;
-        bool selected = LD32(w + 0x80) == 4;
+        bool selected = LD32(w + 0x80) == ITEM_SELECTED;
         if (!selected && !(call(c, fn_can_select, w, 0, 0) & 1)) continue;
         if (!(call(c, fn_should_input, w, 0, 0) & 1)) continue;
         uint64_t btn = call(c, fn_button_cast, call(c, fn_component, mgr + 0x30, LD32(w + 0x90), 0), 0, 0);
@@ -83,7 +87,7 @@ static uint64_t item_at(Cpu *c, uint64_t menu, uint64_t mgr, float ux, float uy)
         memcpy(&x, (const void *)(uintptr_t)(tf + 0x3c), 4), memcpy(&y, (const void *)(uintptr_t)(tf + 0x40), 4);
         if (!isfinite(x) || !isfinite(y) || fabsf(x) > 100 || fabsf(y) > 100) continue;
         it[m++] = (Item){w, x, y};
-        if (g_log > 2) LOG("[menumouse] item %llx at %.3f %.3f\n", (unsigned long long)w, x, y);
+        if (g_log > 1) LOG("[menumouse] item %llx at %.3f %.3f, state %d\n", (unsigned long long)w, x, y, (int)LD32(w + 0x80));
     }
     uint64_t best = 0;
     float best_d = 1e9f;
@@ -101,16 +105,38 @@ static uint64_t item_at(Cpu *c, uint64_t menu, uint64_t mgr, float ux, float uy)
     return best;
 }
 
-static void select_item(Cpu *c, uint64_t menu, uint64_t mgr, uint64_t w) {
-    uint32_t now = (uint32_t)call(c, fn_find_selected, menu, mgr, 0);
+// The menu's selected item (its id, as select_item wants it; the game's invalid one if there's none), and whether one is
+// being pressed. (Not CUIMenuGOC::FindSelectedWidget: it goes from item to item by their Down and Right links from the
+// menu's first one, and doesn't find the save slots' selected one. That one then stayed selected next to the slot under
+// the pointer: going back to it changed nothing for the game, and a click on it started the other slot, a new game if that
+// was empty - issue #214, 2026-12-31.)
+static uint32_t selected_item(Cpu *c, uint64_t menu, uint64_t mgr, bool *pressed) {
+    int n = (int)LD32(menu + 0xc0);
+    uint64_t ids = LD64(menu + 0xc8);
+    uint32_t sel = 0xFFFFFFFFu;
+    *pressed = false;
+    if (n <= 0 || n > 256 || !GUEST_PTR_OK(ids & ~7ull)) return sel;
+    for (int i = 0; i < n; i++) {
+        uint64_t w = call(c, fn_widget_cast, call(c, fn_component, mgr + 0x30, LD32(ids + 4 * i), 0), 0, 0);
+        if (!GUEST_PTR_OK(w)) continue;
+        int state = (int)LD32(w + 0x80);
+        if (state == ITEM_SELECTED && sel == 0xFFFFFFFFu) sel = LD32(w + 0x18);
+        if (state == ITEM_PRESSED || state == ITEM_RELEASED) *pressed = true;
+    }
+    return sel;
+}
+
+static void select_item(Cpu *c, uint64_t mgr, uint64_t w, uint32_t now) {
     ST32(w + 0x150, LD32(w + 0x18));
     call(c, fn_deferred, w, mgr, now);
 }
 
 static void rt_before_think(Cpu *c) {
     static uint32_t seen_moves, seen_clicks;
-    static uint64_t pending;  // an item clicked before it was selected: chosen once it is
-    static int pending_frames;
+    static uint64_t pending;  // the item clicked: chosen once it's selected, and nothing else selected until the game has
+    static int pending_frames;  // taken that (or this many frames have passed)
+    static uint64_t pending_menu;
+    static bool pending_a;  // (A was pressed for it)
     uint64_t menu = c->x[0], mgr = c->x[1];
     static int first;
     if (g_log > 1 && !first++) LOG("[menumouse] BeforeThink reached (menu %llx)\n", (unsigned long long)menu);
@@ -124,25 +150,33 @@ static void rt_before_think(Cpu *c) {
     if (on && GUEST_PTR_OK(menu) && GUEST_PTR_OK(mgr) && LD8(menu + 0xd5) && (moved || clicked || pending)) {
         Cpu *saved = malloc(sizeof *saved);
         *saved = *c;
-        float ux, uy;
+        float ux = 0, uy = 0;
+        bool pressed;
+        uint32_t now = selected_item(c, menu, mgr, &pressed);
         uint64_t w = pointer_ui(px, py, &ux, &uy) ? item_at(c, menu, mgr, ux, uy) : 0;
         if (g_log > 1) LOG("[menumouse] at %.3f %.3f -> ui %.3f %.3f: item %llx\n", px, py, ux, uy, (unsigned long long)w);
-        if (pending && --pending_frames <= 0) pending = 0;
-        if (pending && w == pending && LD32(w + 0x80) == 4) {
-            if (g_log) LOG("[menumouse] %llx chosen\n", (unsigned long long)w);
-            input_menu_press_a(), pending = 0;
-        }
-        if (w && (moved || clicked) && LD32(w + 0x80) != 4) {
-            if (g_log) LOG("[menumouse] menu %llx: %llx selected (pointer %.3f %.3f)\n", (unsigned long long)menu,
-                           (unsigned long long)w, ux, uy);
-            select_item(c, menu, mgr, w);
-        }
-        if (clicked && w) {
-            if (LD32(w + 0x80) == 4) {
-                if (g_log) LOG("[menumouse] %llx clicked: chosen\n", (unsigned long long)w);
-                input_menu_press_a(), pending = 0;
-            } else {
-                pending = w, pending_frames = 30;
+        if (pending && pending_menu != menu) pending = 0;  // (another menu has come up)
+        if (pressed) {
+            if (g_log && (moved || clicked)) LOG("[menumouse] an item is being pressed: the pointer selects nothing\n");
+            pending = 0;
+        } else if (pending) {
+            if (!pending_a && LD32(pending + 0x80) == ITEM_SELECTED) {
+                if (g_log) LOG("[menumouse] %llx chosen\n", (unsigned long long)pending);
+                input_menu_press_a(), pending_a = true, pending_frames = 30;
+            } else if (--pending_frames <= 0) pending = 0;
+        } else if (w && (moved || clicked)) {
+            bool selected = LD32(w + 0x80) == ITEM_SELECTED;
+            if (!selected) {
+                if (g_log) LOG("[menumouse] menu %llx: %llx selected (pointer %.3f %.3f)\n", (unsigned long long)menu,
+                               (unsigned long long)w, ux, uy);
+                select_item(c, mgr, w, now);
+            }
+            if (clicked) {
+                pending = w, pending_menu = menu, pending_a = selected, pending_frames = 30;
+                if (selected) {
+                    if (g_log) LOG("[menumouse] %llx clicked: chosen\n", (unsigned long long)w);
+                    input_menu_press_a();
+                }
             }
         }
         if (g_log && clicked && !w) LOG("[menumouse] click on nothing (pointer %.3f %.3f)\n", px, py);
@@ -326,7 +360,6 @@ void menumouse_hooks_init(void) {  // (game.c game_hooks_init, each boot)
     fn_button_cast = guest_sym("_ZN12CUIButtonGOC9CastToPtrEP20CGameObjectComponent");
     fn_can_select = guest_sym("_ZNK12CUIWidgetGOC13CanBeSelectedEv");
     fn_should_input = guest_sym("_ZNK12CUIWidgetGOC18ShouldProcessInputEv");
-    fn_find_selected = guest_sym("_ZN10CUIMenuGOC18FindSelectedWidgetER13CStateManager");
     fn_deferred = guest_sym("_ZN12CUIWidgetGOC24ProcessDeferredSelectionER13CStateManager15CValueVersionIdIjjtLj16ELj16EE");
     uint64_t bt = guest_sym("_ZN10CUIMenuGOC11BeforeThinkER13CStateManagerf");
     static bool hooked;
