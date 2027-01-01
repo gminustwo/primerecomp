@@ -46,6 +46,7 @@ typedef struct {
     void *mv_image, *mv_view;        uint32_t mv_format;
     void *out_image, *out_view;      uint32_t out_format, out_w, out_h;
     float jitter_x, jitter_y;
+    float fov_y;          // the camera's field of view up and down, in radians (0: not known)
     bool depth_inverted;  // reverse-Z: 1 at the camera, 0 far away
     bool reset;           // history is invalid (first frame, a size change, a cut)
 } DlssEval;

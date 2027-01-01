@@ -2172,7 +2172,11 @@ extern "C" void launcher_run(const char *root) {
         menu_apply_window_requests(win);  // (the Display tab's Fullscreen)
         if (status.empty() && page == MAIN && !wait_shaders)
             costumes_own_picture();  // (hers as the game has her: once)
-        vk_preload_start();  // (on from the start, or just turned on in Settings: starts now, once)
+        // (on from the start, or just turned on in Settings: starts now, once. Not before the game files are all there:
+        // the shipped shader list is looked up in them. Until v1.0.0 it ran at the program's start alone, so in the
+        // session that had just set the game up nothing was pre-loaded, and a shader that took the driver 6 s stopped
+        // the game for as long - issue #222)
+        if (status.empty()) vk_preload_start();
         if (g_files_deleted) {  // (Settings > Prelaunch deleted them)
             g_files_deleted = false;
             status = check_game_files(g_root);

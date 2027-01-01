@@ -52,7 +52,6 @@ enum { STEREO_OFF, STEREO_HALF, STEREO_FULL };  // (g_settings.stereo)
 #define STEREO_DEPTH_MAX 200
 #define STEREO_SCREEN_MIN 1.0f
 #define STEREO_SCREEN_MAX 10.0f
-enum { SCAN_INSTANT = 100 };  // (g_settings.scan_speed: 1 the game's own, 2, 4 or this)
 enum { N_HINT_WAITS = 33 };
 extern const int g_hint_waits[N_HINT_WAITS];
 int settings_hint_wait_index(int seconds);  // the offered wait nearest to it
@@ -154,7 +153,8 @@ typedef struct {
     bool original_doors; // game's doors: from the game's next start (runtime/costumes.c)
     bool scan_dash;      // (a mod) dashing off a scan target, as the GameCube's first version let you (discussion #174;
                          // runtime/hle/cheats.c scan_dash_frame)
-    int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (SCAN_INSTANT: at once;
+    bool instant_scan;   // (a mod) a scan is done at once and shown at once (discussion #224; runtime/hle/cheats.c)
+    int scan_speed;      // Gameplay: how fast the Scan Visor scans, times the game's own (1, 2 or 4;
                          // discussion #170; runtime/hle/cheats.c scan_frame)
     int suit_style;      // SUIT_*: Samus' suit's colors (runtime/nvn/vulkan/suitmods.c)
     int suit_helmet, suit_armor, suit_body;  // SUIT_CUSTOM: g_suit_colors indices for the helmet, the armor (chest,

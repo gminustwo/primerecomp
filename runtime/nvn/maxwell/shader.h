@@ -55,7 +55,8 @@ typedef struct {
                             // into the 16:9 middle); bit 2: the same up and down (a window taller than 16:9), clip y
                             // and rscale[0].y; bit 3: spread up and down there - what's past 0.33 of the box's half height
                             // moves out to the window's top or bottom as it is, what's between is drawn out to follow
-                            // (the HUD's frame, the helmet's). (In the padding after flip_y: keys without it hash as before -
+                            // (the HUD's frame, the helmet's); bit 4: clip x and y times rscale[0].xy (the arm
+                            // cannon at a field of view wider than the view's). (In the padding after flip_y: keys without it hash as before -
                             // shader caches stay valid.)
     uint8_t gs_follows;     // vertex, GLSL: a geometry shader takes the outputs (it does the clip space epilogue)
     uint32_t vs_out_mask;   // fragment: varyings the vertex shader provides (geometry: its inputs; fragment after a

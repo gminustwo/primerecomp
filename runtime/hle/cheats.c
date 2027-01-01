@@ -105,11 +105,22 @@ static void rt_frontend_think(Cpu *c) {  // CFrontEndManagerGOC::Think(this, CSt
     *c = saved;
 }
 
+static GuestFn g_scan_start, g_scan_update;
+static void rt_scan_start(Cpu *c);
+static void rt_scan_update(Cpu *c);
+
 void cheats_hooks_init(void) {  // (each boot, from game_hooks_init)
     uint64_t t = guest_sym("_ZN19CFrontEndManagerGOC5ThinkER13CStateManagerf");
     static bool thooked;
     g_frontend_think = dispatch_lookup(t);
     if (g_frontend_think && !thooked) hle_override(t, rt_frontend_think, "CFrontEndManagerGOC::Think"), thooked = true;
+    uint64_t s = guest_sym("_ZN15CScanDisplayMP19StartScanE15CValueVersionIdIjjtLj16ELj16EERK23CScannableObjectInfoMP1P12CGuiTextPaneS6_"
+                           "P10CGuiWidgetS8_S8_S8_f");
+    uint64_t u = guest_sym("_ZN15CScanDisplayMP16UpdateEff");
+    static bool shooked;
+    g_scan_start = dispatch_lookup(s), g_scan_update = dispatch_lookup(u);
+    if (g_scan_start && g_scan_update && !shooked)
+        hle_override(s, rt_scan_start, "CScanDisplayMP1::StartScan"), hle_override(u, rt_scan_update, "CScanDisplayMP1::Update"), shooked = true;
 }
 
 // ---- Hint timer
@@ -512,12 +523,30 @@ static void scan_frame(void) {
         else if (st == 1) LOG("[scan] scanned %.3f s, %.3f of it, %.3f s since it began\n", t[0], t[1], t[2]);
         was = st;
     }
-    if (g_settings.scan_speed == 1 || !GUEST_PTR_OK(pl) || LD32(pl + 0x584) != 1) { seen = 0, target = 0; return; }
+    if ((g_settings.scan_speed == 1 && !g_settings.instant_scan) || !GUEST_PTR_OK(pl) || LD32(pl + 0x584) != 1) { seen = 0, target = 0; return; }
     float *scanned = (float *)(uintptr_t)(pl + 0x588), since = *(const float *)(uintptr_t)(pl + 0x590);
     if (LD32(pl + 0x594) != target || since < seen) seen = 0, target = LD32(pl + 0x594);  // (another scan)
-    if (g_settings.scan_speed == SCAN_INSTANT) *scanned = 1000;
+    if (g_settings.instant_scan) *scanned = 1000;
     else if (since > seen) *scanned += (since - seen) * (float)(g_settings.scan_speed - 1);
     seen = since;
+}
+
+// ---- Instant scanning (a mod: runtime/modstore.c, g_settings.instant_scan; discussion #224)
+// The scan itself: scan_frame. What it shows is CScanDisplayMP1's: StartScan opens it with the time the object has been
+// scanned for (s0) - at least all it takes, and the game shows it as it does something scanned before: the text there
+// at once instead of typed out, the pictures without the lights that look for their places first, no "added to the Log
+// Book" to press a button at. Update then fades it in over half a second (+0x248, up by twice the tick): in full from
+// the start here. It still fades out as the game has it. (+0x20: 1 scanning, 2 that notice, 3 the text)
+static GuestFn g_scan_start, g_scan_update;
+static void rt_scan_start(Cpu *c) {
+    const float all = 1e6f;
+    if (g_settings.instant_scan) memcpy(&c->v[0], &all, sizeof all);
+    g_scan_start(c);
+}
+static void rt_scan_update(Cpu *c) {
+    uint64_t d = c->x[0];
+    if (g_settings.instant_scan && LD32(d + 0x20) - 1 < 3) *(float *)(uintptr_t)(d + 0x248) = 1;
+    g_scan_update(c);
 }
 
 // ---- Scan dash (a mod: runtime/modstore.c, g_settings.scan_dash; discussion #174)

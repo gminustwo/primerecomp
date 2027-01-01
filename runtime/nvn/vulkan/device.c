@@ -269,10 +269,13 @@ const char *vk_api_status(void) {
 }
 
 static bool g_fault_ext;
-// After VK_ERROR_DEVICE_LOST: what the driver says faulted (VK_EXT_device_fault), into the log.
+// After VK_ERROR_DEVICE_LOST: the last GPU operations and what the driver says faulted (VK_EXT_device_fault), into the log.
 void vk_device_fault_report(void) {
+    extern void vk_devlost_dump(void);  // (exec.c)
     static int once;
-    if (once++ || !g_fault_ext) return;
+    if (once++) return;
+    vk_devlost_dump();
+    if (!g_fault_ext) return;
     PFN_vkGetDeviceFaultInfoEXT get = (PFN_vkGetDeviceFaultInfoEXT)vkGetDeviceProcAddr(g_vk.dev, "vkGetDeviceFaultInfoEXT");
     if (!get) return;
     VkDeviceFaultCountsEXT c = {.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT};
@@ -1752,7 +1755,6 @@ void ui_window_init(void) {
     pthread_create(&t, NULL, pc_saver, NULL);
     pthread_detach(t);
     vk_shader_record_init();
-    vk_preload_start();  // (Video > Pre-load shaders: while the start screen is up)
     texmods_init();
 }
 
@@ -1781,6 +1783,7 @@ void backend_clear_window(void) {
 
 int ui_run(void) {
     ui_window_init();
+    vk_preload_start();  // (started without the start screen: beside the game; else done there, runtime/ui/launcher.mm)
     atomic_store(&ui_ready, true);
     for (;;) {
         if (rt_reboot_requested()) return rt_reboot_requested();  // (runtime/main.c tears the game down)

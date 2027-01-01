@@ -329,6 +329,23 @@ int vk_reflect(const uint32_t *spv, size_t n, VkBindingInfo *out, int max) {
     return cnt;
 }
 
+// What each layout made here holds, per descriptor type (VK_DESCRIPTOR_TYPE_SAMPLER .. STORAGE_BUFFER: 0 to 7), for the
+// pools its sets come from (exec.c vk_alloc_set). Kept: layouts live as long as the program.
+static struct LayoutNeeds { VkDescriptorSetLayout l; uint16_t n[8]; } *layout_needs;
+static int layout_n, layout_cap;
+static pthread_mutex_t layout_lock = PTHREAD_MUTEX_INITIALIZER;
+
+void vk_layout_needs(VkDescriptorSetLayout l, uint32_t need[8]) {  // (zeros: one of the built-in passes')
+    memset(need, 0, 8 * sizeof *need);
+    pthread_mutex_lock(&layout_lock);
+    for (int i = layout_n - 1; i >= 0; i--)
+        if (layout_needs[i].l == l) {
+            for (int t = 0; t < 8; t++) need[t] = layout_needs[i].n[t];
+            break;
+        }
+    pthread_mutex_unlock(&layout_lock);
+}
+
 VkDescriptorSetLayout vk_set_layout(const VkBindingInfo *b, int n, uint32_t set, VkShaderStageFlags stages) {
     VkDescriptorSetLayoutBinding lb[96];
     uint32_t k = 0;
@@ -338,6 +355,12 @@ VkDescriptorSetLayout vk_set_layout(const VkBindingInfo *b, int n, uint32_t set,
     VkDescriptorSetLayoutCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = k, .pBindings = lb};
     VkDescriptorSetLayout l;
     VK_CHECK(vkCreateDescriptorSetLayout(g_vk.dev, &ci, NULL, &l));
+    pthread_mutex_lock(&layout_lock);
+    if (layout_n == layout_cap) layout_needs = realloc(layout_needs, (size_t)(layout_cap = layout_cap ? layout_cap * 2 : 512) * sizeof *layout_needs);
+    struct LayoutNeeds *ln = &layout_needs[layout_n++];
+    *ln = (struct LayoutNeeds){.l = l};
+    for (uint32_t i = 0; i < k; i++) if ((uint32_t)lb[i].descriptorType < 8) ln->n[lb[i].descriptorType] += (uint16_t)lb[i].descriptorCount;
+    pthread_mutex_unlock(&layout_lock);
     return l;
 }
 
@@ -641,7 +664,10 @@ static const char *builtin_src(const char *name, int *stage) {
                "}\n";
     }
     // FSR 3 / 4's reactive mask (exec.c fsr_reactive): how much the HUD changed each pixel - h: the game image before
-    // the HUD, g: as it is - 0 where it didn't, up to 0.9 (AMD's advice: never quite 1) where it drew outright
+    // the HUD, g: as it is - 0 where it didn't, up to 0.9 (AMD's advice: never quite 1) where it drew outright. How far
+    // each color is outside what the world has there and next to it: the visor's glass shifts the picture by a fraction
+    // of a pixel, and compared pixel by pixel every hard edge of the world counted as HUD too - FSR dropped its history
+    // there, and edges, cables and the floor's grilles shimmered (issue #221)
     if (!strcmp(name, "hud_reactive.frag")) {
         *stage = STAGE_FRAGMENT;
         return "#version 450\n"
@@ -649,7 +675,14 @@ static const char *builtin_src(const char *name, int *stage) {
                "layout(set = 0, binding = 1) uniform sampler2D g;\n"
                "layout(location = 0) out vec4 o;\n"
                "void main() {\n"
-               "  vec3 e = abs(texelFetch(g, ivec2(gl_FragCoord.xy), 0).rgb - texelFetch(h, ivec2(gl_FragCoord.xy), 0).rgb);\n"
+               "  ivec2 p = ivec2(gl_FragCoord.xy), m = textureSize(h, 0) - 1;\n"
+               "  vec3 c = texelFetch(g, p, 0).rgb, lo = vec3(1e9), hi = vec3(-1e9);\n"
+               "  for (int y = -1; y <= 1; y++)\n"
+               "    for (int x = -1; x <= 1; x++) {\n"
+               "      vec3 w = texelFetch(h, clamp(p + ivec2(x, y), ivec2(0), m), 0).rgb;\n"
+               "      lo = min(lo, w); hi = max(hi, w);\n"
+               "    }\n"
+               "  vec3 e = max(max(lo - c, c - hi), vec3(0.0));\n"
                "  o = vec4(0.9 * smoothstep(1.5 / 255.0, 24.0 / 255.0, max(e.r, max(e.g, e.b))), 0.0, 0.0, 1.0);\n"
                "}\n";
     }

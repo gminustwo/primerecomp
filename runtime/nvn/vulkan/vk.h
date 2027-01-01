@@ -173,6 +173,7 @@ bool vk_transient_sysmem(void);  // the ring has a chunk in system memory (no re
 // device-local memory for the submission being recorded, GPU access only (ptr NULL; buf NULL: no memory)
 VkSpan vk_gpu_scratch(uint64_t size, uint64_t align);
 VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout layout);
+void vk_layout_needs(VkDescriptorSetLayout l, uint32_t need[8]);  // (shaders.c: how many of each descriptor type)
 
 // ---- ASTC decoded on the GPU (astc_gpu.c), for GPUs without ASTC: a span of the transient ring holds the blocks
 // and the RGBA8 texels they decode to
