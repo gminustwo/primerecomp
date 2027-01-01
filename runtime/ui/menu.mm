@@ -2115,7 +2115,7 @@ static const char *menu_face_name(int label) {
     return label == BIND_A ? "A" : label == BIND_B ? "B" : "X";
 }
 
-const char *g_menu_x_does;  // what X (Del) does to the row selected, for this frame's bottom bar (mods_ui.mm)
+const char *g_menu_a_does, *g_menu_x_does;  // what A (Enter) and X (Del) do to the row selected, for this frame's bottom bar (mods_ui.mm)
 
 // A button's name in a small outline, around c; its width
 static float key_cap_width(const char *text, float px) { return fmaxf(ImGui::GetFont()->CalcTextSizeA(px, FLT_MAX, 0, text).x + px * 0.95f, px * 1.75f); }
@@ -2149,7 +2149,7 @@ static bool menu_footer(const MenuFrame &f, float k, bool in_game, bool can_clos
     bool pad = menu_uses_pad(), closed = false;
     const struct { const char *cap, *what; bool close, on; } hints[] = {
         {pad ? "D-pad" : "Arrows", "Move, change", false, true},
-        {pad ? menu_face_name(BIND_A) : "Enter", "Select", false, true},
+        {pad ? menu_face_name(BIND_A) : "Enter", g_menu_a_does ? g_menu_a_does : "Select", false, true},
         {pad ? menu_face_name(BIND_X) : "Del", binds ? "Default" : g_menu_x_does, false, binds || g_menu_x_does},
         {pad ? menu_face_name(BIND_B) : "Esc", in_game ? "Close" : "Back", true, can_close},
     };
@@ -2362,7 +2362,7 @@ static bool menu_screen(float scale, bool in_game, void (*prelaunch)(float)) {
     MenuFrame f = menu_frame(scale);
     menu_backdrop(f, scale);
     bool close = menu_footer(f, scale, in_game, true, g_tab == 8);
-    g_menu_x_does = NULL;
+    g_menu_a_does = g_menu_x_does = NULL;
     tabs_body(scale, in_game, prelaunch, f);
     return close;
 }

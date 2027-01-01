@@ -58,6 +58,7 @@ typedef struct {
     const char *own;            // the program's own mod.ini of it (NULL: none)
     bool listed;                // the site has it:
     char version[13], url[300], sha[65], thumb[300];
+    char look[13];              // which picture thumb is now: its version, or the start of its SHA-256 if the list has it
 } Entry;
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -269,7 +270,7 @@ static Entry *add(const char *id) {  // (the same)
 static void picture_of(Entry *e) {  // (its file from the site, if it's in the cache)
     char p[200];
     struct stat st;
-    snprintf(p, sizeof p, "cache/mods/%s-%s.png", e->m.id, e->version);
+    snprintf(p, sizeof p, "cache/mods/%s-%s.png", e->m.id, e->look);
     if (!e->listed || stat(p, &st)) return;
     snprintf(e->m.picture, sizeof e->m.picture, "%s", p);
     e->m.stamp = (long long)st.st_mtime;
@@ -470,6 +471,9 @@ static void *look_thread(void *arg) {
         json_str(o, "sha256", e.sha, sizeof e.sha);
         if (json_str(o, "url", to, sizeof to)) address(to, e.url, sizeof e.url);
         if (json_str(o, "thumb", to, sizeof to)) address(to, e.thumb, sizeof e.thumb);
+        char look[65] = "";
+        json_str(o, "thumb_sha256", look, sizeof look);
+        snprintf(e.look, sizeof e.look, "%.12s", strlen(look) == 64 && strspn(look, "0123456789abcdef") == 64 ? look : e.version);
         const char *size = strstr(o, "\"size\":");
         if (size) e.m.size = strtoull(size + 7, NULL, 10);
         bool good = is_id(e.m.id) && e.m.name[0] && e.url[0] && strlen(e.sha) == 64 && e.m.size && e.m.size <= MOST_MOD;
@@ -487,6 +491,7 @@ static void *look_thread(void *arg) {
             t->listed = true, t->m.size = e.m.size;
             memcpy(t->version, e.version, sizeof t->version), memcpy(t->url, e.url, sizeof t->url);
             memcpy(t->sha, e.sha, sizeof t->sha), memcpy(t->thumb, e.thumb, sizeof t->thumb);
+            memcpy(t->look, e.look, sizeof t->look);
             mark_newer(t);
             picture_of(t);
             n++;
@@ -505,7 +510,7 @@ static void *look_thread(void *arg) {
         pthread_mutex_unlock(&g_lock);
         if (!e.listed || e.m.picture[0] || !e.thumb[0]) continue;
         char file[1200], part[1210];
-        snprintf(file, sizeof file, "%s/cache/mods/%s-%s.png", rt_data_root(), e.m.id, e.version);
+        snprintf(file, sizeof file, "%s/cache/mods/%s-%s.png", rt_data_root(), e.m.id, e.look);
         snprintf(part, sizeof part, "%s.part", file);
         if (!fetch(e.thumb, part, MOST_PICTURE)) continue;
         remove(file);

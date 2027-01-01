@@ -5,7 +5,8 @@
   make_mods.py --site FOLDER   also writes them into a checkout of github.com/gminustwo/mods, game folder FOLDER (e.g.
                                ../mods/reprimed): mod.json, the .zip and a picture of each (needs Pillow)
 
-The pictures are drawn here: nothing of the game is in them."""
+The pictures (1.png) are drawn here: nothing of the game is in them. A mod that has a picture from the game there
+(1.jpg) keeps it as its first one, with the drawn one after it (2.png) if that shows what's different. Nothing in them names the mod: its card does that under the picture."""
 import argparse, io, json, math, os, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,8 +115,7 @@ class Canvas:
         q = 26
         self.d.ellipse(((x - q) * K, (y - q) * K, (x + q) * K, (y + q) * K), fill=(60, 28, 12), outline=color, width=5 * K)
 
-    def done(self, title):
-        self.text(640, 655, title, 40)
+    def done(self):
         return self.im.resize((1280, 720), self.Image.LANCZOS)
 
 
@@ -225,6 +225,9 @@ PICTURES = {'instant-scanning': instant_scanning, 'flick-stick': flick_stick, 'l
             'charge-at-once': charge_at_once, 'original-doors': original_doors}
 
 
+DRAWN_TOO = 'instant-scanning', 'charge-at-once'  # (the game and the mod side by side)
+
+
 def site(folder):
     font = os.path.join(os.path.dirname(os.path.abspath(folder)), 'site', 'fonts', 'Inter-SemiBold.ttf')
     for m, text in mods():
@@ -234,12 +237,17 @@ def site(folder):
         with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as f:
             f.writestr(zipfile.ZipInfo('mod.ini', (2026, 12, 31, 0, 0, 0)), text, zipfile.ZIP_DEFLATED)
         open(os.path.join(to, m['id'] + '.zip'), 'wb').write(z.getvalue())
+        real = os.path.exists(os.path.join(to, '1.jpg'))
+        drawn = '1.png' if not real else '2.png' if m['id'] in DRAWN_TOO else None
         j = {'name': m['name'], 'author': m['author'], 'kind': m['kind'], 'version': m['version'], 'date': DATES.get(m['id'], DATE), 'about': m['about'],
-             'description': m['text'], 'file': m['id'] + '.zip', 'pictures': ['1.png'], 'ai': AI}
+             'description': m['text'], 'file': m['id'] + '.zip', 'pictures': ['1.jpg'] * real + [drawn] * bool(drawn), 'ai': AI}
         open(os.path.join(to, 'mod.json'), 'w', encoding='utf-8', newline='\n').write(json.dumps(j, indent=2, ensure_ascii=False) + '\n')
-        c = Canvas(font)
-        PICTURES[m['id']](c)
-        c.done(m['name']).save(os.path.join(to, '1.png'), optimize=True)
+        if drawn:
+            c = Canvas(font)
+            PICTURES[m['id']](c)
+            c.done().save(os.path.join(to, drawn), optimize=True)
+        if real and os.path.exists(os.path.join(to, '1.png')):
+            os.remove(os.path.join(to, '1.png'))
         print(to)
 
 

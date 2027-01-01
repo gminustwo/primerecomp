@@ -112,8 +112,8 @@ Prelaunch tab).
 - Save here (F1 menu, Quit tab, or F5 on a keyboard): saves the game in the room you're in, not only at a save
   station; loading it puts you back where you stood (Back to the same spot, on by default) or at the room's
   start point. Not during a cutscene or the frigate's self-destruct countdown
-- Mods (F1 menu, Mods tab): small downloads from the [mods site](https://gminustwo.github.io/mods/reprimed/), picked,
-  installed, switched on and off and removed in the menu. Each switches on something the program can do, or brings
+- Mods (F1 menu, Mods tab): small downloads from the [mods site](https://gminustwo.github.io/mods/reprimed/), shown as
+  cards with their pictures, installed, switched on and off and removed in the menu. Each switches on something the program can do, or brings
   replacement textures; none contains code:
   - Flick Stick: push the right stick out to face that way, turn it around to turn with it
   - Legacy Sticks: the left stick walks and turns, the right one looks up and down and strafes

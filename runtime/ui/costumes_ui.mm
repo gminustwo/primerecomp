@@ -180,13 +180,27 @@ static Pic *picture(const Costume &c) {
     return p->tex ? p : NULL;
 }
 
-bool costume_picture(const Costume &c, ImDrawList *dl, ImVec2 a, ImVec2 b, float alpha) {
+bool costume_picture(const Costume &c, ImDrawList *dl, ImVec2 a, ImVec2 b, float alpha, float cut) {
     Pic *p = picture(c);
     if (!p) return false;
     float k = fminf((b.x - a.x) / p->w, (b.y - a.y) / p->h), w = p->w * k, h = p->h * k, x = (a.x + b.x - w) * 0.5f;
     alpha *= fminf(1.0f, (float)(ImGui::GetTime() - p->since) / 0.2f);
-    dl->AddImage((ImTextureID)p->tex, ImVec2(x, b.y - h), ImVec2(x + w, b.y), ImVec2(0, 0), ImVec2(1, 1),
-                 IM_COL32(255, 255, 255, (int)(255 * fmaxf(0, fminf(1, alpha)))));
+    ImVec2 p0(x, b.y - h), p1(x + w, b.y);
+    ImU32 col = IM_COL32(255, 255, 255, (int)(255 * fmaxf(0, fminf(1, alpha))));
+    if (cut <= 0) {
+        dl->AddImage((ImTextureID)p->tex, p0, p1, ImVec2(0, 0), ImVec2(1, 1), col);
+        return true;
+    }
+    dl->PushTextureID((ImTextureID)p->tex);  // (as AddImageRounded does it)
+    int from = dl->VtxBuffer.Size;
+    dl->PathLineTo(ImVec2(p0.x + cut, p0.y));
+    dl->PathLineTo(ImVec2(p1.x, p0.y));
+    dl->PathLineTo(p1);
+    dl->PathLineTo(ImVec2(p0.x, p1.y));
+    dl->PathLineTo(ImVec2(p0.x, p0.y + cut));
+    dl->PathFillConvex(col);
+    ImGui::ShadeVertsLinearUV(dl, from, dl->VtxBuffer.Size, p0, p1, ImVec2(0, 0), ImVec2(1, 1), true);
+    dl->PopTextureID();
     return true;
 }
 
@@ -249,8 +263,7 @@ void costume_progress(ImDrawList *dl, ImVec2 a, ImVec2 b, float f, float k) {
     theme::chamfer_line(dl, a, b, cut, theme::u32(theme::mp_line, 0.8f), 1.4f * k);
 }
 
-// t in one line of `room`, centered on cx: smaller if need be, then cut short
-static void line_fit(ImDrawList *dl, float cx, float y, float px, float room, ImU32 col, const char *t) {
+void line_fit(ImDrawList *dl, float x, float y, float px, float room, ImU32 col, const char *t, bool left) {
     ImFont *font = ImGui::GetFont();
     float w = font->CalcTextSizeA(px, FLT_MAX, 0, t).x, small = px;
     if (w > room) small = fmaxf(px * 0.72f, px * room / w);
@@ -261,7 +274,7 @@ static void line_fit(ImDrawList *dl, float cx, float y, float px, float room, Im
         s = std::string(t, rest) + "...";
     }
     w = font->CalcTextSizeA(small, FLT_MAX, 0, s.c_str()).x;
-    dl->AddText(font, small, ImVec2(cx - w * 0.5f, y + (px - small) * 0.5f), col, s.c_str());
+    dl->AddText(font, small, ImVec2(left ? x : x - w * 0.5f, y + (px - small) * 0.5f), col, s.c_str());
 }
 
 // ------------------------------------------------------------------ the page
